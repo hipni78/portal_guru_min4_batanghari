@@ -56,6 +56,7 @@
 
   <div id="toastHost" class="fixed top-3 left-1/2 -translate-x-1/2 z-[150] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
 
+  <!-- HEADER -->
   <header class="bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white pt-4 pb-20 px-4 rounded-b-[2rem] shadow-lg relative overflow-hidden">
     <div class="max-w-4xl mx-auto flex items-center justify-between gap-2 relative z-10">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -83,12 +84,14 @@
 
     <div class="max-w-4xl mx-auto mt-3 flex items-center justify-between text-[11px] text-emerald-100/95 bg-emerald-950/45 px-3.5 py-1.5 rounded-xl border border-emerald-700/40">
       <span id="liveDateText" class="font-semibold">Selasa, 8 Desember 2026</span>
-      <span id="liveClockText" class="font-mono font-extrabold text-amber-300">--:--:-- WIB</span>
+      <span id="liveClockText" class="font-mono font-extrabold text-amber-300">12:00:00 WIB</span>
     </div>
   </header>
 
+  <!-- MAIN -->
   <main class="max-w-4xl mx-auto px-3.5 -mt-14 relative z-20 space-y-5">
 
+    <!-- FLOATING PROFILE CARD -->
     <section class="floating-profile-card rounded-3xl p-4 sm:p-5">
       <div class="flex items-start gap-3.5">
         <div class="relative shrink-0">
@@ -111,7 +114,7 @@
             <h2 id="profileNameText" class="text-base sm:text-xl font-black text-slate-900 tracking-tight truncate">HIPNI, S.Pd.I</h2>
             <button type="button" data-action="edit-active-profile"
               class="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-extrabold shrink-0">
-              ✏️ Profil Guru
+              ✏️ Profil Guru & Tendik
             </button>
           </div>
           <p id="profileNipMapelText" class="text-xs font-semibold text-slate-600 truncate">NIP. 197803082007101001 • Fiqih, Bahasa Arab</p>
@@ -136,13 +139,14 @@
           <p id="kpiJadwalDone" class="text-[9px] text-slate-500 font-semibold">0 Selesai</p>
         </div>
         <div class="bg-slate-100 rounded-2xl p-2 border border-slate-200">
-          <p class="text-[9px] font-extrabold uppercase text-slate-700 leading-tight">Total PTK/Rombel</p>
+          <p class="text-[9px] font-extrabold uppercase text-slate-700 leading-tight">PTK & Tendik</p>
           <p id="kpiPtkRombel" class="text-sm sm:text-lg font-black text-slate-900 mt-0.5">9 / 17</p>
           <p class="text-[9px] text-slate-500 font-semibold">Kelas 1A–6B</p>
         </div>
       </div>
     </section>
 
+    <!-- 8 MENU CARDS -->
     <section>
       <div class="flex items-center justify-between mb-2.5 px-1">
         <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Menu Utama Layanan Digital</h3>
@@ -208,6 +212,7 @@
       </div>
     </section>
 
+    <!-- JADWAL HARI INI -->
     <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
       <div class="flex items-center justify-between gap-2">
         <div>
@@ -223,6 +228,7 @@
 
   </main>
 
+  <!-- BOTTOM NAV -->
   <nav class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2 py-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
     <div class="max-w-4xl mx-auto grid grid-cols-5 gap-1 text-center">
       <button type="button" data-action="go-home" class="flex flex-col items-center justify-center py-1 rounded-xl text-emerald-800 font-extrabold">
@@ -248,6 +254,7 @@
     </div>
   </nav>
 
+  <!-- MAIN MODAL -->
   <div id="mainModal" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
       <div class="bg-gradient-to-r from-emerald-950 to-emerald-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
@@ -261,6 +268,7 @@
     </div>
   </div>
 
+  <!-- PROFILE EDIT MODAL -->
   <div id="profileModal" class="hidden fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full max-w-xl max-h-[90vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
       <div class="bg-emerald-950 text-white px-5 py-3.5 flex items-center justify-between">
@@ -274,6 +282,7 @@
     </div>
   </div>
 
+  <!-- CAMERA MODAL -->
   <div id="cameraModal" class="hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden">
       <div class="bg-emerald-950 text-white px-4 py-3 flex items-center justify-between">
@@ -298,6 +307,7 @@
     </div>
   </div>
 
+  <!-- F4 PREVIEW MODAL -->
   <div id="f4Modal" class="hidden fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-sm flex flex-col">
     <div class="bg-emerald-950 text-white px-4 py-3 flex items-center justify-between shrink-0">
       <div>
@@ -320,10 +330,19 @@
       "use strict";
 
       var STORAGE_KEY = "MIN4_BATANGHARI_PORTAL_V2";
+      var LEGACY_KEYS = ["MIN4_BATANGHARI_PORTAL_V1", "PORTAL_GURU_MIN4_V1", "MIN4_PORTAL_STATE"];
       var DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxUeo-T7TkPdrPRDYAzSHFwAszoXn0zawJfrMag7BBZOPsyuMyvGX7zSGcO6522f_Uz/exec";
       var HARI_LIST = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
       var ROMBEL_LIST = ["1A", "1B", "1C", "2A", "2B", "2C", "3A", "3B", "3C", "4A", "4B", "4C", "5A", "5B", "5C", "6A", "6B"];
       var MAPEL_LIST = ["Al-Qur'an Hadis", "Akidah Akhlak", "Fiqih", "SKI", "Bahasa Arab", "Pendidikan Pancasila", "Bahasa Indonesia", "Matematika", "IPAS", "PJOK", "Seni Budaya", "Bahasa Inggris"];
+
+      function esc(str) {
+        return String(str == null ? "" : str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
 
       function getTodayISO() {
         var now = new Date();
@@ -358,15 +377,15 @@
           gasUrl: DEFAULT_GAS_URL
         },
         ptk: [
-          { id: "ptk-1", nama: "HIPNI, S.Pd.I", nip: "197803082007101001", status: "PNS", pangkat: "Penata Tingkat I / III/d", jabatan: "Guru Mapel • Waka Kurikulum", mapel: "Fiqih, Bahasa Arab", jtm: 24, hp: "6282227097005", foto: "" },
-          { id: "ptk-2", nama: "RAMLINA, S.Pd.I", nip: "197002051999032005", status: "PNS", pangkat: "Pembina / IV/a", jabatan: "Kepala Madrasah", mapel: "Manajerial & Supervisi", jtm: 24, hp: "6282227097005", foto: "" },
-          { id: "ptk-3", nama: "SITI AMINAH, S.Pd.I", nip: "198205122009012004", status: "PNS", pangkat: "Penata / III/c", jabatan: "Guru Kelas 6A", mapel: "Tematik, Matematika", jtm: 24, hp: "", foto: "" },
-          { id: "ptk-4", nama: "NURHAYATI, S.Pd", nip: "198508172011012008", status: "PNS", pangkat: "Penata Muda Tk.I / III/b", jabatan: "Guru Kelas 6B", mapel: "Tematik, Bahasa Indonesia", jtm: 24, hp: "", foto: "" },
-          { id: "ptk-5", nama: "AHMAD FAUZI, S.Pd.I", nip: "198904202019031006", status: "PNS", pangkat: "Penata Muda / III/a", jabatan: "Guru Mapel PAI", mapel: "Al-Qur'an Hadis, SKI", jtm: 24, hp: "", foto: "" },
-          { id: "ptk-6", nama: "DEWI SARTIKA, S.Pd", nip: "199103142022212011", status: "PPPK", pangkat: "Ahli Pertama / IX", jabatan: "Guru Kelas 5A", mapel: "Tematik, IPAS", jtm: 24, hp: "", foto: "" },
-          { id: "ptk-7", nama: "M. RIDWAN, S.Pd", nip: "199307092023211009", status: "PPPK", pangkat: "Ahli Pertama / IX", jabatan: "Guru Mapel PJOK", mapel: "PJOK", jtm: 24, hp: "", foto: "" },
-          { id: "ptk-8", nama: "FITRIANI, S.Pd.I", nip: "199011252023212015", status: "PPPK", pangkat: "Ahli Pertama / IX", jabatan: "Guru Kelas 4A", mapel: "Akidah Akhlak, Tematik", jtm: 24, hp: "", foto: "" },
-          { id: "ptk-9", nama: "HENDRA SAPUTRA, S.Kom", nip: "-", status: "Honorer", pangkat: "Tendik / Operator", jabatan: "Operator EMIS & RDM", mapel: "Administrasi Digital", jtm: 0, hp: "", foto: "" }
+          { id: "ptk-1", nama: "HIPNI, S.Pd.I", nip: "197803082007101001", kategori: "Guru", status: "PNS", pangkat: "Penata Tingkat I / III/d", jabatan: "Guru Mapel • Waka Kurikulum", mapel: "Fiqih, Bahasa Arab", jtm: 24, hp: "6282227097005", foto: "" },
+          { id: "ptk-2", nama: "RAMLINA, S.Pd.I", nip: "197002051999032005", kategori: "Guru", status: "PNS", pangkat: "Pembina / IV/a", jabatan: "Kepala Madrasah", mapel: "Manajerial & Supervisi", jtm: 24, hp: "6282227097005", foto: "" },
+          { id: "ptk-3", nama: "SITI AMINAH, S.Pd.I", nip: "198205122009012004", kategori: "Guru", status: "PNS", pangkat: "Penata / III/c", jabatan: "Guru Kelas 6A", mapel: "Tematik, Matematika", jtm: 24, hp: "", foto: "" },
+          { id: "ptk-4", nama: "NURHAYATI, S.Pd", nip: "198508172011012008", kategori: "Guru", status: "PNS", pangkat: "Penata Muda Tk.I / III/b", jabatan: "Guru Kelas 6B", mapel: "Tematik, Bahasa Indonesia", jtm: 24, hp: "", foto: "" },
+          { id: "ptk-5", nama: "AHMAD FAUZI, S.Pd.I", nip: "198904202019031006", kategori: "Guru", status: "PNS", pangkat: "Penata Muda / III/a", jabatan: "Guru Mapel PAI", mapel: "Al-Qur'an Hadis, SKI", jtm: 24, hp: "", foto: "" },
+          { id: "ptk-6", nama: "DEWI SARTIKA, S.Pd", nip: "199103142022212011", kategori: "Guru", status: "PPPK", pangkat: "Ahli Pertama / IX", jabatan: "Guru Kelas 5A", mapel: "Tematik, IPAS", jtm: 24, hp: "", foto: "" },
+          { id: "ptk-7", nama: "M. RIDWAN, S.Pd", nip: "199307092023211009", kategori: "Guru", status: "PPPK", pangkat: "Ahli Pertama / IX", jabatan: "Guru Mapel PJOK", mapel: "PJOK", jtm: 24, hp: "", foto: "" },
+          { id: "ptk-8", nama: "FITRIANI, S.Pd.I", nip: "199011252023212015", kategori: "Guru", status: "PPPK", pangkat: "Ahli Pertama / IX", jabatan: "Guru Kelas 4A", mapel: "Akidah Akhlak, Tematik", jtm: 24, hp: "", foto: "" },
+          { id: "ptk-9", nama: "HENDRA SAPUTRA, S.Kom", nip: "-", kategori: "Tendik", status: "Honorer", pangkat: "Tendik / Operator", jabatan: "Operator EMIS & RDM", mapel: "Administrasi Digital", jtm: 0, hp: "", foto: "" }
         ],
         jadwal: [
           { id: "j-1", hari: "Senin", jam: "07:30 - 08:40", jtm: 2, ptkId: "ptk-1", mapel: "Fiqih", kelas: "6A" },
@@ -402,12 +421,23 @@
       function loadState() {
         try {
           var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            for (var i = 0; i < LEGACY_KEYS.length; i++) {
+              var old = localStorage.getItem(LEGACY_KEYS[i]);
+              if (old) { raw = old; break; }
+            }
+          }
           if (!raw) return JSON.parse(JSON.stringify(defaultData));
           var parsed = JSON.parse(raw);
+          var ptkList = Array.isArray(parsed.ptk) && parsed.ptk.length ? parsed.ptk.map(function (p) {
+            if (!p.kategori) p.kategori = /tendik|operator|staf|tata usaha|satpam|penjaga/i.test((p.jabatan || "") + " " + (p.pangkat || "")) ? "Tendik" : "Guru";
+            return p;
+          }) : defaultData.ptk;
+
           return {
             activePtkId: parsed.activePtkId || defaultData.activePtkId,
             settings: Object.assign({}, defaultData.settings, parsed.settings || {}),
-            ptk: Array.isArray(parsed.ptk) && parsed.ptk.length ? parsed.ptk : defaultData.ptk,
+            ptk: ptkList,
             jadwal: Array.isArray(parsed.jadwal) ? parsed.jadwal : defaultData.jadwal,
             siswa: Array.isArray(parsed.siswa) ? parsed.siswa : defaultData.siswa,
             presensiGuruLogs: Array.isArray(parsed.presensiGuruLogs) ? parsed.presensiGuruLogs : [],
@@ -438,6 +468,7 @@
         }, 2800);
       }
 
+      // PENGIRIM TUNGGAL ANTI-GANDA (1x GET untuk aksi instan, 1x POST untuk Sync)
       function sendToGas(payloadObj) {
         var gasUrl = (state.settings && state.settings.gasUrl ? state.settings.gasUrl : DEFAULT_GAS_URL).trim();
         if (!gasUrl) return;
@@ -520,7 +551,7 @@
         var sel = document.getElementById("headerActivePtkSelect");
         if (sel) {
           sel.innerHTML = state.ptk.map(function (p) {
-            return '<option value="' + p.id + '"' + (p.id === state.activePtkId ? " selected" : "") + ">" + p.nama + "</option>";
+            return '<option value="' + esc(p.id) + '"' + (p.id === state.activePtkId ? " selected" : "") + ">" + esc(p.nama) + "</option>";
           }).join("");
         }
 
@@ -536,22 +567,15 @@
           }
         }
 
-        var stBadge = document.getElementById("profileStatusBadge");
-        var rlBadge = document.getElementById("profileRoleBadge");
-        var jtmBadge = document.getElementById("profileJtmBadge");
-        var nmEl = document.getElementById("profileNameText");
-        var nipEl = document.getElementById("profileNipMapelText");
-        var kamadEl = document.getElementById("profileKamadText");
-
         var totalJtm = state.jadwal.filter(function (j) { return j.ptkId === active.id; }).reduce(function (acc, j) { return acc + (Number(j.jtm) || 0); }, 0);
         var jtmTampil = totalJtm > 0 ? totalJtm : (Number(active.jtm) || 0);
 
-        if (stBadge) stBadge.textContent = active.status + " • " + (active.pangkat || "-");
-        if (rlBadge) rlBadge.textContent = active.jabatan || "Guru Mapel";
-        if (jtmBadge) jtmBadge.textContent = jtmTampil + " JTM • " + (jtmTampil >= 24 ? "Memenuhi TPG" : "Belum 24 JTM");
-        if (nmEl) nmEl.textContent = active.nama;
-        if (nipEl) nipEl.textContent = "NIP. " + (active.nip || "-") + " • " + (active.mapel || "-");
-        if (kamadEl) kamadEl.textContent = "Kepala Madrasah: " + state.settings.namaKamad + " (NIP. " + state.settings.nipKamad + ")";
+        document.getElementById("profileStatusBadge").textContent = (active.kategori || "Guru") + " • " + active.status + " • " + (active.pangkat || "-");
+        document.getElementById("profileRoleBadge").textContent = active.jabatan || "Guru Mapel";
+        document.getElementById("profileJtmBadge").textContent = active.kategori === "Tendik" ? "Tenaga Kependidikan" : (jtmTampil + " JTM • " + (jtmTampil >= 24 ? "Memenuhi TPG" : "Belum 24 JTM"));
+        document.getElementById("profileNameText").textContent = active.nama;
+        document.getElementById("profileNipMapelText").textContent = "NIP. " + (active.nip || "-") + " • " + (active.mapel || "-");
+        document.getElementById("profileKamadText").textContent = "Kepala Madrasah: " + state.settings.namaKamad + " (NIP. " + state.settings.nipKamad + ")";
 
         var todayIso = getTodayISO();
         var hariIni = getCurrentHari();
@@ -564,12 +588,15 @@
         var tidakHadirSiswa = Object.keys(siswaLog).filter(function (k) { return siswaLog[k] && siswaLog[k] !== "Hadir"; }).length;
         var pctSiswa = Math.max(0, Math.round(((totalSiswa - tidakHadirSiswa) / totalSiswa) * 100));
 
+        var guruCount = state.ptk.filter(function (p) { return p.kategori !== "Tendik"; }).length;
+        var tendikCount = state.ptk.filter(function (p) { return p.kategori === "Tendik"; }).length;
+
         document.getElementById("kpiGuruHadir").textContent = hadirCount + "/" + jadwalHariIni.length;
         document.getElementById("kpiSiswaPct").textContent = pctSiswa + "%";
         document.getElementById("kpiSiswaSub").textContent = (totalSiswa - tidakHadirSiswa) + " / " + ROMBEL_LIST.length + " Rombel";
         document.getElementById("kpiJadwalTotal").textContent = String(jadwalHariIni.length);
         document.getElementById("kpiJadwalDone").textContent = logHariIni.length + " Selesai";
-        document.getElementById("kpiPtkRombel").textContent = state.ptk.length + " / " + ROMBEL_LIST.length;
+        document.getElementById("kpiPtkRombel").textContent = guruCount + "G • " + tendikCount + "T";
 
         renderHomeTodaySchedule();
       }
@@ -581,29 +608,29 @@
         var todayIso = getTodayISO();
         var list = state.jadwal.filter(function (j) { return j.hari === hariIni; });
         if (!list.length) {
-          box.innerHTML = '<div class="text-center py-6 text-xs text-slate-500 font-semibold bg-slate-50 rounded-2xl border border-dashed border-slate-200">Tidak ada jadwal KBM terjadwal untuk hari ' + hariIni + '.</div>';
+          box.innerHTML = '<div class="text-center py-6 text-xs text-slate-500 font-semibold bg-slate-50 rounded-2xl border border-dashed border-slate-200">Tidak ada jadwal KBM terjadwal untuk hari ' + esc(hariIni) + '.</div>';
           return;
         }
         box.innerHTML = list.map(function (j) {
           var guru = state.ptk.find(function (p) { return p.id === j.ptkId; }) || { nama: "Guru" };
           var log = state.presensiGuruLogs.find(function (l) { return l.tanggal === todayIso && l.jadwalId === j.id; });
           var badge = log
-            ? '<span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-100 text-emerald-900">✓ ' + log.status + " (" + log.waktu + ")</span>"
+            ? '<span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-emerald-100 text-emerald-900">✓ ' + esc(log.status) + " (" + esc(log.waktu) + ")</span>"
             : '<span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-amber-100 text-amber-900">Belum Absen</span>';
           return (
             '<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2">' +
               '<div class="flex items-start justify-between gap-2">' +
                 '<div>' +
-                  '<p class="text-xs font-black text-slate-900">' + j.mapel + ' • Kelas ' + j.kelas + ' <span class="text-emerald-800">(' + j.jam + ')</span></p>' +
-                  '<p class="text-[11px] font-semibold text-slate-600">' + guru.nama + ' (' + j.jtm + ' JTM)</p>' +
+                  '<p class="text-xs font-black text-slate-900">' + esc(j.mapel) + ' • Kelas ' + esc(j.kelas) + ' <span class="text-emerald-800">(' + esc(j.jam) + ')</span></p>' +
+                  '<p class="text-[11px] font-semibold text-slate-600">' + esc(guru.nama) + ' (' + esc(j.jtm) + ' JTM)</p>' +
                 '</div>' +
                 badge +
               '</div>' +
               '<div class="grid grid-cols-4 gap-1.5">' +
-                '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Hadir" class="py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-extrabold">Hadir</button>' +
-                '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Tugas" class="py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold">Tugas</button>' +
-                '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Izin" class="py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold">Izin</button>' +
-                '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Sakit" class="py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Sakit</button>' +
+                '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Hadir" class="py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-extrabold">Hadir</button>' +
+                '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Tugas" class="py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold">Tugas</button>' +
+                '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Izin" class="py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold">Izin</button>' +
+                '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Sakit" class="py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">Sakit</button>' +
               '</div>' +
             '</div>'
           );
@@ -647,6 +674,18 @@
         sendToGas({ action: "presensi_guru", detail: record });
       }
 
+      function parseBulkRows(rawText) {
+        return String(rawText || "")
+          .split(/\r?\n/)
+          .map(function (line) { return line.trim(); })
+          .filter(function (line) { return line.length > 0; })
+          .map(function (line) {
+            if (line.indexOf("\t") !== -1) return line.split("\t").map(function (c) { return c.trim(); });
+            if (line.indexOf(";") !== -1) return line.split(";").map(function (c) { return c.trim(); });
+            return line.split(",").map(function (c) { return c.trim(); });
+          });
+      }
+
       function openModal(name) {
         currentModalName = name;
         var modal = document.getElementById("mainModal");
@@ -677,18 +716,18 @@
                   '<div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50 space-y-2">' +
                     '<div class="flex items-center justify-between gap-2">' +
                       '<div>' +
-                        '<p class="font-black text-slate-900">' + j.hari + ' • ' + j.jam + ' (' + j.jtm + ' JTM)</p>' +
-                        '<p class="text-xs font-bold text-emerald-800">' + j.mapel + ' — Kelas ' + j.kelas + '</p>' +
-                        '<p class="text-xs text-slate-600">' + guru.nama + '</p>' +
+                        '<p class="font-black text-slate-900">' + esc(j.hari) + ' • ' + esc(j.jam) + ' (' + esc(j.jtm) + ' JTM)</p>' +
+                        '<p class="text-xs font-bold text-emerald-800">' + esc(j.mapel) + ' — Kelas ' + esc(j.kelas) + '</p>' +
+                        '<p class="text-xs text-slate-600">' + esc(guru.nama) + '</p>' +
                       '</div>' +
-                      (log ? '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-extrabold">✓ ' + log.status + '</span>' : '<span class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">Menunggu</span>') +
+                      (log ? '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-extrabold">✓ ' + esc(log.status) + '</span>' : '<span class="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">Menunggu</span>') +
                     '</div>' +
-                    '<input type="text" id="materi_' + j.id + '" value="' + (log ? (log.materi === "-" ? "" : log.materi) : "") + '" placeholder="Materi / Pokok Bahasan (opsional)..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />' +
+                    '<input type="text" id="materi_' + esc(j.id) + '" value="' + esc(log ? (log.materi === "-" ? "" : log.materi) : "") + '" placeholder="Materi / Pokok Bahasan (opsional)..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />' +
                     '<div class="grid grid-cols-4 gap-1.5">' +
-                      '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Hadir" class="py-2 rounded-xl bg-emerald-700 text-white text-xs font-extrabold">Hadir</button>' +
-                      '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Tugas" class="py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Tugas</button>' +
-                      '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Izin" class="py-2 rounded-xl bg-amber-500 text-white text-xs font-extrabold">Izin</button>' +
-                      '<button type="button" data-absen-jadwal="' + j.id + '" data-absen-status="Sakit" class="py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold">Sakit</button>' +
+                      '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Hadir" class="py-2 rounded-xl bg-emerald-700 text-white text-xs font-extrabold">Hadir</button>' +
+                      '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Tugas" class="py-2 rounded-xl bg-sky-600 text-white text-xs font-extrabold">Tugas</button>' +
+                      '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Izin" class="py-2 rounded-xl bg-amber-500 text-white text-xs font-extrabold">Izin</button>' +
+                      '<button type="button" data-absen-jadwal="' + esc(j.id) + '" data-absen-status="Sakit" class="py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold">Sakit</button>' +
                     '</div>' +
                   '</div>'
                 );
@@ -714,17 +753,17 @@
                   var st = logMap[s.id] || "Hadir";
                   return (
                     '<div class="p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">' +
-                      '<div><p class="font-extrabold text-xs">' + (idx + 1) + ". " + s.nama + '</p><p class="text-[11px] text-slate-500">NISN: ' + s.nisn + " • " + s.jk + "</p></div>" +
+                      '<div><p class="font-extrabold text-xs">' + (idx + 1) + ". " + esc(s.nama) + '</p><p class="text-[11px] text-slate-500">NISN: ' + esc(s.nisn) + " • " + esc(s.jk) + "</p></div>" +
                       '<div class="flex gap-1">' +
                         ["Hadir", "Sakit", "Izin", "Alpa"].map(function (opt) {
                           var activeCls = st === opt ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700";
-                          return '<button type="button" data-siswa-id="' + s.id + '" data-siswa-status="' + opt + '" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ' + activeCls + '">' + opt[0] + "</button>";
+                          return '<button type="button" data-siswa-id="' + esc(s.id) + '" data-siswa-status="' + opt + '" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ' + activeCls + '">' + opt[0] + "</button>";
                         }).join("") +
                       "</div>" +
                     "</div>"
                   );
                 }).join("") + "</div>"
-              : '<div class="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed">Belum ada data siswa terdaftar di kelas ' + kelasAktif + '. Tambahkan melalui menu Data Master → Siswa.</div>');
+              : '<div class="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed">Belum ada data siswa terdaftar di kelas ' + esc(kelasAktif) + '. Tambahkan melalui menu Data Master → Siswa / Input Kolektif.</div>');
         } else if (name === "pantauAbsen") {
           title.textContent = "Pantau Rekap Kehadiran Real-Time";
           sub.textContent = "Monitoring KBM & Kedisiplinan PTK MIN 4 Batang Hari";
@@ -738,10 +777,10 @@
                   return (
                     '<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">' +
                       '<div>' +
-                        '<p class="font-black text-xs text-slate-900">' + l.nama + ' — ' + l.mapel + ' (' + l.kelas + ')</p>' +
-                        '<p class="text-[11px] text-slate-500">' + l.tanggal + ' • ' + l.jam + ' • Materi: ' + l.materi + '</p>' +
+                        '<p class="font-black text-xs text-slate-900">' + esc(l.nama) + ' — ' + esc(l.mapel) + ' (' + esc(l.kelas) + ')</p>' +
+                        '<p class="text-[11px] text-slate-500">' + esc(l.tanggal) + ' • ' + esc(l.jam) + ' • Materi: ' + esc(l.materi) + '</p>' +
                       '</div>' +
-                      '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-extrabold">' + l.status + ' (' + l.waktu + ')</span>' +
+                      '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-extrabold">' + esc(l.status) + ' (' + esc(l.waktu) + ')</span>' +
                     '</div>'
                   );
                 }).join("") + "</div>"
@@ -757,7 +796,7 @@
                 var ok = jtmTotal >= 24;
                 return (
                   '<div class="p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">' +
-                    '<div><p class="font-black text-xs">' + p.nama + '</p><p class="text-[11px] text-slate-500">' + p.jabatan + ' • ' + p.mapel + '</p></div>' +
+                    '<div><p class="font-black text-xs">' + esc(p.nama) + ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100">' + esc(p.kategori || "Guru") + '</span></p><p class="text-[11px] text-slate-500">' + esc(p.jabatan) + ' • ' + esc(p.mapel) + '</p></div>' +
                     '<span class="px-2.5 py-1 rounded-xl text-xs font-extrabold ' + (ok ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900") + '">' + jtmTotal + " JTM</span>" +
                   "</div>"
                 );
@@ -780,8 +819,8 @@
                 var val = state.nilaiRdm[key] || "";
                 return (
                   '<div class="p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">' +
-                    '<span class="text-xs font-bold">' + (i + 1) + ". " + s.nama + '</span>' +
-                    '<input type="number" min="0" max="100" data-rdm-key="' + key + '" value="' + val + '" placeholder="Nilai" class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-extrabold text-center" />' +
+                    '<span class="text-xs font-bold">' + (i + 1) + ". " + esc(s.nama) + '</span>' +
+                    '<input type="number" min="0" max="100" data-rdm-key="' + esc(key) + '" value="' + esc(val) + '" placeholder="Nilai" class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-extrabold text-center" />' +
                   "</div>"
                 );
               }).join("") +
@@ -797,53 +836,168 @@
                 '<select id="jurnalMapel" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">' + MAPEL_LIST.map(function (m) { return '<option value="' + m + '">' + m + "</option>"; }).join("") + "</select>" +
               '</div>' +
               '<input type="text" id="jurnalMateri" placeholder="Topik / Materi Pembelajaran..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" />' +
-              '<button type="button" data-action="simpan-jurnal" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Simpan Jurnal (' + active.nama + ")</button>" +
+              '<button type="button" data-action="simpan-jurnal" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Simpan Jurnal (' + esc(active.nama) + ")</button>" +
             "</div>" +
             '<div class="space-y-2">' +
               state.jurnalKbc.map(function (item) {
-                return '<div class="p-3 rounded-2xl border border-slate-200"><p class="font-black text-xs">' + item.tanggal + ' • ' + item.mapel + ' (' + item.kelas + ')</p><p class="text-xs text-slate-600 mt-0.5">' + item.materi + ' — ' + item.guru + "</p></div>";
+                return '<div class="p-3 rounded-2xl border border-slate-200"><p class="font-black text-xs">' + esc(item.tanggal) + ' • ' + esc(item.mapel) + ' (' + esc(item.kelas) + ')</p><p class="text-xs text-slate-600 mt-0.5">' + esc(item.materi) + ' — ' + esc(item.guru) + "</p></div>";
               }).join("") +
             "</div>";
         } else if (name === "dataMaster") {
-          title.textContent = "Data Master & Pengaturan Cloud / WA";
-          sub.textContent = "Konfigurasi Google Apps Script, WhatsApp, PTK & Siswa";
-          var tab = window._masterTab || "cloud";
+          title.textContent = "Data Master Guru, Tendik, Siswa & Input Kolektif";
+          sub.textContent = "Kelola Profil PTK/Tendik, Data Siswa 1A–6B, Copy-Paste Excel/EMIS & Pengaturan WA";
+          var tab = window._masterTab || "ptk";
+          var guruList = state.ptk.filter(function (p) { return p.kategori !== "Tendik"; });
+          var tendikList = state.ptk.filter(function (p) { return p.kategori === "Tendik"; });
+          var filterSiswaMaster = window._masterSiswaKelas || "Semua";
+          var siswaTampil = filterSiswaMaster === "Semua" ? state.siswa : state.siswa.filter(function (s) { return s.kelas === filterSiswaMaster; });
+
           body.innerHTML =
-            '<div class="grid grid-cols-3 gap-1.5">' +
-              '<button type="button" data-master-tab="cloud" class="py-2 rounded-xl text-xs font-extrabold ' + (tab === "cloud" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Madrasah, Cloud & WA</button>' +
-              '<button type="button" data-master-tab="ptk" class="py-2 rounded-xl text-xs font-extrabold ' + (tab === "ptk" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Data PTK (' + state.ptk.length + ')</button>' +
-              '<button type="button" data-master-tab="siswa" class="py-2 rounded-xl text-xs font-extrabold ' + (tab === "siswa" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Data Siswa (' + state.siswa.length + ')</button>' +
+            '<div class="grid grid-cols-5 gap-1">' +
+              '<button type="button" data-master-tab="ptk" class="py-2 px-1 rounded-xl text-[11px] font-extrabold ' + (tab === "ptk" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Guru (' + guruList.length + ')</button>' +
+              '<button type="button" data-master-tab="tendik" class="py-2 px-1 rounded-xl text-[11px] font-extrabold ' + (tab === "tendik" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Tendik (' + tendikList.length + ')</button>' +
+              '<button type="button" data-master-tab="siswa" class="py-2 px-1 rounded-xl text-[11px] font-extrabold ' + (tab === "siswa" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Siswa (' + state.siswa.length + ')</button>' +
+              '<button type="button" data-master-tab="kolektif" class="py-2 px-1 rounded-xl text-[11px] font-extrabold ' + (tab === "kolektif" ? "bg-amber-500 text-emerald-950" : "bg-amber-50 text-amber-900 border border-amber-200") + '">📋 Kolektif</button>' +
+              '<button type="button" data-master-tab="cloud" class="py-2 px-1 rounded-xl text-[11px] font-extrabold ' + (tab === "cloud" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Cloud & WA</button>' +
             "</div>" +
-            (tab === "cloud"
+            (tab === "ptk"
               ? '<div class="space-y-2.5">' +
-                  '<div><label class="text-[11px] font-extrabold text-slate-600">URL Web App Google Apps Script (/exec)</label><input id="setGasUrl" type="text" value="' + state.settings.gasUrl + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" /></div>' +
+                  '<div class="flex items-center justify-between gap-2">' +
+                    '<p class="text-xs font-extrabold text-slate-700">Daftar Profil Guru (' + guruList.length + ' Orang)</p>' +
+                    '<div class="flex gap-1.5">' +
+                      '<button type="button" data-master-tab="kolektif" class="px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">📋 Input Kolektif</button>' +
+                      '<button type="button" data-action="add-new-guru" class="px-3 py-1.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Tambah Guru</button>' +
+                    '</div>' +
+                  '</div>' +
+                  guruList.map(function (p) {
+                    return (
+                      '<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">' +
+                        '<div class="min-w-0">' +
+                          '<p class="font-black text-xs text-slate-900 truncate">' + esc(p.nama) + '</p>' +
+                          '<p class="text-[11px] text-slate-600 truncate">NIP. ' + esc(p.nip) + ' • ' + esc(p.status) + ' (' + esc(p.pangkat) + ')</p>' +
+                          '<p class="text-[11px] font-bold text-emerald-800 truncate">' + esc(p.jabatan) + ' • ' + esc(p.mapel) + '</p>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-1 shrink-0">' +
+                          '<button type="button" data-open-camera-ptk="' + esc(p.id) + '" class="px-2 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold" title="Foto Profil">📷</button>' +
+                          '<button type="button" data-edit-ptk="' + esc(p.id) + '" class="px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-extrabold">Edit</button>' +
+                          '<button type="button" data-delete-ptk="' + esc(p.id) + '" class="px-2 py-1.5 rounded-lg bg-rose-100 text-rose-800 text-xs font-extrabold">🗑</button>' +
+                        '</div>' +
+                      '</div>'
+                    );
+                  }).join("") +
+                "</div>"
+              : tab === "tendik"
+              ? '<div class="space-y-2.5">' +
+                  '<div class="flex items-center justify-between gap-2">' +
+                    '<p class="text-xs font-extrabold text-slate-700">Daftar Profil Tenaga Kependidikan / Tendik (' + tendikList.length + ' Orang)</p>' +
+                    '<div class="flex gap-1.5">' +
+                      '<button type="button" data-master-tab="kolektif" class="px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-extrabold">📋 Input Kolektif</button>' +
+                      '<button type="button" data-action="add-new-tendik" class="px-3 py-1.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Tambah Tendik</button>' +
+                    '</div>' +
+                  '</div>' +
+                  (tendikList.length
+                    ? tendikList.map(function (p) {
+                        return (
+                          '<div class="p-3 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">' +
+                            '<div class="min-w-0">' +
+                              '<p class="font-black text-xs text-slate-900 truncate">' + esc(p.nama) + '</p>' +
+                              '<p class="text-[11px] text-slate-600 truncate">NIP/NIK. ' + esc(p.nip) + ' • ' + esc(p.status) + '</p>' +
+                              '<p class="text-[11px] font-bold text-emerald-800 truncate">' + esc(p.jabatan) + '</p>' +
+                            '</div>' +
+                            '<div class="flex items-center gap-1 shrink-0">' +
+                              '<button type="button" data-open-camera-ptk="' + esc(p.id) + '" class="px-2 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-extrabold">📷</button>' +
+                              '<button type="button" data-edit-ptk="' + esc(p.id) + '" class="px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white text-xs font-extrabold">Edit</button>' +
+                              '<button type="button" data-delete-ptk="' + esc(p.id) + '" class="px-2 py-1.5 rounded-lg bg-rose-100 text-rose-800 text-xs font-extrabold">🗑</button>' +
+                            '</div>' +
+                          '</div>'
+                        );
+                      }).join("")
+                    : '<div class="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-2xl border border-dashed">Belum ada data Tendik. Klik <b>+ Tambah Tendik</b> atau gunakan <b>Input Kolektif</b>.</div>') +
+                "</div>"
+              : tab === "siswa"
+              ? '<div class="space-y-2.5">' +
+                  '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">' +
+                    '<p class="text-xs font-black text-slate-800">Tambah Siswa Satuan</p>' +
+                    '<div class="grid grid-cols-4 gap-1.5">' +
+                      '<input id="newSiswaNama" placeholder="Nama Lengkap Siswa" class="col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />' +
+                      '<input id="newSiswaNisn" placeholder="NISN" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />' +
+                      '<select id="newSiswaKelas" class="px-2 py-2 rounded-xl border border-slate-300 text-xs font-bold">' + ROMBEL_LIST.map(function (r) { return '<option value="' + r + '">Kelas ' + r + "</option>"; }).join("") + "</select>" +
+                    '</div>' +
+                    '<div class="grid grid-cols-2 gap-1.5">' +
+                      '<button type="button" data-action="add-siswa" class="py-2 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Simpan Siswa</button>' +
+                      '<button type="button" data-master-tab="kolektif" class="py-2 rounded-xl bg-amber-400 text-emerald-950 text-xs font-extrabold">📋 Input Kolektif Siswa (Excel/EMIS)</button>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="flex items-center justify-between gap-2">' +
+                    '<select id="filterMasterSiswaKelas" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-extrabold">' +
+                      '<option value="Semua"' + (filterSiswaMaster === "Semua" ? " selected" : "") + '>Semua Rombel (' + state.siswa.length + ')</option>' +
+                      ROMBEL_LIST.map(function (r) {
+                        var cnt = state.siswa.filter(function (s) { return s.kelas === r; }).length;
+                        return '<option value="' + r + '"' + (filterSiswaMaster === r ? " selected" : "") + ">Kelas " + r + " (" + cnt + ")</option>";
+                      }).join("") +
+                    '</select>' +
+                    '<span class="text-[11px] font-bold text-slate-500">Menampilkan ' + siswaTampil.length + ' siswa</span>' +
+                  '</div>' +
+                  '<div class="space-y-1.5">' +
+                    siswaTampil.map(function (s, idx) {
+                      return (
+                        '<div class="p-2.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2 text-xs">' +
+                          '<div><span class="font-black">' + (idx + 1) + ". " + esc(s.nama) + '</span> <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-extrabold text-[10px]">' + esc(s.kelas) + '</span><p class="text-[11px] text-slate-500">NISN: ' + esc(s.nisn) + ' • ' + esc(s.jk || "L") + '</p></div>' +
+                          '<button type="button" data-delete-siswa="' + esc(s.id) + '" class="px-2 py-1 rounded-lg bg-rose-100 text-rose-800 font-extrabold text-xs">🗑</button>' +
+                        '</div>'
+                      );
+                    }).join("") +
+                  "</div>" +
+                "</div>"
+              : tab === "kolektif"
+              ? '<div class="space-y-4">' +
+                  '<div class="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-2">' +
+                    '<div class="flex items-center justify-between">' +
+                      '<h4 class="font-black text-xs text-emerald-950">1. Input Kolektif Guru & Tendik (Copy-Paste Excel / EMIS)</h4>' +
+                      '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-800 text-white">Tab / Titik Koma / Koma</span>' +
+                    '</div>' +
+                    '<p class="text-[11px] text-slate-600">Urutan kolom per baris: <b>Nama Lengkap | NIP | Kategori (Guru/Tendik) | Status (PNS/PPPK/Honorer) | Pangkat/Gol | Jabatan | Mapel | JTM</b></p>' +
+                    '<textarea id="bulkPtkInput" rows="4" placeholder="Contoh:\nAHMAD YANI, S.Pd.I\t198001012005011001\tGuru\tPNS\tPenata / III/c\tGuru Kelas 3A\tTematik\t24\nSITI RAHMA, S.Pd\t-\tTendik\tHonorer\tStaf TU\tAdministrasi Persuratan\t-\t0" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-mono bg-white"></textarea>' +
+                    '<div class="grid grid-cols-2 gap-2">' +
+                      '<button type="button" data-action="import-bulk-ptk-append" class="py-2 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Tambahkan ke Daftar PTK</button>' +
+                      '<button type="button" data-action="import-bulk-ptk-replace" class="py-2 rounded-xl bg-amber-500 text-emerald-950 text-xs font-extrabold">↻ Ganti Semua Data PTK</button>' +
+                    '</div>' +
+                  '</div>' +
+
+                  '<div class="p-3.5 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-2">' +
+                    '<div class="flex items-center justify-between">' +
+                      '<h4 class="font-black text-xs text-sky-950">2. Input Kolektif Data Siswa (Copy-Paste Excel / EMIS)</h4>' +
+                      '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-sky-700 text-white">1A – 6B</span>' +
+                    '</div>' +
+                    '<p class="text-[11px] text-slate-600">Urutan kolom per baris: <b>Nama Lengkap Siswa | NISN | Kelas (1A..6B) | Jenis Kelamin (L/P)</b></p>' +
+                    '<textarea id="bulkSiswaInput" rows="4" placeholder="Contoh:\nMUHAMMAD ALIF\t0151234567\t1A\tL\nFATIMAH AZ-ZAHRA\t0151234568\t1A\tP" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-mono bg-white"></textarea>' +
+                    '<div class="grid grid-cols-2 gap-2">' +
+                      '<button type="button" data-action="import-bulk-siswa-append" class="py-2 rounded-xl bg-sky-700 text-white text-xs font-extrabold">+ Tambahkan ke Daftar Siswa</button>' +
+                      '<button type="button" data-action="import-bulk-siswa-replace" class="py-2 rounded-xl bg-amber-500 text-emerald-950 text-xs font-extrabold">↻ Ganti Semua Data Siswa</button>' +
+                    '</div>' +
+                  '</div>' +
+
+                  '<div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2">' +
+                    '<h4 class="font-black text-xs text-amber-950">3. Input Kolektif Jadwal Mengajar Guru</h4>' +
+                    '<p class="text-[11px] text-slate-600">Urutan kolom per baris: <b>Hari | Jam (07:30 - 08:40) | Nama Guru | Mapel | Kelas | JTM</b></p>' +
+                    '<textarea id="bulkJadwalInput" rows="3" placeholder="Contoh:\nSenin\t07:30 - 08:40\tHIPNI, S.Pd.I\tFiqih\t6A\t2" class="w-full p-2.5 rounded-xl border border-slate-300 text-xs font-mono bg-white"></textarea>' +
+                    '<button type="button" data-action="import-bulk-jadwal" class="w-full py-2 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Impor Kolektif Jadwal Mengajar</button>' +
+                  '</div>' +
+                "</div>"
+              : '<div class="space-y-2.5">' +
+                  '<div><label class="text-[11px] font-extrabold text-slate-600">URL Web App Google Apps Script (/exec)</label><input id="setGasUrl" type="text" value="' + esc(state.settings.gasUrl) + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono" /></div>' +
                   '<div class="grid grid-cols-2 gap-2">' +
-                    '<div><label class="text-[11px] font-extrabold text-slate-600">WA Kepala Madrasah</label><input id="setWaKepala" type="text" value="' + state.settings.waKepala + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
-                    '<div><label class="text-[11px] font-extrabold text-slate-600">WA Waka Kurikulum</label><input id="setWaWaka" type="text" value="' + state.settings.wawaka + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+                    '<div><label class="text-[11px] font-extrabold text-slate-600">WA Kepala Madrasah</label><input id="setWaKepala" type="text" value="' + esc(state.settings.waKepala) + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+                    '<div><label class="text-[11px] font-extrabold text-slate-600">WA Waka Kurikulum</label><input id="setWaWaka" type="text" value="' + esc(state.settings.wawaka) + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
                   '</div>' +
                   '<div class="grid grid-cols-2 gap-2">' +
-                    '<div><label class="text-[11px] font-extrabold text-slate-600">Nama Kepala Madrasah</label><input id="setNamaKamad" type="text" value="' + state.settings.namaKamad + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
-                    '<div><label class="text-[11px] font-extrabold text-slate-600">NIP Kepala Madrasah</label><input id="setNipKamad" type="text" value="' + state.settings.nipKamad + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+                    '<div><label class="text-[11px] font-extrabold text-slate-600">Nama Kepala Madrasah</label><input id="setNamaKamad" type="text" value="' + esc(state.settings.namaKamad) + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+                    '<div><label class="text-[11px] font-extrabold text-slate-600">NIP Kepala Madrasah</label><input id="setNipKamad" type="text" value="' + esc(state.settings.nipKamad) + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
                   '</div>' +
                   '<div class="grid grid-cols-2 gap-2 pt-1">' +
                     '<button type="button" data-action="save-settings" class="py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">💾 Simpan Pengaturan</button>' +
                     '<button type="button" data-action="tes-wa" class="py-2.5 rounded-xl bg-amber-400 text-emerald-950 text-xs font-extrabold">🧪 Tes Kirim WA</button>' +
                   '</div>' +
-                "</div>"
-              : tab === "ptk"
-              ? '<div class="space-y-2">' + state.ptk.map(function (p) {
-                  return '<div class="p-3 rounded-2xl border border-slate-200 flex items-center justify-between"><div><p class="font-black text-xs">' + p.nama + '</p><p class="text-[11px] text-slate-500">NIP. ' + p.nip + ' • ' + p.jabatan + '</p></div><button type="button" data-edit-ptk="' + p.id + '" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 text-xs font-extrabold">Edit</button></div>';
-                }).join("") + "</div>"
-              : '<div class="space-y-2.5">' +
-                  '<div class="grid grid-cols-3 gap-1.5">' +
-                    '<input id="newSiswaNama" placeholder="Nama Siswa" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />' +
-                    '<input id="newSiswaNisn" placeholder="NISN" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs" />' +
-                    '<select id="newSiswaKelas" class="px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold">' + ROMBEL_LIST.map(function (r) { return '<option value="' + r + '">' + r + "</option>"; }).join("") + "</select>" +
-                  '</div>' +
-                  '<button type="button" data-action="add-siswa" class="w-full py-2 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">+ Tambah Siswa</button>' +
-                  '<div class="space-y-1.5">' + state.siswa.map(function (s) {
-                    return '<div class="p-2.5 rounded-xl border border-slate-200 flex justify-between text-xs"><span class="font-bold">' + s.nama + ' (' + s.kelas + ')</span><span class="text-slate-500">' + s.nisn + "</span></div>";
-                  }).join("") + "</div>" +
                 "</div>");
         } else if (name === "cetakF4") {
           title.textContent = "Cetak Laporan Resmi Kertas F4 (215mm × 330mm)";
@@ -868,19 +1022,19 @@
             '<div style="font-size:13pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div>' +
             '<div style="font-size:12pt;font-weight:bold;">KANTOR KEMENTERIAN AGAMA KABUPATEN BATANG HARI</div>' +
             '<div style="font-size:14pt;font-weight:bold;">MADRASAH IBTIDAIYAH NEGERI 4 BATANG HARI</div>' +
-            '<div style="font-size:9.5pt;">' + state.settings.alamatMadrasah + '</div>' +
+            '<div style="font-size:9.5pt;">' + esc(state.settings.alamatMadrasah) + '</div>' +
           "</div>";
 
         var ttd =
           '<table style="width:100%;margin-top:26px;font-size:11pt;"><tr>' +
-            '<td style="width:55%;">Mengetahui,<br>Kepala Madrasah,<br><br><br><br><b><u>' + state.settings.namaKamad + '</u></b><br>NIP. ' + state.settings.nipKamad + '</td>' +
-            '<td style="width:45%;">Muara Bulian, ' + getTodayISO() + '<br>Waka Kurikulum / Guru,<br><br><br><br><b><u>' + active.nama + '</u></b><br>NIP. ' + (active.nip || "-") + '</td>' +
+            '<td style="width:55%;">Mengetahui,<br>Kepala Madrasah,<br><br><br><br><b><u>' + esc(state.settings.namaKamad) + '</u></b><br>NIP. ' + esc(state.settings.nipKamad) + '</td>' +
+            '<td style="width:45%;">Muara Bulian, ' + getTodayISO() + '<br>Waka Kurikulum / Guru,<br><br><br><br><b><u>' + esc(active.nama) + '</u></b><br>NIP. ' + esc(active.nip || "-") + '</td>' +
           "</tr></table>";
 
         if (kind === "presensiGuru") {
           var rows = state.presensiGuruLogs.length
             ? state.presensiGuruLogs.map(function (l, i) {
-                return '<tr><td style="border:1px solid #000;padding:5px;text-align:center;">' + (i + 1) + '</td><td style="border:1px solid #000;padding:5px;">' + l.tanggal + '</td><td style="border:1px solid #000;padding:5px;">' + l.nama + '</td><td style="border:1px solid #000;padding:5px;">' + l.mapel + ' (' + l.kelas + ')</td><td style="border:1px solid #000;padding:5px;text-align:center;">' + l.status + ' (' + l.waktu + ')</td></tr>';
+                return '<tr><td style="border:1px solid #000;padding:5px;text-align:center;">' + (i + 1) + '</td><td style="border:1px solid #000;padding:5px;">' + esc(l.tanggal) + '</td><td style="border:1px solid #000;padding:5px;">' + esc(l.nama) + '</td><td style="border:1px solid #000;padding:5px;">' + esc(l.mapel) + ' (' + esc(l.kelas) + ')</td><td style="border:1px solid #000;padding:5px;text-align:center;">' + esc(l.status) + ' (' + esc(l.waktu) + ')</td></tr>';
               }).join("")
             : '<tr><td colspan="5" style="border:1px solid #000;padding:8px;text-align:center;">Belum ada data presensi tercatat.</td></tr>';
 
@@ -893,7 +1047,7 @@
         } else {
           var jRows = state.jadwal.map(function (j, i) {
             var g = state.ptk.find(function (p) { return p.id === j.ptkId; }) || { nama: "-" };
-            return '<tr><td style="border:1px solid #000;padding:5px;text-align:center;">' + (i + 1) + '</td><td style="border:1px solid #000;padding:5px;">' + j.hari + '</td><td style="border:1px solid #000;padding:5px;">' + j.jam + '</td><td style="border:1px solid #000;padding:5px;">' + g.nama + '</td><td style="border:1px solid #000;padding:5px;">' + j.mapel + ' (' + j.kelas + ')</td><td style="border:1px solid #000;padding:5px;text-align:center;">' + j.jtm + '</td></tr>';
+            return '<tr><td style="border:1px solid #000;padding:5px;text-align:center;">' + (i + 1) + '</td><td style="border:1px solid #000;padding:5px;">' + esc(j.hari) + '</td><td style="border:1px solid #000;padding:5px;">' + esc(j.jam) + '</td><td style="border:1px solid #000;padding:5px;">' + esc(g.nama) + '</td><td style="border:1px solid #000;padding:5px;">' + esc(j.mapel) + ' (' + esc(j.kelas) + ')</td><td style="border:1px solid #000;padding:5px;text-align:center;">' + esc(j.jtm) + '</td></tr>';
           }).join("");
 
           zone.innerHTML = kop +
@@ -906,25 +1060,33 @@
         modal.classList.remove("hidden");
       }
 
-      function openEditPtkModal(ptkId) {
-        var p = ptkId === "active" ? getActivePtk() : state.ptk.find(function (item) { return item.id === ptkId; });
+      function openEditPtkModal(ptkId, defaultKategori) {
+        var isNew = ptkId === "new";
+        var p = isNew
+          ? { id: "new", nama: "", nip: "-", kategori: defaultKategori || "Guru", status: defaultKategori === "Tendik" ? "Honorer" : "PNS", pangkat: "-", jabatan: defaultKategori === "Tendik" ? "Staf Tata Usaha / Operator" : "Guru Mapel", mapel: "-", jtm: defaultKategori === "Tendik" ? 0 : 24 }
+          : (ptkId === "active" ? getActivePtk() : state.ptk.find(function (item) { return item.id === ptkId; }));
         if (!p) return;
+
         var modal = document.getElementById("profileModal");
         var body = document.getElementById("profileModalBody");
-        document.getElementById("profileModalTitle").textContent = "Edit Profil: " + p.nama;
+        document.getElementById("profileModalTitle").textContent = isNew ? ("Tambah Profil " + p.kategori) : ("Edit Profil: " + p.nama);
         body.innerHTML =
-          '<input type="hidden" id="editPtkId" value="' + p.id + '" />' +
-          '<div><label class="text-[11px] font-extrabold text-slate-600">Nama Lengkap & Gelar</label><input id="editPtkNama" value="' + p.nama + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" /></div>' +
-          '<div class="grid grid-cols-2 gap-2">' +
-            '<div><label class="text-[11px] font-extrabold text-slate-600">NIP</label><input id="editPtkNip" value="' + (p.nip || "") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
-            '<div><label class="text-[11px] font-extrabold text-slate-600">Status</label><input id="editPtkStatus" value="' + (p.status || "PNS") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+          '<input type="hidden" id="editPtkId" value="' + esc(p.id) + '" />' +
+          '<div><label class="text-[11px] font-extrabold text-slate-600">Nama Lengkap & Gelar</label><input id="editPtkNama" value="' + esc(p.nama) + '" placeholder="Contoh: AHMAD FAUZI, S.Pd.I" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" /></div>' +
+          '<div class="grid grid-cols-3 gap-2">' +
+            '<div><label class="text-[11px] font-extrabold text-slate-600">Kategori</label><select id="editPtkKategori" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold"><option value="Guru"' + (p.kategori !== "Tendik" ? " selected" : "") + '>Guru</option><option value="Tendik"' + (p.kategori === "Tendik" ? " selected" : "") + '>Tendik</option></select></div>' +
+            '<div><label class="text-[11px] font-extrabold text-slate-600">NIP / NIK</label><input id="editPtkNip" value="' + esc(p.nip || "-") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+            '<div><label class="text-[11px] font-extrabold text-slate-600">Status</label><input id="editPtkStatus" value="' + esc(p.status || "PNS") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
           '</div>' +
           '<div class="grid grid-cols-2 gap-2">' +
-            '<div><label class="text-[11px] font-extrabold text-slate-600">Pangkat / Golongan</label><input id="editPtkPangkat" value="' + (p.pangkat || "") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
-            '<div><label class="text-[11px] font-extrabold text-slate-600">Jabatan</label><input id="editPtkJabatan" value="' + (p.jabatan || "") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+            '<div><label class="text-[11px] font-extrabold text-slate-600">Pangkat / Golongan</label><input id="editPtkPangkat" value="' + esc(p.pangkat || "-") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+            '<div><label class="text-[11px] font-extrabold text-slate-600">Jabatan / Tugas</label><input id="editPtkJabatan" value="' + esc(p.jabatan || "-") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
           '</div>' +
-          '<div><label class="text-[11px] font-extrabold text-slate-600">Mata Pelajaran Diampu</label><input id="editPtkMapel" value="' + (p.mapel || "") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
-          '<button type="button" data-action="save-ptk-profile" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">💾 Simpan Perubahan Profil</button>';
+          '<div class="grid grid-cols-3 gap-2">' +
+            '<div class="col-span-2"><label class="text-[11px] font-extrabold text-slate-600">Mapel / Bidang Tugas</label><input id="editPtkMapel" value="' + esc(p.mapel || "-") + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" /></div>' +
+            '<div><label class="text-[11px] font-extrabold text-slate-600">Beban JTM</label><input id="editPtkJtm" type="number" value="' + esc(p.jtm || 0) + '" class="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" /></div>' +
+          '</div>' +
+          '<button type="button" data-action="save-ptk-profile" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">💾 Simpan Profil Guru / Tendik</button>';
         modal.classList.remove("hidden");
       }
 
@@ -971,10 +1133,7 @@
         if (!btn) return;
 
         var modalToOpen = btn.getAttribute("data-open-modal");
-        if (modalToOpen) {
-          openModal(modalToOpen);
-          return;
-        }
+        if (modalToOpen) { openModal(modalToOpen); return; }
 
         var modalToClose = btn.getAttribute("data-close-modal");
         if (modalToClose) {
@@ -993,18 +1152,10 @@
         }
 
         var filterHari = btn.getAttribute("data-filter-hari");
-        if (filterHari) {
-          window._filterHariGuru = filterHari;
-          openModal("presensiGuru");
-          return;
-        }
+        if (filterHari) { window._filterHariGuru = filterHari; openModal("presensiGuru"); return; }
 
         var masterTab = btn.getAttribute("data-master-tab");
-        if (masterTab) {
-          window._masterTab = masterTab;
-          openModal("dataMaster");
-          return;
-        }
+        if (masterTab) { window._masterTab = masterTab; openModal("dataMaster"); return; }
 
         var siswaId = btn.getAttribute("data-siswa-id");
         if (siswaId) {
@@ -1019,22 +1170,35 @@
         }
 
         var previewF4 = btn.getAttribute("data-preview-f4");
-        if (previewF4) {
-          openF4Preview(previewF4);
+        if (previewF4) { openF4Preview(previewF4); return; }
+
+        var editPtkId = btn.getAttribute("data-edit-ptk");
+        if (editPtkId) { openEditPtkModal(editPtkId); return; }
+
+        var delPtkId = btn.getAttribute("data-delete-ptk");
+        if (delPtkId) {
+          if (state.ptk.length <= 1) return showToast("Minimal harus tersisa 1 profil PTK", "warn");
+          state.ptk = state.ptk.filter(function (p) { return p.id !== delPtkId; });
+          if (state.activePtkId === delPtkId) state.activePtkId = state.ptk[0].id;
+          saveState();
+          renderHeaderAndProfile();
+          openModal("dataMaster");
+          showToast("Data PTK/Tendik berhasil dihapus");
           return;
         }
 
-        var editPtkId = btn.getAttribute("data-edit-ptk");
-        if (editPtkId) {
-          openEditPtkModal(editPtkId);
+        var delSiswaId = btn.getAttribute("data-delete-siswa");
+        if (delSiswaId) {
+          state.siswa = state.siswa.filter(function (s) { return s.id !== delSiswaId; });
+          saveState();
+          renderHeaderAndProfile();
+          openModal("dataMaster");
+          showToast("Data siswa berhasil dihapus");
           return;
         }
 
         var camTarget = btn.getAttribute("data-open-camera-ptk");
-        if (camTarget) {
-          startCamera(camTarget);
-          return;
-        }
+        if (camTarget) { startCamera(camTarget); return; }
 
         var action = btn.getAttribute("data-action");
         if (action === "go-home") {
@@ -1047,21 +1211,111 @@
           showToast("Sinkronisasi Cloud & Spreadsheet MIN 4 berhasil dikirim");
         } else if (action === "edit-active-profile") {
           openEditPtkModal("active");
+        } else if (action === "add-new-guru") {
+          openEditPtkModal("new", "Guru");
+        } else if (action === "add-new-tendik") {
+          openEditPtkModal("new", "Tendik");
         } else if (action === "save-ptk-profile") {
           var id = document.getElementById("editPtkId").value;
-          var p = state.ptk.find(function (item) { return item.id === id; });
-          if (p) {
-            p.nama = document.getElementById("editPtkNama").value.trim() || p.nama;
-            p.nip = document.getElementById("editPtkNip").value.trim() || "-";
-            p.status = document.getElementById("editPtkStatus").value.trim() || "PNS";
-            p.pangkat = document.getElementById("editPtkPangkat").value.trim() || "-";
-            p.jabatan = document.getElementById("editPtkJabatan").value.trim() || "-";
-            p.mapel = document.getElementById("editPtkMapel").value.trim() || "-";
-            saveState();
-            renderHeaderAndProfile();
-            document.getElementById("profileModal").classList.add("hidden");
-            showToast("Profil guru berhasil diperbarui");
+          var namaBaru = document.getElementById("editPtkNama").value.trim();
+          if (!namaBaru) return showToast("Nama lengkap wajib diisi", "warn");
+          var obj = {
+            nama: namaBaru,
+            kategori: document.getElementById("editPtkKategori").value || "Guru",
+            nip: document.getElementById("editPtkNip").value.trim() || "-",
+            status: document.getElementById("editPtkStatus").value.trim() || "PNS",
+            pangkat: document.getElementById("editPtkPangkat").value.trim() || "-",
+            jabatan: document.getElementById("editPtkJabatan").value.trim() || "-",
+            mapel: document.getElementById("editPtkMapel").value.trim() || "-",
+            jtm: Number(document.getElementById("editPtkJtm").value) || 0
+          };
+          if (id === "new") {
+            obj.id = "ptk-" + Date.now();
+            obj.hp = "";
+            obj.foto = "";
+            state.ptk.push(obj);
+          } else {
+            var p = state.ptk.find(function (item) { return item.id === id; });
+            if (p) Object.assign(p, obj);
           }
+          saveState();
+          renderHeaderAndProfile();
+          document.getElementById("profileModal").classList.add("hidden");
+          if (currentModalName === "dataMaster") openModal("dataMaster");
+          showToast("Profil " + namaBaru + " berhasil disimpan");
+        } else if (action === "import-bulk-ptk-append" || action === "import-bulk-ptk-replace") {
+          var rowsPtk = parseBulkRows(document.getElementById("bulkPtkInput").value);
+          if (!rowsPtk.length) return showToast("Tempelkan data Guru/Tendik terlebih dahulu", "warn");
+          var baruPtk = rowsPtk.map(function (cols, idx) {
+            var kat = (cols[2] || "Guru").toLowerCase().indexOf("tendik") !== -1 ? "Tendik" : "Guru";
+            return {
+              id: "ptk-" + Date.now() + "-" + idx,
+              nama: cols[0] || "PTK " + (idx + 1),
+              nip: cols[1] || "-",
+              kategori: kat,
+              status: cols[3] || (kat === "Tendik" ? "Honorer" : "PNS"),
+              pangkat: cols[4] || "-",
+              jabatan: cols[5] || (kat === "Tendik" ? "Tenaga Kependidikan" : "Guru Mapel"),
+              mapel: cols[6] || "-",
+              jtm: Number(cols[7]) || (kat === "Tendik" ? 0 : 24),
+              hp: "",
+              foto: ""
+            };
+          });
+          if (action === "import-bulk-ptk-replace") {
+            state.ptk = baruPtk;
+            state.activePtkId = state.ptk[0].id;
+          } else {
+            state.ptk = state.ptk.concat(baruPtk);
+          }
+          saveState();
+          renderHeaderAndProfile();
+          window._masterTab = "ptk";
+          openModal("dataMaster");
+          showToast(baruPtk.length + " data Guru & Tendik berhasil diimpor");
+        } else if (action === "import-bulk-siswa-append" || action === "import-bulk-siswa-replace") {
+          var rowsSiswa = parseBulkRows(document.getElementById("bulkSiswaInput").value);
+          if (!rowsSiswa.length) return showToast("Tempelkan data Siswa terlebih dahulu", "warn");
+          var baruSiswa = rowsSiswa.map(function (cols, idx) {
+            var klsRaw = (cols[2] || "1A").toUpperCase().replace(/\s+/g, "");
+            return {
+              id: "s-" + Date.now() + "-" + idx,
+              nama: (cols[0] || "SISWA " + (idx + 1)).toUpperCase(),
+              nisn: cols[1] || "-",
+              kelas: ROMBEL_LIST.indexOf(klsRaw) !== -1 ? klsRaw : "1A",
+              jk: (cols[3] || "L").toUpperCase().charAt(0) === "P" ? "P" : "L"
+            };
+          });
+          if (action === "import-bulk-siswa-replace") {
+            state.siswa = baruSiswa;
+          } else {
+            state.siswa = state.siswa.concat(baruSiswa);
+          }
+          saveState();
+          renderHeaderAndProfile();
+          window._masterTab = "siswa";
+          openModal("dataMaster");
+          showToast(baruSiswa.length + " data Siswa berhasil diimpor");
+        } else if (action === "import-bulk-jadwal") {
+          var rowsJadwal = parseBulkRows(document.getElementById("bulkJadwalInput").value);
+          if (!rowsJadwal.length) return showToast("Tempelkan data Jadwal terlebih dahulu", "warn");
+          var countJ = 0;
+          rowsJadwal.forEach(function (cols, idx) {
+            var guruMatch = state.ptk.find(function (p) { return p.nama.toLowerCase().indexOf((cols[2] || "").toLowerCase()) !== -1; }) || state.ptk[0];
+            state.jadwal.push({
+              id: "j-" + Date.now() + "-" + idx,
+              hari: cols[0] || "Senin",
+              jam: cols[1] || "07:30 - 08:40",
+              ptkId: guruMatch.id,
+              mapel: cols[3] || "Fiqih",
+              kelas: (cols[4] || "6A").toUpperCase(),
+              jtm: Number(cols[5]) || 2
+            });
+            countJ++;
+          });
+          saveState();
+          renderHeaderAndProfile();
+          showToast(countJ + " jadwal mengajar berhasil ditambahkan");
         } else if (action === "save-settings") {
           state.settings.gasUrl = document.getElementById("setGasUrl").value.trim() || DEFAULT_GAS_URL;
           state.settings.waKepala = document.getElementById("setWaKepala").value.trim() || "6282227097005";
@@ -1119,9 +1373,7 @@
           if (video && canvas && video.videoWidth) {
             var ctx = canvas.getContext("2d");
             var size = Math.min(video.videoWidth, video.videoHeight);
-            var sx = (video.videoWidth - size) / 2;
-            var sy = (video.videoHeight - size) / 2;
-            ctx.drawImage(video, sx, sy, size, size, 0, 0, 240, 240);
+            ctx.drawImage(video, (video.videoWidth - size) / 2, (video.videoHeight - size) / 2, size, size, 0, 0, 240, 240);
             applyCapturedDataUrl(canvas.toDataURL("image/jpeg", 0.85));
           }
         } else if (action === "print-f4") {
@@ -1144,6 +1396,9 @@
         } else if (e.target.id === "selectKelasSiswa") {
           window._filterKelasSiswa = e.target.value;
           openModal("presensiSiswa");
+        } else if (e.target.id === "filterMasterSiswaKelas") {
+          window._masterSiswaKelas = e.target.value;
+          openModal("dataMaster");
         } else if (e.target.id === "rdmKelasSel") {
           window._filterKelasRdm = e.target.value;
           openModal("nilaiRdm");
