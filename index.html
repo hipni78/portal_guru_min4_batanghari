@@ -54,10 +54,8 @@
 </head>
 <body class="min-h-screen pb-24">
 
-  <!-- TOAST HOST -->
   <div id="toastHost" class="fixed top-3 left-1/2 -translate-x-1/2 z-[150] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
 
-  <!-- HEADER KEMENAG HIJAU ZAMRUD -->
   <header class="bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white pt-4 pb-20 px-4 rounded-b-[2rem] shadow-lg relative overflow-hidden">
     <div class="max-w-4xl mx-auto flex items-center justify-between gap-2 relative z-10">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -89,10 +87,8 @@
     </div>
   </header>
 
-  <!-- MAIN CONTENT -->
   <main class="max-w-4xl mx-auto px-3.5 -mt-14 relative z-20 space-y-5">
 
-    <!-- FLOATING PROFILE CARD -->
     <section class="floating-profile-card rounded-3xl p-4 sm:p-5">
       <div class="flex items-start gap-3.5">
         <div class="relative shrink-0">
@@ -123,7 +119,6 @@
         </div>
       </div>
 
-      <!-- 4 REAL-TIME KPI MINI CARDS -->
       <div class="grid grid-cols-4 gap-2 mt-4 pt-3.5 border-t border-slate-200/80 text-center">
         <div class="bg-emerald-50/90 rounded-2xl p-2 border border-emerald-200/70">
           <p class="text-[9px] font-extrabold uppercase text-emerald-800 leading-tight">Kehadiran Guru</p>
@@ -148,7 +143,6 @@
       </div>
     </section>
 
-    <!-- 8 3D GLOSSY MENU CARDS -->
     <section>
       <div class="flex items-center justify-between mb-2.5 px-1">
         <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Menu Utama Layanan Digital</h3>
@@ -214,7 +208,6 @@
       </div>
     </section>
 
-    <!-- TODAY'S TEACHING SCHEDULE ON DASHBOARD -->
     <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
       <div class="flex items-center justify-between gap-2">
         <div>
@@ -230,7 +223,6 @@
 
   </main>
 
-  <!-- BOTTOM NAVIGATION BAR (5 ITEMS) -->
   <nav class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 px-2 py-1.5 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
     <div class="max-w-4xl mx-auto grid grid-cols-5 gap-1 text-center">
       <button type="button" data-action="go-home" class="flex flex-col items-center justify-center py-1 rounded-xl text-emerald-800 font-extrabold">
@@ -256,7 +248,6 @@
     </div>
   </nav>
 
-  <!-- MAIN FEATURE MODAL -->
   <div id="mainModal" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full max-w-4xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
       <div class="bg-gradient-to-r from-emerald-950 to-emerald-800 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
@@ -270,7 +261,6 @@
     </div>
   </div>
 
-  <!-- PROFILE EDIT MODAL -->
   <div id="profileModal" class="hidden fixed inset-0 z-[60] bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white w-full max-w-xl max-h-[90vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
       <div class="bg-emerald-950 text-white px-5 py-3.5 flex items-center justify-between">
@@ -284,7 +274,6 @@
     </div>
   </div>
 
-  <!-- CAMERA LIVE 240x240 MODAL -->
   <div id="cameraModal" class="hidden fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden">
       <div class="bg-emerald-950 text-white px-4 py-3 flex items-center justify-between">
@@ -309,7 +298,6 @@
     </div>
   </div>
 
-  <!-- F4 PRINT PREVIEW MODAL -->
   <div id="f4Modal" class="hidden fixed inset-0 z-[80] bg-slate-950/80 backdrop-blur-sm flex flex-col">
     <div class="bg-emerald-950 text-white px-4 py-3 flex items-center justify-between shrink-0">
       <div>
@@ -339,10 +327,7 @@
 
       function getTodayISO() {
         var now = new Date();
-        var y = now.getFullYear();
-        var m = String(now.getMonth() + 1).padStart(2, "0");
-        var d = String(now.getDate()).padStart(2, "0");
-        return y + "-" + m + "-" + d;
+        return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
       }
 
       function getCurrentHari() {
@@ -453,7 +438,6 @@
         }, 2800);
       }
 
-      // PENGIRIM TUNGGAL ANTI-GANDA (1x GET untuk aksi instan, 1x POST untuk Sync)
       function sendToGas(payloadObj) {
         var gasUrl = (state.settings && state.settings.gasUrl ? state.settings.gasUrl : DEFAULT_GAS_URL).trim();
         if (!gasUrl) return;
@@ -982,7 +966,6 @@
         document.getElementById("cameraModal").classList.add("hidden");
       }
 
-      // EVENT DELEGATION TUNGGAL UNTUK SELURUH TOMBOL
       document.addEventListener("click", function (e) {
         var btn = e.target.closest("button");
         if (!btn) return;
