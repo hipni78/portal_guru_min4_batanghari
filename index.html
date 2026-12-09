@@ -8311,6 +8311,136 @@
         return fmt(startMin) + " - " + fmt(endMin);
       }
 
+      function parseScheduleWindowMinutes(j) {
+        var rangeStr = (j && j.jamStr && String(j.jamStr).indexOf("-") !== -1)
+          ? String(j.jamStr)
+          : computeJamRange((j && j.jamKeMulai) || 1, (j && j.jtm) || 1);
+        var parts = rangeStr.split("-");
+        function toMin(hhmm) {
+          var clean = String(hhmm || "").trim().replace(".", ":");
+          var p = clean.split(":");
+          return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+        }
+        var startMin = toMin(parts[0]);
+        var endMin = toMin(parts[1] || parts[0]);
+        if (endMin < startMin) endMin = startMin + ((parseInt(j && j.jtm, 10) || 1) * (parseInt(state.jamConfig && state.jamConfig.durasiMenit, 10) || 35));
+        return { startMin: startMin, endMin: endMin, rangeStr: rangeStr };
+      }
+
+      function getScheduleTimingStatus(j, tglIso) {
+        var todayIso = getTodayISO();
+        var win = parseScheduleWindowMinutes(j);
+        var tol = parseInt(state.settings && state.settings.toleransiMenit, 10);
+        if (isNaN(tol)) tol = 10;
+        var deadlineMin = win.startMin + tol;
+        var deadlineH = String(Math.floor(deadlineMin / 60)).padStart(2, "0");
+        var deadlineM = String(deadlineMin % 60).padStart(2, "0");
+        var deadlineStr = deadlineH + ":" + deadlineM;
+
+        if (tglIso < todayIso) {
+          return { phase: "TERLEWAT", isLate: true, deadlineStr: deadlineStr, startMin: win.startMin, endMin: win.endMin };
+        }
+        if (tglIso > todayIso) {
+          return { phase: "MENDATANG", isLate: false, deadlineStr: deadlineStr, startMin: win.startMin, endMin: win.endMin };
+        }
+        var now = new Date();
+        var nowMin = now.getHours() * 60 + now.getMinutes();
+        if (nowMin < win.startMin) {
+          return { phase: "BELUM_MULAI", isLate: false, deadlineStr: deadlineStr, startMin: win.startMin, endMin: win.endMin };
+        }
+        if (nowMin <= deadlineMin) {
+          return { phase: "TOLERANSI", isLate: false, deadlineStr: deadlineStr, startMin: win.startMin, endMin: win.endMin };
+        }
+        if (nowMin <= win.endMin) {
+          return { phase: "TERLAMBAT", isLate: true, deadlineStr: deadlineStr, startMin: win.startMin, endMin: win.endMin };
+        }
+        return { phase: "TERLEWAT", isLate: true, deadlineStr: deadlineStr, startMin: win.startMin, endMin: win.endMin };
+      }
+
+      function checkScheduleAlertsAndNotify(silentInit) {
+        var todayIso = getTodayISO();
+        var todayDay = getDayNameIndo(todayIso);
+        if (!state.alertLog || typeof state.alertLog !== "object") state.alertLog = {};
+
+        var dayList = state.jadwalList.filter(function (j) { return j.hari === todayDay; });
+        var newlyAlerted = [];
+        var activeLateMine = 0;
+
+        dayList.forEach(function (j) {
+          var key = todayIso + "_" + j.id;
+          var rec = state.absensiGuruPertemuan[key];
+          if (rec) return;
+
+          var timing = getScheduleTimingStatus(j, todayIso);
+          if (!timing.isLate) return;
+
+          if (j.pengampuId === state.activePtkId) activeLateMine++;
+
+          if (!state.alertLog[key]) {
+            var ptk = findPtkById(j.pengampuId).data;
+            var msgText = "PERINGATAN JADWAL KBM (" + state.settings.namaMadrasah + "): " +
+              ptk.nama + " belum mengisi presensi " + j.mapel + " Kelas " + j.kelas +
+              " (" + j.jamStr + ", batas toleransi " + timing.deadlineStr + " WIB).";
+
+            state.alertLog[key] = {
+              sentAt: getNowHHMM(),
+              tanggal: todayIso,
+              jadwalId: j.id,
+              pengampuId: j.pengampuId,
+              nama: ptk.nama,
+              mapel: j.mapel,
+              kelas: j.kelas,
+              jamStr: j.jamStr,
+              deadlineStr: timing.deadlineStr
+            };
+            newlyAlerted.push({ jadwal: j, ptk: ptk, timing: timing, message: msgText });
+          }
+        });
+
+        if (newlyAlerted.length > 0) {
+          saveState();
+          var activePtk = findPtkById(state.activePtkId);
+          var isPimpinan = isKepalaOrWakakur(activePtk);
+          var mineAlerts = newlyAlerted.filter(function (it) { return it.jadwal.pengampuId === state.activePtkId; });
+
+          if (mineAlerts.length > 0) {
+            var firstMine = mineAlerts[0];
+            showToast(
+              "⏰ Peringatan Jadwal: " + firstMine.jadwal.mapel + " Kelas " + firstMine.jadwal.kelas +
+              " (" + firstMine.jadwal.jamStr + ") melewati batas " + firstMine.timing.deadlineStr + " WIB!",
+              "warn"
+            );
+          } else if (isPimpinan) {
+            showToast(
+              "⏰ Peringatan KBM: " + newlyAlerted.length + " sesi guru melewati batas toleransi presensi.",
+              "warn"
+            );
+          }
+
+          newlyAlerted.forEach(function (item) {
+            sendSilentGasPayload({
+              action: "alert_belum_absen",
+              message: item.message,
+              detail: {
+                tanggal: todayIso,
+                nama: item.ptk.nama,
+                nip: item.ptk.nip || "-",
+                mapel: item.jadwal.mapel,
+                kelas: item.jadwal.kelas,
+                jamStr: item.jadwal.jamStr,
+                status: "Belum Presensi (Lewat Toleransi " + item.timing.deadlineStr + ")",
+                waktu: getNowHHMM()
+              }
+            });
+          });
+
+          if (uiState.activeModal === "pantauAbsen" || uiState.activeModal === "presensiGuru") {
+            renderModalContent(uiState.activeModal);
+          }
+        }
+        return activeLateMine;
+      }
+
       function sendSilentGasPayload(payloadObj) {
         var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         if (!gasUrl || gasUrl.indexOf("http") !== 0) return false;
@@ -8466,6 +8596,9 @@
         }
         if (clockEl) {
           clockEl.textContent = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0") + ":" + String(now.getSeconds()).padStart(2, "0") + " WIB";
+        }
+        if (now.getSeconds() === 0 || now.getSeconds() === 30) {
+          checkScheduleAlertsAndNotify(false);
         }
       }
 
@@ -8655,9 +8788,14 @@
             myTodaySchedules.forEach(function (j) {
               var key = todayIso + "_" + j.id;
               var rec = state.absensiGuruPertemuan[key];
+              var tInfo = getScheduleTimingStatus(j, todayIso);
               var badge = rec
                 ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">✓ ' + esc(rec.status) + ' (' + esc(rec.waktu) + ')</span>'
-                : '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">Belum Diisi</span>';
+                : (tInfo.isLate
+                    ? '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold">⚠️ Lewat Batas (' + esc(tInfo.deadlineStr) + ')</span>'
+                    : (tInfo.phase === "TOLERANSI"
+                        ? '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">⏰ Sedang Berlangsung (s.d ' + esc(tInfo.deadlineStr) + ')</span>'
+                        : '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">⏳ Jadwal ' + esc(j.jamStr) + '</span>'));
 
               html += '<div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5">' +
                 '<div class="flex items-start justify-between gap-2">' +
@@ -9436,8 +9574,17 @@
                     cardTint = "border-rose-300 bg-rose-50/30";
                   }
                 } else {
-                  statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-extrabold shrink-0">⏳ Belum Presensi</span>';
-                  cardTint = "border-rose-200 bg-rose-50/20";
+                  var pTiming = getScheduleTimingStatus(j, pDate);
+                  if (pTiming.isLate) {
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold shrink-0">⚠️ Terlambat / Belum Absen (&gt;' + esc(pTiming.deadlineStr) + ')</span>';
+                    cardTint = "border-rose-300 bg-rose-50/40";
+                  } else if (pTiming.phase === "TOLERANSI") {
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold shrink-0">⏰ Masa Toleransi (s.d ' + esc(pTiming.deadlineStr) + ')</span>';
+                    cardTint = "border-amber-300 bg-amber-50/30";
+                  } else {
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold shrink-0">⏳ Belum Mulai (' + esc(j.jamStr) + ')</span>';
+                    cardTint = "border-slate-200 bg-white";
+                  }
                 }
 
                 pHtml += '<div class="p-3.5 rounded-2xl border ' + cardTint + ' flex items-center justify-between gap-3 shadow-xs">' +
@@ -12283,6 +12430,7 @@
       updateLiveClock();
       setInterval(updateLiveClock, 1000);
       renderDashboard();
+      checkScheduleAlertsAndNotify(true);
     });
 
       document.addEventListener("click", function (ev) {
