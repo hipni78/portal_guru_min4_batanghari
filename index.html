@@ -8086,25 +8086,16 @@
         var labelStr = customLabel || "v13.59 (Stabil)";
         var timeStr = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
         try {
-          var snapObj = {
+          var compactSnap = {
             versionLabel: labelStr,
             savedAt: timeStr,
-            html: buildCurrentHtmlDocumentString()
+            stateSnapshot: JSON.parse(JSON.stringify(state)),
+            html: ""
           };
-          localStorage.setItem(STABLE_SNAP_KEY, JSON.stringify(snapObj));
-          return snapObj;
+          localStorage.setItem(STABLE_SNAP_KEY, JSON.stringify(compactSnap));
+          return compactSnap;
         } catch (e) {
-          try {
-            var lightObj = {
-              versionLabel: labelStr,
-              savedAt: timeStr,
-              html: buildCurrentHtmlDocumentString().replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g, "")
-            };
-            localStorage.setItem(STABLE_SNAP_KEY, JSON.stringify(lightObj));
-            return lightObj;
-          } catch (e2) {
-            return null;
-          }
+          return null;
         }
       }
 
@@ -8113,6 +8104,12 @@
           var raw = localStorage.getItem(STABLE_SNAP_KEY);
           if (!raw) return null;
           var parsed = JSON.parse(raw);
+          if (parsed && parsed.stateSnapshot) {
+            var baseHtml = buildCurrentHtmlDocumentString();
+            var snapJson = JSON.stringify(parsed.stateSnapshot);
+            parsed.html = baseHtml.replace("var state = loadState();", "var state = Object.assign(loadState(), " + snapJson + ");");
+            return parsed;
+          }
           if (parsed && parsed.html) return parsed;
         } catch (e) {}
         return null;
@@ -10062,7 +10059,7 @@
           } else {
             var st = state.settings;
             var curSnap = getStableSnapshot();
-            if (!curSnap) {
+            if (!curSnap || curSnap.versionLabel === "v13_34 (Acuan Stabil Awal)") {
               curSnap = saveStableSnapshot("v13.59 (Versi Stabil)");
             }
             mHtml += '<form id="formSettingsCloud" class="space-y-3">' +
