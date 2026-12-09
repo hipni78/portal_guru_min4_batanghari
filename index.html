@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v13_48)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v13_59)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -503,6 +503,11 @@
                 <option value="presensiGuru">Daftar Hadir Guru</option>
                 <option value="presensiSiswa">Presensi Siswa Rombel</option>
                 <option value="nilaiRdm">DKN / Nilai RDM (Rekap)</option>
+                <option value="jurnalKbc_mapel">Jurnal Guru Mapel (KBC)</option>
+                <option value="jurnalKbc_kelas">Jurnal Guru Kelas (KBC)</option>
+                <option value="jadwalGuruMapel">Jadwal Guru Mapel</option>
+                <option value="jadwalGuruKelas">Jadwal Guru Kelas</option>
+                <option value="jadwalKeseluruhan">Jadwal Keseluruhan</option>
                 <option value="rdm_sum1">Sumatif 1 (SUM-1)</option>
                 <option value="rdm_sum2">Sumatif 2 (SUM-2)</option>
                 <option value="rdm_sum3">Sumatif 3 (SUM-3)</option>
@@ -8148,8 +8153,9 @@
       }
 
       function isKepalaOrWakakur(ptkEntry) {
-        if (!ptkEntry || !ptkEntry.data) return false;
-        var p = ptkEntry.data;
+        if (!ptkEntry) return false;
+        var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
+        if (!p || typeof p !== "object") return false;
         var joined = (
           ((p.tugasTambahan || []).join(" ")) + " " +
           (p.jabatan || "") + " " +
@@ -8215,12 +8221,14 @@
       }
 
 
+      var WALI_KELAS_EKUIVALENSI_JTM = 6;
+
       function calculateGuruJtm(guru) {
         var jadwalJtm = 0;
         state.jadwalList.forEach(function (j) {
           if (j.pengampuId === guru.id) jadwalJtm += (parseInt(j.jtm, 10) || 0);
         });
-        var waliJtm = guru.waliKelas ? 2 : 0;
+        var waliJtm = guru.waliKelas ? WALI_KELAS_EKUIVALENSI_JTM : 0;
         var tugasJtm = 0;
         (guru.tugasTambahan || []).forEach(function (t) {
           tugasJtm += (TUGAS_JTM_MAP[t] || 0);
@@ -9829,9 +9837,12 @@
               '<label class="block text-[10px] font-bold text-slate-600 mb-0.5">Refleksi, Aksi Cinta & Tindak Lanjut</label>' +
               '<textarea name="refleksi" rows="2" placeholder="Contoh: Siswa memahami keterkaitan ibadah dengan kesehatan diri dan hemat air. Aksi Cinta: menutup keran wudu rapat setelah digunakan..." class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium"></textarea>' +
             '</div>' +
-            '<div class="grid grid-cols-2 gap-2">' +
-              '<button type="submit" class="py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">+ Simpan Jurnal KBC</button>' +
-              '<button type="button" data-print-f4="jurnalKbc" class="py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">🖨 Cetak Jurnal KBC (F4)</button>' +
+            '<div class="space-y-2">' +
+              '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">+ Simpan Jurnal KBC</button>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+                '<button type="button" data-print-f4="jurnalKbc_mapel" class="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">🖨 Cetak Jurnal Guru Mapel (F4)</button>' +
+                '<button type="button" data-print-f4="jurnalKbc_kelas" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">🖨 Cetak Jurnal Guru Kelas (F4)</button>' +
+              '</div>' +
             '</div>' +
           '</form>' +
           '<div class="space-y-2">';
@@ -10107,6 +10118,18 @@
               '<p class="text-sm font-black text-violet-900">🖨 Jurnal KBC & Panca Cinta</p>' +
               '<p class="text-xs text-slate-500">Laporan jurnal pembelajaran berbasis cinta Kemenag</p>' +
             '</button>' +
+            '<button type="button" data-print-f4="jadwalGuruMapel" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
+              '<p class="text-sm font-black text-emerald-900">🖨 Cetak Jadwal Guru Mapel</p>' +
+              '<p class="text-xs text-slate-500">Rekap jadwal mengajar guru mata pelajaran per hari, kelas & JTM</p>' +
+            '</button>' +
+            '<button type="button" data-print-f4="jadwalGuruKelas" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
+              '<p class="text-sm font-black text-sky-900">🖨 Cetak Jadwal Guru Kelas</p>' +
+              '<p class="text-xs text-slate-500">Rekap jadwal mengajar wali kelas / guru kelas & rombel</p>' +
+            '</button>' +
+            '<button type="button" data-print-f4="jadwalKeseluruhan" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
+              '<p class="text-sm font-black text-indigo-900">🖨 Cetak Jadwal Keseluruhan</p>' +
+              '<p class="text-xs text-slate-500">Jadwal KBM lengkap seluruh PTK & rombel (1A - 6B)</p>' +
+            '</button>' +
           '</div>';
           return;
         }
@@ -10160,7 +10183,7 @@
             '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Jenis Guru</label><select name="jenisGuru" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">' +
               ["Guru Mapel", "Guru Kelas"].map(function (j) { return '<option value="' + j + '"' + (g.jenisGuru === j ? " selected" : "") + '>' + j + '</option>'; }).join("") +
             '</select></div>' +
-            '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Wali Kelas (+2 JTM)</label><select name="waliKelas" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">' +
+            '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Wali Kelas (+6 JTM)</label><select name="waliKelas" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold">' +
               '<option value="">Bukan Wali Kelas</option>' +
               ROMBEL_LIST.map(function (r) { return '<option value="' + r + '"' + (g.waliKelas === r ? " selected" : "") + '>Wali Kelas ' + r + '</option>'; }).join("") +
             '</select></div>' +
@@ -10188,7 +10211,7 @@
               }).join("") +
             '</div>' +
           '</div>' +
-          '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">Simpan Profil Guru</button>' +
+          '<button type="submit" data-action="save-profil-guru" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">Simpan Profil Guru</button>' +
         '</form>';
 
         openSubModal(isNew ? "Tambah Profil Guru Baru" : "Profil Guru: " + g.nama, "Kepegawaian EMIS GTK & Perhitungan JTM", html);
@@ -10439,6 +10462,10 @@
           var curRep = uiState.f4ReportType || "presensiGuru";
           if (curRep === "nilaiRdm" && uiState.rdmSubTab && uiState.rdmSubTab !== "REKAP") {
             jSel.value = "rdm_" + uiState.rdmSubTab;
+          } else if (curRep === "jurnalKbc" && uiState.f4JurnalMode === "GURU_MAPEL") {
+            jSel.value = "jurnalKbc_mapel";
+          } else if (curRep === "jurnalKbc" && uiState.f4JurnalMode === "GURU_KELAS") {
+            jSel.value = "jurnalKbc_kelas";
           } else {
             jSel.value = curRep;
           }
@@ -10498,8 +10525,15 @@
           if (reportType.indexOf("rdm_") === 0) {
             uiState.rdmSubTab = reportType.slice(4);
             uiState.f4ReportType = "nilaiRdm";
+          } else if (reportType === "jurnalKbc_mapel") {
+            uiState.f4JurnalMode = "GURU_MAPEL";
+            uiState.f4ReportType = "jurnalKbc";
+          } else if (reportType === "jurnalKbc_kelas") {
+            uiState.f4JurnalMode = "GURU_KELAS";
+            uiState.f4ReportType = "jurnalKbc";
           } else {
             if (reportType === "nilaiRdm") uiState.rdmSubTab = "REKAP";
+            if (reportType === "jurnalKbc") uiState.f4JurnalMode = "AUTO";
             uiState.f4ReportType = reportType;
           }
         }
@@ -10627,7 +10661,7 @@
               bodyRows += '<tr><td align="center">' + (idx + 1) + '</td><td align="center">' + esc(s.nisn) + '</td><td>' + esc(s.nama) + '</td><td align="center"><b>' + (hasV ? numV : "-") + '</b></td><td align="center">' + pred + '</td><td align="center">' + ket + '</td><td>' + esc(desc) + '</td></tr>';
             });
             bodyRows += '</tbody></table>';
-          } else {
+        } else {
             title = "DAFTAR KUMPULAN NILAI (DKN) RDM — KELAS " + esc(targetKlsRdm);
             bodyRows = '<p style="margin-bottom:8px;">Mata Pelajaran: <b>' + esc(targetMapelRdm) + '</b> | Kelas: <b>' + esc(targetKlsRdm) + '</b>' + (guruObj ? (' | Guru: <b>' + esc(guruObj.nama) + '</b>') : '') + ' | KKTP: <b>75</b></p>' +
               '<table border="1" cellspacing="0" cellpadding="3" style="width:100%; border-collapse:collapse; font-size:9pt;">' +
@@ -10653,6 +10687,72 @@
             });
             bodyRows += '</tbody></table>';
           }
+        } else if (activeType === "jadwalGuruMapel" || activeType === "jadwalGuruKelas" || activeType === "jadwalKeseluruhan") {
+          var dayOrderMap = { "Senin": 1, "Selasa": 2, "Rabu": 3, "Kamis": 4, "Jumat": 5, "Sabtu": 6 };
+          var guruLookup = {};
+          state.guruList.forEach(function (gr) { guruLookup[gr.id] = gr; });
+          var tendikLookup = {};
+          state.tendikList.forEach(function (tk) { tendikLookup[tk.id] = tk; });
+
+          var listJadwal = state.jadwalList.filter(function (j) {
+            if (!j) return false;
+            if (selKelas !== "ALL" && j.kelas !== selKelas) return false;
+            if (selGuruId !== "ALL" && j.pengampuId !== selGuruId) return false;
+            if (activeType === "jadwalGuruMapel") {
+              if (j.pengampuType === "guru") {
+                var gObj = guruLookup[j.pengampuId];
+                return !(gObj && gObj.waliKelas);
+              }
+              return j.pengampuType === "tendik";
+            }
+            if (activeType === "jadwalGuruKelas") {
+              if (j.pengampuType !== "guru") return false;
+              var gKelasObj = guruLookup[j.pengampuId];
+              return Boolean(gKelasObj && (gKelasObj.waliKelas || gKelasObj.jenisGuru === "Guru Kelas"));
+            }
+            return true;
+          }).slice().sort(function (a, b) {
+            var dA = dayOrderMap[a.hari] || 9;
+            var dB = dayOrderMap[b.hari] || 9;
+            if (dA !== dB) return dA - dB;
+            return (parseInt(a.jamKeMulai, 10) || 0) - (parseInt(b.jamKeMulai, 10) || 0);
+          });
+
+          title = activeType === "jadwalGuruMapel"
+            ? ("JADWAL PELAJARAN GURU MATA PELAJARAN" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
+            : (activeType === "jadwalGuruKelas"
+              ? ("JADWAL PELAJARAN GURU KELAS / WALI KELAS" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
+              : ("JADWAL PELAJARAN KESELURUHAN (1A - 6B)" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : "")));
+
+          var totalJtmCetak = 0;
+          listJadwal.forEach(function (item) { totalJtmCetak += (parseInt(item.jtm, 10) || 0); });
+
+          bodyRows = filterBadgeLine +
+            '<p style="margin-bottom:6px; font-size:9pt;">Jumlah Blok Jadwal: <b>' + listJadwal.length + '</b> | Total Beban: <b>' + totalJtmCetak + ' JTM</b></p>' +
+            '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:9.5pt;">' +
+            '<thead><tr style="background:#f1f5f9;"><th>No</th><th>Hari</th><th>Jam Ke</th><th>Waktu</th><th>Kelas</th><th>Mata Pelajaran</th><th>Guru / Pengampu</th><th>JTM</th></tr></thead><tbody>';
+
+          if (!listJadwal.length) {
+            bodyRows += '<tr><td colspan="8" align="center">Tidak ada data jadwal sesuai filter yang dipilih.</td></tr>';
+          } else {
+            listJadwal.forEach(function (j, idx) {
+              var pName = j.pengampuType === "tendik"
+                ? ((tendikLookup[j.pengampuId] && tendikLookup[j.pengampuId].nama) || j.pengampuId || "-")
+                : ((guruLookup[j.pengampuId] && guruLookup[j.pengampuId].nama) || j.pengampuId || "-");
+              bodyRows += '<tr>' +
+                '<td align="center">' + (idx + 1) + '</td>' +
+                '<td align="center">' + esc(j.hari) + '</td>' +
+                '<td align="center">Jam ' + esc(j.jamKeMulai) + '</td>' +
+                '<td align="center">' + esc(j.jamStr || computeJamRange(j.jamKeMulai, j.jtm)) + '</td>' +
+                '<td align="center"><b>' + esc(j.kelas) + '</b></td>' +
+                '<td>' + esc(j.mapel) + '</td>' +
+                '<td>' + esc(pName) + '</td>' +
+                '<td align="center"><b>' + esc(j.jtm) + '</b></td>' +
+              '</tr>';
+            });
+            bodyRows += '<tr style="background:#f8fafc; font-weight:bold;"><td colspan="7" align="right">TOTAL BEBAN JAM TATAP MUKA (JTM)</td><td align="center">' + totalJtmCetak + ' JTM</td></tr>';
+          }
+          bodyRows += '</tbody></table>';
         } else {
           var activePtkJ = guruObj || findPtkById(state.activePtkId).data;
           var selMapel = uiState.f4Mapel || "ALL";
@@ -11090,6 +11190,12 @@
         var actionBtn = target.closest("[data-action]");
         if (actionBtn) {
           var act = actionBtn.getAttribute("data-action");
+          if (act === "save-profil-guru") {
+            e.preventDefault();
+            var pForm = actionBtn.closest("form") || document.getElementById("formSaveProfilGuru");
+            applySaveProfilGuruForm(pForm);
+            return;
+          }
           if (act === "close-modal") {
             closeModal();
           } else if (act === "close-submodal") {
@@ -11258,7 +11364,7 @@
             var contentStr = act === "download-f4-html"
               ? ('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(uiState.f4Title) + '</title><style>body{font-family:"Times New Roman",Times,serif;color:#000;}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #000;padding:4px;}</style></head><body>' + uiState.f4Html + '</body></html>')
               : ("<!DOCTYPE html>\n" + document.documentElement.outerHTML);
-            var fileName = act === "download-f4-html" ? "Laporan_F4_MIN4_BatangHari.html" : "portal_guru_min4_batanghari_v13_48.html";
+            var fileName = act === "download-f4-html" ? "Laporan_F4_MIN4_BatangHari.html" : "portal_guru_min4_batanghari_v13_59.html";
             var blob = new Blob([contentStr], { type: "text/html;charset=utf-8" });
             var a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
@@ -11319,8 +11425,15 @@
           if (t.value.indexOf("rdm_") === 0) {
             uiState.rdmSubTab = t.value.slice(4);
             uiState.f4ReportType = "nilaiRdm";
+          } else if (t.value === "jurnalKbc_mapel") {
+            uiState.f4JurnalMode = "GURU_MAPEL";
+            uiState.f4ReportType = "jurnalKbc";
+          } else if (t.value === "jurnalKbc_kelas") {
+            uiState.f4JurnalMode = "GURU_KELAS";
+            uiState.f4ReportType = "jurnalKbc";
           } else {
             if (t.value === "nilaiRdm") uiState.rdmSubTab = "REKAP";
+            if (t.value === "jurnalKbc") uiState.f4JurnalMode = "AUTO";
             uiState.f4ReportType = t.value;
           }
           openF4Preview(t.value);
@@ -11427,6 +11540,45 @@
       });
 
       // UNIFIED FORM SUBMIT DELEGATION
+      function applySaveProfilGuruForm(formEl) {
+        if (!formEl) return false;
+        var fd = new FormData(formEl);
+        var gId = String(fd.get("id") || "").trim();
+        var isNewG = fd.get("isNew") === "1";
+        var existingG = !isNewG ? state.guruList.find(function (x) { return x.id === gId; }) : null;
+        var namaVal = String(fd.get("nama") || (existingG && existingG.nama) || "").trim();
+        if (!namaVal) {
+          showToast("Nama lengkap & gelar guru wajib diisi!", "warn");
+          return false;
+        }
+        var updatedGuru = {
+          id: gId || ("GR-" + String(Date.now()).slice(-4)),
+          nama: namaVal,
+          nip: String(fd.get("nip") || "").trim() || "-",
+          statusPegawai: String(fd.get("statusPegawai") || "PNS").trim(),
+          pangkat: String(fd.get("pangkat") || "").trim() || "-",
+          jenisGuru: String(fd.get("jenisGuru") || "Guru Mapel").trim(),
+          mapel: fd.getAll("mapel"),
+          waliKelas: String(fd.get("waliKelas") || "").trim(),
+          tugasTambahan: fd.getAll("tugasTambahan"),
+          noWa: String(fd.get("noWa") || "").trim(),
+          photo: existingG ? (existingG.photo || "") : ""
+        };
+        if (isNewG) {
+          state.guruList.push(updatedGuru);
+        } else if (existingG) {
+          Object.assign(existingG, updatedGuru);
+        } else {
+          state.guruList.push(updatedGuru);
+        }
+        saveState();
+        closeSubModal();
+        renderDashboard();
+        if (uiState.activeModal) renderModalContent(uiState.activeModal);
+        showToast("Profil Guru (" + updatedGuru.nama + ") berhasil disimpan!", "success");
+        return true;
+      }
+
       document.addEventListener("submit", function (e) {
         var form = e.target;
         e.preventDefault();
@@ -11518,35 +11670,7 @@
           renderDashboard();
           showToast("Pengaturan Madrasah, Cloud & WA disimpan!", "success");
         } else if (form.id === "formSaveProfilGuru") {
-          var gId = fd.get("id");
-          var isNewG = fd.get("isNew") === "1";
-          var updatedGuru = {
-            id: gId,
-            nama: fd.get("nama"),
-            nip: fd.get("nip") || "-",
-            statusPegawai: fd.get("statusPegawai") || "PNS",
-            pangkat: fd.get("pangkat") || "-",
-            jenisGuru: fd.get("jenisGuru") || "Guru Mapel",
-            mapel: fd.getAll("mapel"),
-            waliKelas: fd.get("waliKelas") || "",
-            tugasTambahan: fd.getAll("tugasTambahan"),
-            noWa: (fd.get("noWa") || "").trim(),
-            photo: ""
-          };
-          if (isNewG) {
-            state.guruList.push(updatedGuru);
-          } else {
-            var existingG = state.guruList.find(function (x) { return x.id === gId; });
-            if (existingG) {
-              updatedGuru.photo = existingG.photo || "";
-              Object.assign(existingG, updatedGuru);
-            }
-          }
-          saveState();
-          closeSubModal();
-          renderDashboard();
-          if (uiState.activeModal) renderModalContent(uiState.activeModal);
-          showToast("Profil Guru berhasil disimpan!", "success");
+          applySaveProfilGuruForm(form);
         } else if (form.id === "formSaveProfilTendik") {
           var tId = fd.get("id");
           var isNewT = fd.get("isNew") === "1";
