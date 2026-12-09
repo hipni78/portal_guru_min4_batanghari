@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v13_59)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v13.59 — Versi Stabil)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -8083,16 +8083,28 @@
       }
 
       function saveStableSnapshot(customLabel) {
+        var labelStr = customLabel || "v13.59 (Stabil)";
+        var timeStr = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
         try {
           var snapObj = {
-            versionLabel: customLabel || "v13_34 (Stabil)",
-            savedAt: new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB",
+            versionLabel: labelStr,
+            savedAt: timeStr,
             html: buildCurrentHtmlDocumentString()
           };
           localStorage.setItem(STABLE_SNAP_KEY, JSON.stringify(snapObj));
           return snapObj;
         } catch (e) {
-          return null;
+          try {
+            var lightObj = {
+              versionLabel: labelStr,
+              savedAt: timeStr,
+              html: buildCurrentHtmlDocumentString().replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/g, "")
+            };
+            localStorage.setItem(STABLE_SNAP_KEY, JSON.stringify(lightObj));
+            return lightObj;
+          } catch (e2) {
+            return null;
+          }
         }
       }
 
@@ -10051,7 +10063,7 @@
             var st = state.settings;
             var curSnap = getStableSnapshot();
             if (!curSnap) {
-              curSnap = saveStableSnapshot("v13_34 (Acuan Stabil Awal)");
+              curSnap = saveStableSnapshot("v13.59 (Versi Stabil)");
             }
             mHtml += '<form id="formSettingsCloud" class="space-y-3">' +
               '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
@@ -11995,9 +12007,9 @@
           return;
         }
         if (act === "save-stable-snapshot") {
-          var saved = saveStableSnapshot("v13_34 / Stabil (" + getTodayISO() + ")");
+          var saved = saveStableSnapshot("v13.59 / Stabil (" + getTodayISO() + ")");
           renderModalContent("dataMaster");
-          showToast(saved ? "Snapshot versi stabil berhasil disimpan!" : "Gagal menyimpan snapshot.", saved ? "success" : "error");
+          showToast(saved ? "Snapshot versi v13.59 berhasil disimpan!" : "Gagal menyimpan snapshot.", saved ? "success" : "error");
         } else if (act === "restore-stable-snapshot") {
           var snapData = getStableSnapshot();
           if (snapData && snapData.html) {
