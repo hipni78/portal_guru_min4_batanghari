@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v13.59 — Versi Stabil)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v13.62-v4)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -7939,7 +7939,13 @@
           rdmMateri: {},
           rdmKatrol: {},
           jurnalKbc: [],
-          alertLog: {}
+          alertLog: {},
+          syncQueue: [],
+          syncMeta: {
+            lastSyncAt: "",
+            lastSyncStatus: "Siap",
+            lastError: ""
+          }
         };
       }
 
@@ -8054,6 +8060,8 @@
             base.rdmKatrol = parsed.rdmKatrol || {};
             base.jurnalKbc = Array.isArray(parsed.jurnalKbc) ? parsed.jurnalKbc : [];
             base.alertLog = parsed.alertLog || {};
+            base.syncQueue = Array.isArray(parsed.syncQueue) ? parsed.syncQueue : [];
+            base.syncMeta = Object.assign({}, base.syncMeta, parsed.syncMeta || {});
           }
         } catch (err) {}
         return base;
@@ -8116,15 +8124,30 @@
       }
 
       function triggerHtmlDownload(htmlStr, outName) {
-        var blob = new Blob([htmlStr], { type: "text/html;charset=utf-8" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = outName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        try {
+          var blob = new Blob([htmlStr], { type: "text/html;charset=utf-8" });
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = outName || "portal_guru_min4_batanghari_v13_62-v3.html";
+          a.rel = "noopener";
+          a.style.display = "none";
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(function () {
+            if (a.parentNode) a.parentNode.removeChild(a);
+            URL.revokeObjectURL(url);
+          }, 1500);
+          return true;
+        } catch (err) {
+          try {
+            var dataUri = "data:text/html;charset=utf-8," + encodeURIComponent(htmlStr);
+            var w = window.open(dataUri, "_blank");
+            return Boolean(w);
+          } catch (err2) {
+            return false;
+          }
+        }
       }
 
       function showToast(msg, type) {
@@ -8353,6 +8376,83 @@
         } catch (ePost) {}
 
         return true;
+      }
+
+      function getPendingSyncCount() {
+        if (!Array.isArray(state.syncQueue)) return 0;
+        return state.syncQueue.filter(function (q) { return q && q.status === "PENDING"; }).length;
+      }
+
+      function enqueueSyncEvent(actionType, detailObj, sendImmediately) {
+        if (!Array.isArray(state.syncQueue)) state.syncQueue = [];
+        if (!state.syncMeta) state.syncMeta = { lastSyncAt: "", lastSyncStatus: "Siap", lastError: "" };
+
+        var ev = {
+          id: "EV-" + String(Date.now()) + "-" + String(Math.floor(Math.random() * 1000)),
+          action: actionType || "sync_event",
+          detail: detailObj || {},
+          createdAt: new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB",
+          status: "PENDING"
+        };
+        state.syncQueue.push(ev);
+        if (state.syncQueue.length > 200) {
+          state.syncQueue = state.syncQueue.slice(state.syncQueue.length - 200);
+        }
+
+        if (sendImmediately !== false) {
+          var dispatched = sendSilentGasPayload({ action: ev.action, detail: ev.detail });
+          if (dispatched) {
+            ev.status = "SENT";
+            ev.sentAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+            state.syncMeta.lastSyncAt = ev.sentAt;
+            state.syncMeta.lastSyncStatus = "Terkirim (" + ev.action + ")";
+            state.syncMeta.lastError = "";
+          } else {
+            state.syncMeta.lastSyncStatus = "Antre Lokal (" + getPendingSyncCount() + " tertunda)";
+          }
+        } else {
+          state.syncMeta.lastSyncStatus = "Antre Lokal (" + getPendingSyncCount() + " tertunda)";
+        }
+
+        saveState();
+        return ev;
+      }
+
+      function flushSyncQueue(includeFullState) {
+        if (!Array.isArray(state.syncQueue)) state.syncQueue = [];
+        if (!state.syncMeta) state.syncMeta = { lastSyncAt: "", lastSyncStatus: "Siap", lastError: "" };
+
+        var pendingItems = state.syncQueue.filter(function (q) { return q && q.status === "PENDING"; });
+        var sentNow = 0;
+        var nowLabel = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+
+        pendingItems.forEach(function (item) {
+          var ok = sendSilentGasPayload({ action: item.action, detail: item.detail });
+          if (ok) {
+            item.status = "SENT";
+            item.sentAt = nowLabel;
+            sentNow++;
+          }
+        });
+
+        var fullOk = false;
+        if (includeFullState) {
+          fullOk = sendSilentGasPayload({ action: "sync_full_state" });
+        }
+
+        if (sentNow > 0 || fullOk) {
+          state.syncMeta.lastSyncAt = nowLabel;
+          state.syncMeta.lastSyncStatus = fullOk ? "Sinkron Penuh Berhasil" : ("Terkirim " + sentNow + " Antrean");
+          state.syncMeta.lastError = "";
+        } else if (getPendingSyncCount() > 0) {
+          state.syncMeta.lastSyncStatus = "Tertunda (" + getPendingSyncCount() + " antrean)";
+        } else {
+          state.syncMeta.lastSyncAt = nowLabel;
+          state.syncMeta.lastSyncStatus = "Data Sudah Selaras";
+        }
+
+        saveState();
+        return { sentNow: sentNow, fullOk: fullOk, remaining: getPendingSyncCount() };
       }
 
       function updateLiveClock() {
@@ -8656,6 +8756,18 @@
         };
 
         syncMateriToJurnalKbc(j, tglIso, materiText, ptk);
+        enqueueSyncEvent("presensi_guru", {
+          jadwalId: j.id,
+          tanggal: tglIso,
+          nama: ptk.nama,
+          nip: ptk.nip,
+          mapel: j.mapel,
+          kelas: j.kelas,
+          jamStr: j.jamStr,
+          status: status,
+          waktu: waktuNow,
+          materi: materiText
+        }, true);
 
         saveState();
         renderDashboard();
@@ -10084,7 +10196,12 @@
               '<button type="button" data-action="download-app-html" class="py-2.5 px-2 rounded-xl bg-slate-200 text-slate-800 text-xs font-extrabold">⬇ Unduh HTML</button>' +
             '</div>' +
             '<div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300 space-y-2.5">' +
-              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="p-3 rounded-2xl bg-emerald-50/90 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+              '<div><span class="font-black text-emerald-950">☁ Status Sync:</span> <span class="font-bold text-emerald-800">' + esc((state.syncMeta && state.syncMeta.lastSyncStatus) || "Siap") + '</span>' +
+              ((state.syncMeta && state.syncMeta.lastSyncAt) ? ' <span class="text-slate-500">(' + esc(state.syncMeta.lastSyncAt) + ')</span>' : '') + '</div>' +
+              '<span class="px-2 py-0.5 rounded-lg bg-white border border-emerald-200 font-extrabold text-emerald-900">Antrean Tertunda: ' + getPendingSyncCount() + '</span>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div>' +
                   '<p class="text-xs font-black text-amber-950">🛡 Cadangan & Kembali ke Versi Stabil</p>' +
                   '<p class="text-[10px] font-semibold text-amber-900/80">' +
@@ -10098,6 +10215,7 @@
               '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
                 '<button type="button" data-action="save-stable-snapshot" class="py-2 px-3 rounded-xl bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-extrabold">💾 Simpan Snapshot Versi Stabil</button>' +
                 '<button type="button" data-action="restore-stable-snapshot" class="py-2 px-3 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-extrabold">↩ Kembali / Unduh Versi Stabil</button>' +
+                '<button type="button" data-action="restore-full-min4-seed" class="col-span-1 sm:col-span-2 py-2 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-amber-200 text-xs font-extrabold">🔄 Pulihkan Data Lengkap MIN 4 (26 Guru, 5 Tendik, 450 Siswa)</button>' +
               '</div>' +
             '</div>';
           }
@@ -11083,6 +11201,15 @@
           var dt = uiState.siswaDate || getTodayISO();
           if (!state.absensiSiswa[dt]) state.absensiSiswa[dt] = {};
           state.absensiSiswa[dt][sid] = val;
+          var sObj = state.siswaList.find(function (x) { return x.id === sid; });
+          enqueueSyncEvent("presensi_siswa", {
+            tanggal: dt,
+            siswaId: sid,
+            nisn: sObj ? sObj.nisn : "",
+            nama: sObj ? sObj.nama : sid,
+            kelas: sObj ? sObj.kelas : (uiState.siswaKelas || ""),
+            status: val
+          }, true);
           saveState();
           renderDashboard();
           renderModalContent("presensiSiswa");
@@ -11205,6 +11332,40 @@
             applySaveProfilGuruForm(pForm);
             return;
           }
+          if (act === "restore-full-min4-seed") {
+            var seedData = buildDefaultState();
+            var prevSettings = state.settings || seedData.settings;
+            var prevJam = state.jamConfig || seedData.jamConfig;
+            state = Object.assign({}, seedData, {
+              settings: Object.assign({}, seedData.settings, prevSettings),
+              jamConfig: Object.assign({}, seedData.jamConfig, prevJam),
+              absensiGuruPertemuan: state.absensiGuruPertemuan || {},
+              absensiSiswa: state.absensiSiswa || {},
+              nilaiRdm: state.nilaiRdm || {},
+              rdmMateri: state.rdmMateri || {},
+              rdmKatrol: state.rdmKatrol || {},
+              jurnalKbc: Array.isArray(state.jurnalKbc) ? state.jurnalKbc : []
+            });
+            saveState();
+            renderDashboard();
+            refreshMainMenuCardsByRole();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            showToast("Data lengkap MIN 4 Batang Hari (26 Guru, 5 Tendik, 450 Siswa) berhasil dipulihkan!", "success");
+            return;
+          }
+          if (act === "load-jadwal-rev01") {
+            var freshDefault = buildDefaultState();
+            state.jadwalList = freshDefault.jadwalList;
+            if (!state.guruList.some(function (g) { return g.id === "GR-27"; })) {
+              var okaObj = freshDefault.guruList.find(function (g) { return g.id === "GR-27"; });
+              if (okaObj) state.guruList.push(okaObj);
+            }
+            saveState();
+            renderDashboard();
+            renderModalContent("jamMengajar");
+            showToast("282 blok jadwal resmi REV 01 (632 JTM, 17 Rombel) berhasil dimuat!", "success");
+            return;
+          }
           if (act === "close-modal") {
             closeModal();
           } else if (act === "close-submodal") {
@@ -11218,28 +11379,166 @@
             if (activeObj.type === "guru") openProfilGuruModal(activeObj.data.id);
             else openProfilTendikModal(activeObj.data.id);
           } else if (act === "sync-cloud" || act === "push-cloud") {
-            var ok = sendSilentGasPayload({ action: "sync_full_state" });
-            showToast(ok ? "Sinkronisasi Cloud & Spreadsheet dikirim!" : "Periksa URL Apps Script.", ok ? "success" : "error");
+            var syncRes = flushSyncQueue(true);
+            var hasAny = syncRes.fullOk || syncRes.sentNow > 0;
+            if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
+            showToast(hasAny ? ("Sinkronisasi Cloud dikirim! (" + syncRes.sentNow + " antrean diproses)") : "URL Google Apps Script belum valid.", hasAny ? "success" : "warn");
           } else if (act === "pull-cloud") {
             var url = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
             if (!url) {
               showToast("URL Apps Script belum diisi.", "error");
               return;
             }
+            var sepPull = url.indexOf("?") === -1 ? "?" : "&";
+            var pullUrl = url + sepPull + "action=pull_state&_ts=" + String(Date.now());
             showToast("Menarik data dari Spreadsheet...", "success");
-            fetch(url).then(function (r) { return r.json(); }).then(function (data) {
-              if (data && data.settings) {
-                state = Object.assign({}, state, data);
+
+            function normalizePulledGuru(item, idx) {
+              if (!item || typeof item !== "object") return null;
+              var nama = String(item.nama || item.Nama || item.name || "").trim();
+              if (!nama) return null;
+              var mapelArr = Array.isArray(item.mapel)
+                ? item.mapel.filter(Boolean)
+                : (typeof item.mapel === "string" && item.mapel.trim()
+                    ? item.mapel.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                    : []);
+              var tugasArr = Array.isArray(item.tugasTambahan)
+                ? item.tugasTambahan.filter(Boolean)
+                : (typeof item.tugasTambahan === "string" && item.tugasTambahan.trim()
+                    ? item.tugasTambahan.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                    : []);
+              return Object.assign({}, item, {
+                id: String(item.id || item.ID || ("GR-CLOUD-" + String(idx + 1))).trim(),
+                nama: nama,
+                nip: String(item.nip || item.NIP || "-").trim(),
+                statusPegawai: String(item.statusPegawai || item.status || "PNS").trim(),
+                pangkat: String(item.pangkat || "-").trim(),
+                jenisGuru: String(item.jenisGuru || item.jenis || "Guru Mapel").trim(),
+                mapel: mapelArr,
+                waliKelas: String(item.waliKelas || item.wali || "").trim(),
+                tugasTambahan: tugasArr,
+                noWa: String(item.noWa || item.wa || "").trim(),
+                photo: String(item.photo || "").trim()
+              });
+            }
+
+            function normalizePulledTendik(item, idx) {
+              if (!item || typeof item !== "object") return null;
+              var nama = String(item.nama || item.Nama || item.name || "").trim();
+              if (!nama) return null;
+              var mapelArr = Array.isArray(item.mapel)
+                ? item.mapel.filter(Boolean)
+                : (typeof item.mapel === "string" && item.mapel.trim()
+                    ? item.mapel.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                    : []);
+              return Object.assign({}, item, {
+                id: String(item.id || item.ID || ("TK-CLOUD-" + String(idx + 1))).trim(),
+                nama: nama,
+                nip: String(item.nip || item.NIP || "-").trim(),
+                statusPegawai: String(item.statusPegawai || item.status || "PPPK").trim(),
+                jabatan: String(item.jabatan || "Penata Layanan Operasional").trim(),
+                rangkapMengajar: Boolean(item.rangkapMengajar || mapelArr.length > 0),
+                mapel: mapelArr,
+                noWa: String(item.noWa || item.wa || "").trim(),
+                photo: String(item.photo || "").trim()
+              });
+            }
+
+            function unwrapCloudPayload(raw) {
+              var cur = raw;
+              if (typeof cur === "string") {
+                try { cur = JSON.parse(cur); } catch (e0) { return null; }
+              }
+              if (!cur || typeof cur !== "object") return null;
+              if (cur.fullState && typeof cur.fullState === "object") return cur.fullState;
+              if (cur.state && typeof cur.state === "object") return cur.state;
+              if (cur.payload && typeof cur.payload === "object") return cur.payload;
+              if (cur.data && typeof cur.data === "object") {
+                if (cur.data.fullState && typeof cur.data.fullState === "object") return cur.data.fullState;
+                return cur.data;
+              }
+              return cur;
+            }
+
+            fetch(pullUrl, { method: "GET", cache: "no-store" })
+              .then(function (r) { return r.text(); })
+              .then(function (txt) {
+                var parsed = null;
+                try { parsed = JSON.parse(txt); } catch (eP) { parsed = null; }
+                var srcData = unwrapCloudPayload(parsed || txt);
+                if (!srcData || typeof srcData !== "object") {
+                  showToast("Respons Cloud kosong atau bukan JSON valid (cek deployment GAS).", "warn");
+                  return;
+                }
+
+                var rawGuru = Array.isArray(srcData.guruList) ? srcData.guruList : (Array.isArray(srcData.guru) ? srcData.guru : null);
+                var rawTendik = Array.isArray(srcData.tendikList) ? srcData.tendikList : (Array.isArray(srcData.tendik) ? srcData.tendik : null);
+
+                var pulledGuru = rawGuru ? rawGuru.map(normalizePulledGuru).filter(Boolean) : [];
+                var pulledTendik = rawTendik ? rawTendik.map(normalizePulledTendik).filter(Boolean) : [];
+
+                var seedFull = buildDefaultState();
+                var nextGuru = pulledGuru.length >= 5
+                  ? pulledGuru
+                  : (pulledGuru.length > 0
+                      ? (function () {
+                          var mergedG = state.guruList.slice();
+                          pulledGuru.forEach(function (pg) {
+                            var ix = mergedG.findIndex(function (eg) { return eg.id === pg.id || eg.nama.toLowerCase() === pg.nama.toLowerCase(); });
+                            if (ix !== -1) mergedG[ix] = Object.assign({}, mergedG[ix], pg);
+                            else mergedG.push(pg);
+                          });
+                          return mergedG.length >= 5 ? mergedG : seedFull.guruList;
+                        })()
+                      : (state.guruList.length >= 5 ? state.guruList : seedFull.guruList));
+
+                var nextTendik = pulledTendik.length >= 2
+                  ? pulledTendik
+                  : (pulledTendik.length > 0
+                      ? (function () {
+                          var mergedT = state.tendikList.length >= 5 ? state.tendikList.slice() : seedFull.tendikList.slice();
+                          pulledTendik.forEach(function (pt) {
+                            var ix = mergedT.findIndex(function (et) { return et.id === pt.id || et.nama.toLowerCase() === pt.nama.toLowerCase(); });
+                            if (ix !== -1) mergedT[ix] = Object.assign({}, mergedT[ix], pt);
+                            else mergedT.push(pt);
+                          });
+                          return mergedT;
+                        })()
+                      : (state.tendikList.length >= 2 ? state.tendikList : seedFull.tendikList));
+
+                var mergedSettings = Object.assign({}, state.settings, srcData.settings || {});
+                var mergedJam = Object.assign({}, state.jamConfig, srcData.jamConfig || {});
+
+                state = Object.assign({}, state, srcData, {
+                  settings: mergedSettings,
+                  jamConfig: mergedJam,
+                  guruList: nextGuru,
+                  tendikList: nextTendik,
+                  siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
+                  jadwalList: (Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : (state.jadwalList.length > 6 ? state.jadwalList : seedFull.jadwalList),
+                  absensiGuruPertemuan: (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object") ? srcData.absensiGuruPertemuan : state.absensiGuruPertemuan,
+                  absensiSiswa: (srcData.absensiSiswa && typeof srcData.absensiSiswa === "object") ? srcData.absensiSiswa : state.absensiSiswa,
+                  nilaiRdm: (srcData.nilaiRdm && typeof srcData.nilaiRdm === "object") ? srcData.nilaiRdm : state.nilaiRdm,
+                  rdmMateri: (srcData.rdmMateri && typeof srcData.rdmMateri === "object") ? srcData.rdmMateri : state.rdmMateri,
+                  rdmKatrol: (srcData.rdmKatrol && typeof srcData.rdmKatrol === "object") ? srcData.rdmKatrol : state.rdmKatrol,
+                  jurnalKbc: Array.isArray(srcData.jurnalKbc) ? srcData.jurnalKbc : state.jurnalKbc
+                });
+
+                if (!state.syncMeta) state.syncMeta = { lastSyncAt: "", lastSyncStatus: "Siap", lastError: "" };
+                state.syncMeta.lastSyncAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+                state.syncMeta.lastSyncStatus = "Tarik Cloud (" + nextGuru.length + " Guru, " + nextTendik.length + " Tendik)";
+                state.syncMeta.lastError = "";
+
                 saveState();
                 renderDashboard();
+                refreshMainMenuCardsByRole();
                 if (uiState.activeModal) renderModalContent(uiState.activeModal);
-                showToast("Data berhasil ditarik dari Cloud!", "success");
-              } else {
-                showToast("Database Cloud masih kosong.", "warn");
-              }
-            }).catch(function () {
-              showToast("Gagal menarik data (periksa koneksi internet).", "error");
-            });
+                showToast("Tarik data selesai: " + nextGuru.length + " Guru & " + nextTendik.length + " Tendik siap dipakai.", "success");
+              })
+              .catch(function () {
+                showToast("Gagal menarik data dari Sheet (periksa URL / akses deployment GAS: Anyone).", "error");
+              });
+
           } else if (act === "test-wa-now") {
             var targetWa = ((state.settings && state.settings.waWaka) || "6282227097005").trim();
             var sent = sendSilentGasPayload({ action: "tes_wa", waWaka: targetWa });
@@ -11297,9 +11596,19 @@
           } else if (act === "siswa-semua-hadir") {
             var sDt = uiState.siswaDate || getTodayISO();
             if (!state.absensiSiswa[sDt]) state.absensiSiswa[sDt] = {};
+            var hadirCount = 0;
             state.siswaList.forEach(function (s) {
-              if (s.kelas === uiState.siswaKelas) state.absensiSiswa[sDt][s.id] = "H";
+              if (s.kelas === uiState.siswaKelas) {
+                state.absensiSiswa[sDt][s.id] = "H";
+                hadirCount++;
+              }
             });
+            enqueueSyncEvent("presensi_siswa_kelas", {
+              tanggal: sDt,
+              kelas: uiState.siswaKelas,
+              status: "H",
+              jumlahHadir: hadirCount
+            }, true);
             saveState();
             renderDashboard();
             renderModalContent("presensiSiswa");
@@ -11369,18 +11678,13 @@
             openF4Preview(uiState.f4ReportType || "presensiGuru");
           } else if (act === "close-f4") {
             closeF4Preview();
-          } else if (act === "download-f4-html" || act === "download-app-html") {
-            var contentStr = act === "download-f4-html"
-              ? ('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(uiState.f4Title) + '</title><style>body{font-family:"Times New Roman",Times,serif;color:#000;}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #000;padding:4px;}</style></head><body>' + uiState.f4Html + '</body></html>')
-              : ("<!DOCTYPE html>\n" + document.documentElement.outerHTML);
-            var fileName = act === "download-f4-html" ? "Laporan_F4_MIN4_BatangHari.html" : "portal_guru_min4_batanghari_v13_59.html";
-            var blob = new Blob([contentStr], { type: "text/html;charset=utf-8" });
-            var a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
+          } else if (act === "download-f4-html") {
+            var f4Content = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + esc(uiState.f4Title) + '</title><style>body{font-family:"Times New Roman",Times,serif;color:#000;}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #000;padding:4px;}</style></head><body>' + uiState.f4Html + '</body></html>';
+            var okF4 = triggerHtmlDownload(f4Content, "Laporan_F4_MIN4_BatangHari.html");
+            showToast(okF4 ? "Berkas laporan F4 HTML diunduh!" : "Unduhan laporan diblokir peramban.", okF4 ? "success" : "warn");
+          } else if (act === "download-app-html") {
+            var okApp = triggerHtmlDownload(buildCurrentHtmlDocumentString(), "portal_guru_min4_batanghari_v13_62-v3.html");
+            showToast(okApp ? "Unduhan berkas aplikasi HTML (v13.62-v3) dimulai!" : "Unduhan diblokir peramban; periksa izin unduh situs.", okApp ? "success" : "warn");
           }
           return;
         }
@@ -11649,7 +11953,7 @@
         } else if (form.id === "formJurnalKbc") {
           var activePtk = findPtkById(state.activePtkId).data;
           var pilars = fd.getAll("pilar");
-          state.jurnalKbc.push({
+          var newKbcPayload = {
             id: "KBC-" + String(Date.now()).slice(-4),
             tanggal: fd.get("tanggal") || getTodayISO(),
             kelas: fd.get("kelas"),
@@ -11660,10 +11964,10 @@
             guru: activePtk.nama,
             tp: (fd.get("tp") || "").trim(),
             materi: (fd.get("materi") || "").trim(),
-            pilar: pilars.length ? pilars : ["Cinta Allah & Rasul-Nya"],
-            alur4d: (fd.get("alur4d") || "").trim(),
-            refleksi: (fd.get("refleksi") || "-").trim()
-          });
+            pilar: pilars.length ? pilars : ["Cinta Ilmu"]
+          };
+          state.jurnalKbc.push(newKbcPayload);
+          enqueueSyncEvent("jurnal_kbc", newKbcPayload, true);
           saveState();
           renderModalContent("jurnalKbc");
           showToast("Jurnal Harian KBC (Alur 4D & Panca Cinta) tersimpan!", "success");
@@ -11988,19 +12292,6 @@
         if (act === "reset-presensi-filter") {
           uiState.presensiDayFilter = "ALL";
           renderModalContent("presensiGuru");
-          return;
-        }
-        if (act === "load-jadwal-rev01") {
-          var freshDefault = buildDefaultState();
-          state.jadwalList = freshDefault.jadwalList;
-          if (!state.guruList.some(function (g) { return g.id === "GR-27"; })) {
-            var okaObj = freshDefault.guruList.find(function (g) { return g.id === "GR-27"; });
-            if (okaObj) state.guruList.push(okaObj);
-          }
-          saveState();
-          renderDashboard();
-          renderModalContent("jamMengajar");
-          showToast("282 blok jadwal resmi REV 01 (632 JTM, 17 Rombel) berhasil dimuat!", "success");
           return;
         }
         if (act === "save-stable-snapshot") {
