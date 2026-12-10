@@ -139,17 +139,47 @@
       print-color-adjust: exact;
     }
     @media print {
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        position: static !important;
+        background: #ffffff !important;
+      }
       body * { visibility: hidden !important; }
-      #f4PrintZone, #f4PrintZone * {
+      #f4PreviewModal, #f4ScrollViewport, #f4PrintZone, #f4PrintZone * {
         visibility: visible !important;
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
       }
+      #f4PreviewModal {
+        position: static !important;
+        inset: auto !important;
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+      #f4ScrollViewport {
+        position: static !important;
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
       #f4PrintZone {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
+        position: static !important;
+        left: auto !important;
+        top: auto !important;
         width: 100% !important;
+        min-height: 0 !important;
+        height: auto !important;
+        max-height: none !important;
+        overflow: visible !important;
+        transform: none !important;
         box-shadow: none !important;
         padding: 0 !important;
         margin: 0 !important;
@@ -157,6 +187,14 @@
       #f4PrintZone table {
         border-collapse: collapse !important;
         border: 1px solid #000000 !important;
+        width: 100% !important;
+      }
+      #f4PrintZone thead {
+        display: table-header-group !important;
+      }
+      #f4PrintZone tr {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
       }
       #f4PrintZone th, #f4PrintZone td {
         border: 1px solid #000000 !important;
