@@ -11409,54 +11409,37 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var stUnduh = state.settings || {};
 
           titleEl.textContent = "Pusat Unduhan Aplikasi & Cadangan Data";
-          subEl.textContent = (stUnduh.namaMadrasah || "MIN 4 Batang Hari") + " • TP " + (stUnduh.tahunPelajaran || "2026/2027") + " • v13.62-v4";
+          subEl.textContent = (stUnduh.namaMadrasah || "MIN 4 Batang Hari") + " • TP " + (stUnduh.tahunPelajaran || "2026/2027") + " • v13.62-v5";
 
           var uHtml = '' +
             '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div>' +
-                  '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Rilis Aktif • SYNC V15</span>' +
+                  '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Rilis Aktif • SYNC V17</span>' +
                   '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
-                  '<p class="text-xs text-emerald-100/90 mt-0.5">Mengandung Jadwal Piket & PLO 2026/2027 (Sudirman Pagi, Fortuna Pagi, Sore), Pengganti Guru, Cetak F4, & Presensi Otomatis.</p>' +
+                  '<p class="text-xs text-emerald-100/90 mt-0.5">Mengandung Jadwal Piket & PLO 2026/2027, Pengganti Guru, Cetak F4, & Presensi Otomatis.</p>' +
                 '</div>' +
                 '<button type="button" data-action="download-app-html" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-black shadow-lg shrink-0">' +
                   '⬇ Unduh HTML Versi Ini' +
                 '</button>' +
               '</div>' +
               '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-emerald-700/60 text-center">' +
-                '<div class="p-2 rounded-xl bg-white/10">' +
-                  '<p class="text-[10px] font-bold text-emerald-200">Data Guru</p>' +
-                  '<p class="text-sm font-black text-amber-300">' + totalGuru + ' PTK</p>' +
-                '</div>' +
-                '<div class="p-2 rounded-xl bg-white/10">' +
-                  '<p class="text-[10px] font-bold text-emerald-200">Data Tendik / PLO</p>' +
-                  '<p class="text-sm font-black text-amber-300">' + totalTendik + ' Orang</p>' +
-                '</div>' +
-                '<div class="p-2 rounded-xl bg-white/10">' +
-                  '<p class="text-[10px] font-bold text-emerald-200">Data Siswa</p>' +
-                  '<p class="text-sm font-black text-amber-300">' + totalSiswa + ' Siswa</p>' +
-                '</div>' +
-                '<div class="p-2 rounded-xl bg-white/10">' +
-                  '<p class="text-[10px] font-bold text-emerald-200">Jadwal KBM</p>' +
-                  '<p class="text-sm font-black text-amber-300">' + totalJadwal + ' Sesi</p>' +
-                '</div>' +
+                '<div class="p-2 rounded-xl bg-white/10"><p class="text-[10px] font-bold text-emerald-200">Data Guru</p><p class="text-sm font-black text-amber-300">' + totalGuru + ' PTK</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10"><p class="text-[10px] font-bold text-emerald-200">Data Tendik / PLO</p><p class="text-sm font-black text-amber-300">' + totalTendik + ' Orang</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10"><p class="text-[10px] font-bold text-emerald-200">Data Siswa</p><p class="text-sm font-black text-amber-300">' + totalSiswa + ' Siswa</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10"><p class="text-[10px] font-bold text-emerald-200">Jadwal KBM</p><p class="text-sm font-black text-amber-300">' + totalJadwal + ' Sesi</p></div>' +
               '</div>' +
             '</div>' +
-
             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
               '<div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2">' +
                 '<h5 class="text-xs font-black text-slate-900">💾 Cadangan Data (Backup JSON)</h5>' +
-                '<p class="text-[11px] text-slate-600 font-semibold">Simpan seluruh presensi guru/siswa, jurnal KBC, nilai RDM, dan pengaturan ke berkas JSON.</p>' +
-                '<button type="button" data-action="export-json-backup" class="w-full py-2 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">' +
-                  '⬇ Unduh Backup JSON' +
-                '</button>' +
+                '<p class="text-[11px] text-slate-600 font-semibold">Simpan seluruh presensi, jurnal KBC, nilai RDM, dan pengaturan ke berkas JSON.</p>' +
+                '<button type="button" data-action="export-json-backup" class="w-full py-2 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">⬇ Unduh Backup JSON</button>' +
               '</div>' +
               '<div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2">' +
                 '<h5 class="text-xs font-black text-slate-900">🖨 Cetak Laporan F4 Piket & Pengganti</h5>' +
-                '<p class="text-[11px] text-slate-600 font-semibold">Buka pratinjau cetak F4 (215×330 mm) jadwal piket kampus & guru pengganti hari ini.</p>' +
-                '<button type="button" data-print-f4="piketPengganti" class="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">' +
-                  '🖨 Buka Cetak F4 Piket' +
-                '</button>' +
+                '<p class="text-[11px] text-slate-600 font-semibold">Buka pratinjau cetak F4 (215×330 mm) jadwal piket kampus & guru pengganti.</p>' +
+                '<button type="button" data-print-f4="piketPengganti" class="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">🖨 Buka Cetak F4 Piket</button>' +
               '</div>' +
             '</div>';
 
@@ -12747,38 +12730,6 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               renderModalContent("nilaiRdm");
               showToast("Nilai kosong pada " + tabField.toUpperCase() + " diisi default 82.", "success");
             }
-          } else if (act === "download-app-html") {
-            try {
-              var fullHtmlDoc = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-              var blobHtml = new Blob([fullHtmlDoc], { type: "text/html;charset=utf-8" });
-              var urlHtml = URL.createObjectURL(blobHtml);
-              var aHtml = document.createElement("a");
-              aHtml.href = urlHtml;
-              aHtml.download = "Portal_Guru_MIN4_Batang_Hari_v13_62_SYNC_V15.html";
-              document.body.appendChild(aHtml);
-              aHtml.click();
-              document.body.removeChild(aHtml);
-              setTimeout(function () { URL.revokeObjectURL(urlHtml); }, 1500);
-              showToast("Berkas HTML Portal Guru v13.62 (SYNC V15) berhasil diunduh.", "success");
-            } catch (e) {
-              showToast("Gagal mengunduh berkas HTML: " + e.message, "error");
-            }
-          } else if (act === "export-json-backup") {
-            try {
-              var jsonStr = JSON.stringify(state, null, 2);
-              var blobJson = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
-              var urlJson = URL.createObjectURL(blobJson);
-              var aJson = document.createElement("a");
-              aJson.href = urlJson;
-              aJson.download = "backup_portal_min4_" + getTodayISO() + ".json";
-              document.body.appendChild(aJson);
-              aJson.click();
-              document.body.removeChild(aJson);
-              setTimeout(function () { URL.revokeObjectURL(urlJson); }, 1500);
-              showToast("Backup data JSON berhasil diunduh.", "success");
-            } catch (e) {
-              showToast("Gagal mengunduh backup JSON: " + e.message, "error");
-            }
           } else if (act === "reset-piket-bawaan") {
             var defJp = buildDefaultState();
             state.jadwalPiketDetail = defJp.jadwalPiketDetail;
@@ -13668,6 +13619,16 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
         }
       });
+  
+      // Fallback safety check for menu cards & dashboard schedule
+      try {
+        if (typeof renderHomeToday === "function") {
+          renderHomeToday();
+        }
+      } catch (errInit) {
+        console.error("Init fallback error:", errInit);
+      }
+
   </script>
 </body>
 </html>
