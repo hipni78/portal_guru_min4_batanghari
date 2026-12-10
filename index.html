@@ -632,6 +632,13 @@
         "Cinta Tanah Air"
       ];
 
+      function formatRecTimeSuffix(rec) {
+        if (!rec || !rec.waktu) return "";
+        var w = String(rec.waktu).trim();
+        if (!w || w === "-") return "";
+        return " (" + esc(w) + ")";
+      }
+
       function esc(str) {
         if (str === null || str === undefined) return "";
         return String(str)
@@ -9177,7 +9184,7 @@
               var rec = state.absensiGuruPertemuan[key];
               var tInfo = getScheduleTimingStatus(j, todayIso);
               var badge = rec
-                ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">✓ ' + esc(rec.status) + ' (' + esc(rec.waktu) + ')</span>'
+                ? '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">✓ ' + esc(rec.status) + '  + formatRecTimeSuffix(rec)</span>'
                 : (tInfo.isLate
                     ? '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold">⚠️ Lewat Batas (' + esc(tInfo.deadlineStr) + ')</span>'
                     : (tInfo.phase === "TOLERANSI"
@@ -9479,7 +9486,7 @@
               var draftVal = uiState.presensiMateriDraft[key] !== undefined ? uiState.presensiMateriDraft[key] : (rec && rec.materi && rec.materi !== "-" ? rec.materi : "");
               var pengampuName = findPtkById(j.pengampuId).data.nama;
               var badgeHtml = rec
-                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-extrabold shrink-0">✓ ' + esc(rec.status) + ' (' + esc(rec.waktu) + ')</span>'
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-extrabold shrink-0">✓ ' + esc(rec.status) + '  + formatRecTimeSuffix(rec)</span>'
                 : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-bold shrink-0">Belum Diisi</span>';
 
               html += '<div class="p-3 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col justify-between gap-2">' +
@@ -9949,15 +9956,15 @@
                 var cardTint = "border-slate-200 bg-white";
                 if (rec) {
                   if (rec.status === "Hadir") {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold shrink-0">✓ Hadir (' + esc(rec.waktu) + ')</span>';
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold shrink-0">✓ Hadir  + formatRecTimeSuffix(rec)</span>';
                   } else if (rec.status === "Tugas") {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 border border-sky-300 text-[11px] font-extrabold shrink-0">📋 Tugas (' + esc(rec.waktu) + ')</span>';
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 border border-sky-300 text-[11px] font-extrabold shrink-0">📋 Tugas  + formatRecTimeSuffix(rec)</span>';
                     cardTint = "border-sky-300 bg-sky-50/30";
                   } else if (rec.status === "Izin") {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold shrink-0">📄 Izin (' + esc(rec.waktu) + ')</span>';
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold shrink-0">📄 Izin  + formatRecTimeSuffix(rec)</span>';
                     cardTint = "border-amber-300 bg-amber-50/30";
                   } else {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold shrink-0">🤒 Sakit (' + esc(rec.waktu) + ')</span>';
+                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold shrink-0">🤒 Sakit  + formatRecTimeSuffix(rec)</span>';
                     cardTint = "border-rose-300 bg-rose-50/30";
                   }
                 } else {
