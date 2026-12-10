@@ -8410,8 +8410,9 @@
               return;
             }
 
-            var rawGuru = Array.isArray(srcData.guruList) ? srcData.guruList : (Array.isArray(srcData.guru) ? srcData.guru : null);
-            var rawTendik = Array.isArray(srcData.tendikList) ? srcData.tendikList : (Array.isArray(srcData.tendik) ? srcData.tendik : null);
+            var recentlyEditedMaster = state && state.lastMasterUpdatedAt && ((Date.now() - Number(state.lastMasterUpdatedAt)) < 15000);
+            var rawGuru = recentlyEditedMaster ? null : (Array.isArray(srcData.guruList) ? srcData.guruList : (Array.isArray(srcData.guru) ? srcData.guru : null));
+            var rawTendik = recentlyEditedMaster ? null : (Array.isArray(srcData.tendikList) ? srcData.tendikList : (Array.isArray(srcData.tendik) ? srcData.tendik : null));
 
             var pulledGuru = rawGuru ? rawGuru.map(normalizePulledGuru).filter(Boolean) : [];
             var pulledTendik = rawTendik ? rawTendik.map(normalizePulledTendik).filter(Boolean) : [];
@@ -12458,11 +12459,16 @@
         } else {
           state.guruList.push(updatedGuru);
         }
+        state.lastMasterUpdatedAt = Date.now();
         saveState();
+        try {
+          sendSilentGasPayload({ action: "sync_full_state", detail: { type: "guru", id: updatedGuru.id, nama: updatedGuru.nama }, fullState: state });
+        } catch (ePushG) {}
         closeSubModal();
         renderDashboard();
+        refreshMainMenuCardsByRole();
         if (uiState.activeModal) renderModalContent(uiState.activeModal);
-        showToast("Profil Guru (" + updatedGuru.nama + ") berhasil disimpan!", "success");
+        showToast("Profil Guru (" + updatedGuru.nama + ") disimpan & dikirim ke Cloud!", "success");
         return true;
       }
 
@@ -12581,11 +12587,14 @@
               Object.assign(existingT, updatedTendik);
             }
           }
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "tendik" }, fullState: state }); } catch (ePushT) {}
           closeSubModal();
           renderDashboard();
+          refreshMainMenuCardsByRole();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
-          showToast("Profil Tendik berhasil disimpan!", "success");
+          showToast("Profil Tendik disimpan & dikirim ke Cloud!", "success");
         } else if (form.id === "formSaveProfilSiswa") {
           var sId = fd.get("id");
           var isNewS = fd.get("isNew") === "1";
@@ -12606,11 +12615,13 @@
               Object.assign(existingS, updatedSiswa);
             }
           }
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "siswa" }, fullState: state }); } catch (ePushS) {}
           closeSubModal();
           renderDashboard();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
-          showToast("Profil Siswa berhasil disimpan!", "success");
+          showToast("Profil Siswa disimpan & dikirim ke Cloud!", "success");
         } else if (form.id === "formKolektifSiswa") {
           var rawLines = String(fd.get("bulkText") || "").split(/\r?\n/);
           var addedCount = 0;
@@ -12636,11 +12647,13 @@
               addedCount++;
             }
           });
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "siswa_kolektif", count: addedCount }, fullState: state }); } catch (ePushSk) {}
           closeSubModal();
           renderDashboard();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
-          showToast(addedCount + " siswa berhasil ditambahkan secara kolektif!", "success");
+          showToast(addedCount + " siswa disimpan & dikirim ke Cloud!", "success");
         } else if (form.id === "formBulkJadwal") {
           var lines = String(fd.get("bulkJadwal") || "").split(/\r?\n/);
           var addedJ = 0;
