@@ -9056,11 +9056,6 @@
           var getEndpoint = gasUrl + sep + qs.toString();
 
           try {
-            var beaconImg = new Image();
-            beaconImg.src = getEndpoint;
-          } catch (eImg) {}
-
-          try {
             fetch(getEndpoint, {
               method: "GET",
               mode: "no-cors",
@@ -9072,6 +9067,7 @@
 
         try {
           var fullPayload = Object.assign({}, payloadObj, {
+            action: (act === "presensi_guru" || act === "alert_belum_absen" || act === "tes_wa") ? "sync_full_state" : act,
             waKepala: waKepala,
             waWaka: waWaka,
             waGuru: waGuru,
