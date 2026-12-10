@@ -8320,6 +8320,178 @@
         };
       }
 
+      function syncFromCloud(options) {
+        var opts = options || {};
+        var isSilent = Boolean(opts.silent);
+        var url = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        if (!url) {
+          if (!isSilent) showToast("URL Apps Script belum diisi.", "error");
+          return;
+        }
+        var sepPull = url.indexOf("?") === -1 ? "?" : "&";
+        var pullUrl = url + sepPull + "action=pull_state&_ts=" + String(Date.now());
+        if (!isSilent) showToast("Menarik data dari Spreadsheet...", "success");
+
+        function normalizePulledGuru(item, idx) {
+          if (!item || typeof item !== "object") return null;
+          var nama = String(item.nama || item.Nama || item.name || "").trim();
+          if (!nama) return null;
+          var mapelArr = Array.isArray(item.mapel)
+            ? item.mapel.filter(Boolean)
+            : (typeof item.mapel === "string" && item.mapel.trim()
+                ? item.mapel.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                : []);
+          var tugasArr = Array.isArray(item.tugasTambahan)
+            ? item.tugasTambahan.filter(Boolean)
+            : (typeof item.tugasTambahan === "string" && item.tugasTambahan.trim()
+                ? item.tugasTambahan.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                : []);
+          return Object.assign({}, item, {
+            id: String(item.id || item.ID || ("GR-CLOUD-" + String(idx + 1))).trim(),
+            nama: nama,
+            nip: String(item.nip || item.NIP || "-").trim(),
+            statusPegawai: String(item.statusPegawai || item.status || "PNS").trim(),
+            pangkat: String(item.pangkat || "-").trim(),
+            jenisGuru: String(item.jenisGuru || item.jenis || "Guru Mapel").trim(),
+            mapel: mapelArr,
+            waliKelas: String(item.waliKelas || item.wali || "").trim(),
+            tugasTambahan: tugasArr,
+            noWa: String(item.noWa || item.wa || "").trim(),
+            photo: String(item.photo || "").trim()
+          });
+        }
+
+        function normalizePulledTendik(item, idx) {
+          if (!item || typeof item !== "object") return null;
+          var nama = String(item.nama || item.Nama || item.name || "").trim();
+          if (!nama) return null;
+          var mapelArr = Array.isArray(item.mapel)
+            ? item.mapel.filter(Boolean)
+            : (typeof item.mapel === "string" && item.mapel.trim()
+                ? item.mapel.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                : []);
+          return Object.assign({}, item, {
+            id: String(item.id || item.ID || ("TK-CLOUD-" + String(idx + 1))).trim(),
+            nama: nama,
+            nip: String(item.nip || item.NIP || "-").trim(),
+            statusPegawai: String(item.statusPegawai || item.status || "PPPK").trim(),
+            jabatan: String(item.jabatan || "Penata Layanan Operasional").trim(),
+            rangkapMengajar: Boolean(item.rangkapMengajar || mapelArr.length > 0),
+            mapel: mapelArr,
+            noWa: String(item.noWa || item.wa || "").trim(),
+            photo: String(item.photo || "").trim()
+          });
+        }
+
+        function unwrapCloudPayload(raw) {
+          var cur = raw;
+          if (typeof cur === "string") {
+            try { cur = JSON.parse(cur); } catch (e0) { return null; }
+          }
+          if (!cur || typeof cur !== "object") return null;
+          if (cur.fullState && typeof cur.fullState === "object") return cur.fullState;
+          if (cur.state && typeof cur.state === "object") return cur.state;
+          if (cur.payload && typeof cur.payload === "object") return cur.payload;
+          if (cur.data && typeof cur.data === "object") {
+            if (cur.data.fullState && typeof cur.data.fullState === "object") return cur.data.fullState;
+            return cur.data;
+          }
+          return cur;
+        }
+
+        fetch(pullUrl, { method: "GET", cache: "no-store" })
+          .then(function (r) { return r.text(); })
+          .then(function (txt) {
+            var parsed = null;
+            try { parsed = JSON.parse(txt); } catch (eP) { parsed = null; }
+            var srcData = unwrapCloudPayload(parsed || txt);
+            if (!srcData || typeof srcData !== "object") {
+              if (!isSilent) showToast("Respons Cloud kosong atau bukan JSON valid (cek deployment GAS).", "warn");
+              return;
+            }
+
+            var rawGuru = Array.isArray(srcData.guruList) ? srcData.guruList : (Array.isArray(srcData.guru) ? srcData.guru : null);
+            var rawTendik = Array.isArray(srcData.tendikList) ? srcData.tendikList : (Array.isArray(srcData.tendik) ? srcData.tendik : null);
+
+            var pulledGuru = rawGuru ? rawGuru.map(normalizePulledGuru).filter(Boolean) : [];
+            var pulledTendik = rawTendik ? rawTendik.map(normalizePulledTendik).filter(Boolean) : [];
+
+            var seedFull = buildDefaultState();
+            var nextGuru = pulledGuru.length >= 5
+              ? pulledGuru
+              : (pulledGuru.length > 0
+                  ? (function () {
+                      var mergedG = state.guruList.slice();
+                      pulledGuru.forEach(function (pg) {
+                        var ix = mergedG.findIndex(function (eg) { return eg.id === pg.id || eg.nama.toLowerCase() === pg.nama.toLowerCase(); });
+                        if (ix !== -1) mergedG[ix] = Object.assign({}, mergedG[ix], pg);
+                        else mergedG.push(pg);
+                      });
+                      return mergedG.length >= 5 ? mergedG : seedFull.guruList;
+                    })()
+                  : (state.guruList.length >= 5 ? state.guruList : seedFull.guruList));
+
+            var nextTendik = pulledTendik.length >= 2
+              ? pulledTendik
+              : (pulledTendik.length > 0
+                  ? (function () {
+                      var mergedT = state.tendikList.length >= 5 ? state.tendikList.slice() : seedFull.tendikList.slice();
+                      pulledTendik.forEach(function (pt) {
+                        var ix = mergedT.findIndex(function (et) { return et.id === pt.id || et.nama.toLowerCase() === pt.nama.toLowerCase(); });
+                        if (ix !== -1) mergedT[ix] = Object.assign({}, mergedT[ix], pt);
+                        else mergedT.push(pt);
+                      });
+                      return mergedT;
+                    })()
+                  : (state.tendikList.length >= 2 ? state.tendikList : seedFull.tendikList));
+
+            var keepLocalPtkId = state.activePtkId;
+            var allValidIds = nextGuru.map(function (g) { return g.id; }).concat(nextTendik.map(function (t) { return t.id; }));
+            var resolvedActivePtkId = (keepLocalPtkId && allValidIds.indexOf(keepLocalPtkId) !== -1)
+              ? keepLocalPtkId
+              : (srcData.activePtkId && allValidIds.indexOf(srcData.activePtkId) !== -1 ? srcData.activePtkId : "GR-08");
+
+            var mergedSettings = Object.assign({}, state.settings, srcData.settings || {}, {
+              gasUrl: ((srcData.settings && srcData.settings.gasUrl) || (state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL)
+            });
+            var mergedJam = Object.assign({}, state.jamConfig, srcData.jamConfig || {});
+
+            state = Object.assign({}, state, srcData, {
+              activePtkId: resolvedActivePtkId,
+              settings: mergedSettings,
+              jamConfig: mergedJam,
+              guruList: nextGuru,
+              tendikList: nextTendik,
+              siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
+              jadwalRevision: "REV_05_OKT_2026_V13",
+              jadwalList: (srcData.jadwalRevision === "REV_05_OKT_2026_V13" && Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : (state.jadwalRevision === "REV_05_OKT_2026_V13" && state.jadwalList.length > 6 ? state.jadwalList : seedFull.jadwalList),
+              absensiGuruPertemuan: Object.assign({}, state.absensiGuruPertemuan || {}, (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object") ? srcData.absensiGuruPertemuan : {}),
+              absensiSiswa: Object.assign({}, state.absensiSiswa || {}, (srcData.absensiSiswa && typeof srcData.absensiSiswa === "object") ? srcData.absensiSiswa : {}),
+              nilaiRdm: Object.assign({}, state.nilaiRdm || {}, (srcData.nilaiRdm && typeof srcData.nilaiRdm === "object") ? srcData.nilaiRdm : {}),
+              rdmMateri: Object.assign({}, state.rdmMateri || {}, (srcData.rdmMateri && typeof srcData.rdmMateri === "object") ? srcData.rdmMateri : {}),
+              rdmKatrol: Object.assign({}, state.rdmKatrol || {}, (srcData.rdmKatrol && typeof srcData.rdmKatrol === "object") ? srcData.rdmKatrol : {}),
+              jurnalKbc: Array.isArray(srcData.jurnalKbc) ? srcData.jurnalKbc : state.jurnalKbc
+            });
+
+            if (!state.syncMeta) state.syncMeta = { lastSyncAt: "", lastSyncStatus: "Siap", lastError: "" };
+            state.syncMeta.lastSyncAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+            state.syncMeta.lastSyncStatus = "Tarik Cloud (" + nextGuru.length + " Guru, " + nextTendik.length + " Tendik)";
+            state.syncMeta.lastError = "";
+
+            saveState();
+            renderDashboard();
+            refreshMainMenuCardsByRole();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            if (!isSilent) {
+              var pulledAbsCnt = Object.keys(state.absensiGuruPertemuan || {}).length;
+              showToast("Tarik data selesai: " + nextGuru.length + " Guru & " + pulledAbsCnt + " data presensi tersinkron.", "success");
+            }
+          })
+          .catch(function () {
+            if (!isSilent) showToast("Gagal menarik data dari Sheet (periksa URL / akses deployment GAS: Anyone).", "error");
+          });
+      }
+
       var state = loadState();
       var uiState = {
         activeModal: null,
@@ -11925,165 +12097,10 @@
             var syncRes = flushSyncQueue(true);
             var hasAny = syncRes.fullOk || syncRes.sentNow > 0;
             if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
-            showToast(hasAny ? ("Sinkronisasi Cloud dikirim! (" + syncRes.sentNow + " antrean diproses)") : "URL Google Apps Script belum valid.", hasAny ? "success" : "warn");
+            showToast(hasAny ? ("Sinkronisasi Cloud dikirim & diperbarui...") : "URL Google Apps Script belum valid.", hasAny ? "success" : "warn");
+            if (hasAny) { setTimeout(function () { syncFromCloud({ silent: true }); }, 1200); }
           } else if (act === "pull-cloud") {
-            var url = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
-            if (!url) {
-              showToast("URL Apps Script belum diisi.", "error");
-              return;
-            }
-            var sepPull = url.indexOf("?") === -1 ? "?" : "&";
-            var pullUrl = url + sepPull + "action=pull_state&_ts=" + String(Date.now());
-            showToast("Menarik data dari Spreadsheet...", "success");
-
-            function normalizePulledGuru(item, idx) {
-              if (!item || typeof item !== "object") return null;
-              var nama = String(item.nama || item.Nama || item.name || "").trim();
-              if (!nama) return null;
-              var mapelArr = Array.isArray(item.mapel)
-                ? item.mapel.filter(Boolean)
-                : (typeof item.mapel === "string" && item.mapel.trim()
-                    ? item.mapel.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
-                    : []);
-              var tugasArr = Array.isArray(item.tugasTambahan)
-                ? item.tugasTambahan.filter(Boolean)
-                : (typeof item.tugasTambahan === "string" && item.tugasTambahan.trim()
-                    ? item.tugasTambahan.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
-                    : []);
-              return Object.assign({}, item, {
-                id: String(item.id || item.ID || ("GR-CLOUD-" + String(idx + 1))).trim(),
-                nama: nama,
-                nip: String(item.nip || item.NIP || "-").trim(),
-                statusPegawai: String(item.statusPegawai || item.status || "PNS").trim(),
-                pangkat: String(item.pangkat || "-").trim(),
-                jenisGuru: String(item.jenisGuru || item.jenis || "Guru Mapel").trim(),
-                mapel: mapelArr,
-                waliKelas: String(item.waliKelas || item.wali || "").trim(),
-                tugasTambahan: tugasArr,
-                noWa: String(item.noWa || item.wa || "").trim(),
-                photo: String(item.photo || "").trim()
-              });
-            }
-
-            function normalizePulledTendik(item, idx) {
-              if (!item || typeof item !== "object") return null;
-              var nama = String(item.nama || item.Nama || item.name || "").trim();
-              if (!nama) return null;
-              var mapelArr = Array.isArray(item.mapel)
-                ? item.mapel.filter(Boolean)
-                : (typeof item.mapel === "string" && item.mapel.trim()
-                    ? item.mapel.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
-                    : []);
-              return Object.assign({}, item, {
-                id: String(item.id || item.ID || ("TK-CLOUD-" + String(idx + 1))).trim(),
-                nama: nama,
-                nip: String(item.nip || item.NIP || "-").trim(),
-                statusPegawai: String(item.statusPegawai || item.status || "PPPK").trim(),
-                jabatan: String(item.jabatan || "Penata Layanan Operasional").trim(),
-                rangkapMengajar: Boolean(item.rangkapMengajar || mapelArr.length > 0),
-                mapel: mapelArr,
-                noWa: String(item.noWa || item.wa || "").trim(),
-                photo: String(item.photo || "").trim()
-              });
-            }
-
-            function unwrapCloudPayload(raw) {
-              var cur = raw;
-              if (typeof cur === "string") {
-                try { cur = JSON.parse(cur); } catch (e0) { return null; }
-              }
-              if (!cur || typeof cur !== "object") return null;
-              if (cur.fullState && typeof cur.fullState === "object") return cur.fullState;
-              if (cur.state && typeof cur.state === "object") return cur.state;
-              if (cur.payload && typeof cur.payload === "object") return cur.payload;
-              if (cur.data && typeof cur.data === "object") {
-                if (cur.data.fullState && typeof cur.data.fullState === "object") return cur.data.fullState;
-                return cur.data;
-              }
-              return cur;
-            }
-
-            fetch(pullUrl, { method: "GET", cache: "no-store" })
-              .then(function (r) { return r.text(); })
-              .then(function (txt) {
-                var parsed = null;
-                try { parsed = JSON.parse(txt); } catch (eP) { parsed = null; }
-                var srcData = unwrapCloudPayload(parsed || txt);
-                if (!srcData || typeof srcData !== "object") {
-                  showToast("Respons Cloud kosong atau bukan JSON valid (cek deployment GAS).", "warn");
-                  return;
-                }
-
-                var rawGuru = Array.isArray(srcData.guruList) ? srcData.guruList : (Array.isArray(srcData.guru) ? srcData.guru : null);
-                var rawTendik = Array.isArray(srcData.tendikList) ? srcData.tendikList : (Array.isArray(srcData.tendik) ? srcData.tendik : null);
-
-                var pulledGuru = rawGuru ? rawGuru.map(normalizePulledGuru).filter(Boolean) : [];
-                var pulledTendik = rawTendik ? rawTendik.map(normalizePulledTendik).filter(Boolean) : [];
-
-                var seedFull = buildDefaultState();
-                var nextGuru = pulledGuru.length >= 5
-                  ? pulledGuru
-                  : (pulledGuru.length > 0
-                      ? (function () {
-                          var mergedG = state.guruList.slice();
-                          pulledGuru.forEach(function (pg) {
-                            var ix = mergedG.findIndex(function (eg) { return eg.id === pg.id || eg.nama.toLowerCase() === pg.nama.toLowerCase(); });
-                            if (ix !== -1) mergedG[ix] = Object.assign({}, mergedG[ix], pg);
-                            else mergedG.push(pg);
-                          });
-                          return mergedG.length >= 5 ? mergedG : seedFull.guruList;
-                        })()
-                      : (state.guruList.length >= 5 ? state.guruList : seedFull.guruList));
-
-                var nextTendik = pulledTendik.length >= 2
-                  ? pulledTendik
-                  : (pulledTendik.length > 0
-                      ? (function () {
-                          var mergedT = state.tendikList.length >= 5 ? state.tendikList.slice() : seedFull.tendikList.slice();
-                          pulledTendik.forEach(function (pt) {
-                            var ix = mergedT.findIndex(function (et) { return et.id === pt.id || et.nama.toLowerCase() === pt.nama.toLowerCase(); });
-                            if (ix !== -1) mergedT[ix] = Object.assign({}, mergedT[ix], pt);
-                            else mergedT.push(pt);
-                          });
-                          return mergedT;
-                        })()
-                      : (state.tendikList.length >= 2 ? state.tendikList : seedFull.tendikList));
-
-                var mergedSettings = Object.assign({}, state.settings, srcData.settings || {});
-                var mergedJam = Object.assign({}, state.jamConfig, srcData.jamConfig || {});
-
-                state = Object.assign({}, state, srcData, {
-                  settings: mergedSettings,
-                  jamConfig: mergedJam,
-                  guruList: nextGuru,
-                  tendikList: nextTendik,
-                  siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
-                  jadwalRevision: "REV_05_OKT_2026_V13",
-                  jadwalList: (srcData.jadwalRevision === "REV_05_OKT_2026_V13" && Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : (state.jadwalRevision === "REV_05_OKT_2026_V13" && state.jadwalList.length > 6 ? state.jadwalList : seedFull.jadwalList),
-                  absensiGuruPertemuan: Object.assign({}, state.absensiGuruPertemuan || {}, (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object") ? srcData.absensiGuruPertemuan : {}),
-                  absensiSiswa: (srcData.absensiSiswa && typeof srcData.absensiSiswa === "object") ? srcData.absensiSiswa : state.absensiSiswa,
-                  nilaiRdm: (srcData.nilaiRdm && typeof srcData.nilaiRdm === "object") ? srcData.nilaiRdm : state.nilaiRdm,
-                  rdmMateri: (srcData.rdmMateri && typeof srcData.rdmMateri === "object") ? srcData.rdmMateri : state.rdmMateri,
-                  rdmKatrol: (srcData.rdmKatrol && typeof srcData.rdmKatrol === "object") ? srcData.rdmKatrol : state.rdmKatrol,
-                  jurnalKbc: Array.isArray(srcData.jurnalKbc) ? srcData.jurnalKbc : state.jurnalKbc
-                });
-
-                if (!state.syncMeta) state.syncMeta = { lastSyncAt: "", lastSyncStatus: "Siap", lastError: "" };
-                state.syncMeta.lastSyncAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
-                state.syncMeta.lastSyncStatus = "Tarik Cloud (" + nextGuru.length + " Guru, " + nextTendik.length + " Tendik)";
-                state.syncMeta.lastError = "";
-
-                saveState();
-                renderDashboard();
-                refreshMainMenuCardsByRole();
-                if (uiState.activeModal) renderModalContent(uiState.activeModal);
-                var pulledAbsCnt = Object.keys(state.absensiGuruPertemuan || {}).length;
-                showToast("Tarik data selesai: " + nextGuru.length + " Guru & " + pulledAbsCnt + " data presensi tersinkron.", "success");
-              })
-              .catch(function () {
-                showToast("Gagal menarik data dari Sheet (periksa URL / akses deployment GAS: Anyone).", "error");
-              });
-
+            syncFromCloud({ silent: false });
           } else if (act === "test-wa-now") {
             var targetWa = ((state.settings && state.settings.waWaka) || "6282227097005").trim();
             var sent = sendSilentGasPayload({ action: "tes_wa", waWaka: targetWa });
@@ -12830,7 +12847,14 @@
       renderDashboard();
       setTimeout(function () {
         try { checkScheduleAlertsAndNotify(true); } catch (eAlert) {}
-      }, 250);
+        try { syncFromCloud({ silent: true }); } catch (ePullInit) {}
+      }, 600);
+
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+          try { syncFromCloud({ silent: true }); } catch (eVis) {}
+        }
+      });
     });
 
       document.addEventListener("click", function (ev) {
