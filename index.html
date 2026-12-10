@@ -12462,6 +12462,24 @@
         state.lastMasterUpdatedAt = Date.now();
         saveState();
         try {
+          var gUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+          if (gUrl && gUrl.indexOf("http") === 0) {
+            var qGuru = new URLSearchParams();
+            qGuru.set("action", "update_guru");
+            qGuru.set("id", updatedGuru.id || "");
+            qGuru.set("nama", updatedGuru.nama || "");
+            qGuru.set("nip", updatedGuru.nip || "-");
+            qGuru.set("statusPegawai", updatedGuru.statusPegawai || "PNS");
+            qGuru.set("pangkat", updatedGuru.pangkat || "-");
+            qGuru.set("jenisGuru", updatedGuru.jenisGuru || "Guru Mapel");
+            qGuru.set("mapel", (updatedGuru.mapel || []).join(", "));
+            qGuru.set("waliKelas", updatedGuru.waliKelas || "-");
+            qGuru.set("tugasTambahan", (updatedGuru.tugasTambahan || []).join(", "));
+            qGuru.set("noWa", updatedGuru.noWa || "-");
+            qGuru.set("_ts", String(Date.now()));
+            var sepG = gUrl.indexOf("?") === -1 ? "?" : "&";
+            fetch(gUrl + sepG + qGuru.toString(), { method: "GET", mode: "no-cors", keepalive: true, cache: "no-store" }).catch(function () {});
+          }
           sendSilentGasPayload({ action: "sync_full_state", detail: { type: "guru", id: updatedGuru.id, nama: updatedGuru.nama }, fullState: state });
         } catch (ePushG) {}
         closeSubModal();
