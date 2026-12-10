@@ -8465,12 +8465,28 @@
               siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
               jadwalRevision: "REV_05_OKT_2026_V13",
               jadwalList: (srcData.jadwalRevision === "REV_05_OKT_2026_V13" && Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : (state.jadwalRevision === "REV_05_OKT_2026_V13" && state.jadwalList.length > 6 ? state.jadwalList : seedFull.jadwalList),
-              absensiGuruPertemuan: Object.assign({}, state.absensiGuruPertemuan || {}, (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object") ? srcData.absensiGuruPertemuan : {}),
-              absensiSiswa: Object.assign({}, state.absensiSiswa || {}, (srcData.absensiSiswa && typeof srcData.absensiSiswa === "object") ? srcData.absensiSiswa : {}),
-              nilaiRdm: Object.assign({}, state.nilaiRdm || {}, (srcData.nilaiRdm && typeof srcData.nilaiRdm === "object") ? srcData.nilaiRdm : {}),
-              rdmMateri: Object.assign({}, state.rdmMateri || {}, (srcData.rdmMateri && typeof srcData.rdmMateri === "object") ? srcData.rdmMateri : {}),
-              rdmKatrol: Object.assign({}, state.rdmKatrol || {}, (srcData.rdmKatrol && typeof srcData.rdmKatrol === "object") ? srcData.rdmKatrol : {}),
-              jurnalKbc: Array.isArray(srcData.jurnalKbc) ? srcData.jurnalKbc : state.jurnalKbc
+              absensiGuruPertemuan: (function () {
+                var cloudAbs = (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object")
+                  ? Object.assign({}, srcData.absensiGuruPertemuan)
+                  : Object.assign({}, state.absensiGuruPertemuan || {});
+                (state.syncQueue || []).forEach(function (qItem) {
+                  if (qItem && qItem.status === "PENDING" && qItem.action === "presensi_guru" && qItem.detail) {
+                    var dQ = qItem.detail;
+                    if (dQ.tanggal && dQ.jadwalId) {
+                      var kQ = dQ.tanggal + "_" + dQ.jadwalId;
+                      if (state.absensiGuruPertemuan && state.absensiGuruPertemuan[kQ]) {
+                        cloudAbs[kQ] = state.absensiGuruPertemuan[kQ];
+                      }
+                    }
+                  }
+                });
+                return cloudAbs;
+              })(),
+              absensiSiswa: (srcData.absensiSiswa && typeof srcData.absensiSiswa === "object") ? srcData.absensiSiswa : (state.absensiSiswa || {}),
+              nilaiRdm: (srcData.nilaiRdm && typeof srcData.nilaiRdm === "object") ? srcData.nilaiRdm : (state.nilaiRdm || {}),
+              rdmMateri: (srcData.rdmMateri && typeof srcData.rdmMateri === "object") ? srcData.rdmMateri : (state.rdmMateri || {}),
+              rdmKatrol: (srcData.rdmKatrol && typeof srcData.rdmKatrol === "object") ? srcData.rdmKatrol : (state.rdmKatrol || {}),
+              jurnalKbc: Array.isArray(srcData.jurnalKbc) ? srcData.jurnalKbc : (state.jurnalKbc || [])
             });
 
             if (!state.syncMeta) state.syncMeta = { lastSyncAt: "", lastSyncStatus: "Siap", lastError: "" };
