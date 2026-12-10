@@ -8360,7 +8360,13 @@
         try {
           var raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return base;
-          var parsed = JSON.parse(raw);
+          var parsed = null;
+          try {
+            parsed = JSON.parse(raw);
+          } catch (eParse) {
+            try { localStorage.removeItem(STORAGE_KEY); } catch (eRem) {}
+            return base;
+          }
           if (parsed && typeof parsed === "object") {
             base.activePtkId = parsed.activePtkId || base.activePtkId;
             base.settings = Object.assign({}, base.settings, parsed.settings || {});
@@ -8435,7 +8441,12 @@
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {}
+        } catch (err) {
+          try {
+            var slim = Object.assign({}, state, { alertLog: {}, syncQueue: [] });
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(slim));
+          } catch (err2) {}
+        }
       }
 
       var STABLE_SNAP_KEY = "MIN4_STABLE_HTML_SNAPSHOT_V13";
@@ -12809,7 +12820,9 @@
       updateLiveClock();
       setInterval(updateLiveClock, 1000);
       renderDashboard();
-      checkScheduleAlertsAndNotify(true);
+      setTimeout(function () {
+        try { checkScheduleAlertsAndNotify(true); } catch (eAlert) {}
+      }, 250);
     });
 
       document.addEventListener("click", function (ev) {
