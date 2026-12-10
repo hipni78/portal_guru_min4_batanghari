@@ -12070,7 +12070,8 @@
                 renderDashboard();
                 refreshMainMenuCardsByRole();
                 if (uiState.activeModal) renderModalContent(uiState.activeModal);
-                showToast("Tarik data selesai: " + nextGuru.length + " Guru & " + nextTendik.length + " Tendik siap dipakai.", "success");
+                var pulledAbsCnt = Object.keys(state.absensiGuruPertemuan || {}).length;
+                showToast("Tarik data selesai: " + nextGuru.length + " Guru & " + pulledAbsCnt + " data presensi tersinkron.", "success");
               })
               .catch(function () {
                 showToast("Gagal menarik data dari Sheet (periksa URL / akses deployment GAS: Anyone).", "error");
