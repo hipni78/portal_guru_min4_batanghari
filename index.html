@@ -146,7 +146,15 @@
         position: static !important;
         background: #ffffff !important;
       }
-      body * { visibility: hidden !important; }
+      body > *:not(#f4PreviewModal) {
+        display: none !important;
+      }
+      #f4PreviewModal > *:not(#f4ScrollViewport) {
+        display: none !important;
+      }
+      #f4ScrollViewport > *:not(#f4PrintZone) {
+        display: none !important;
+      }
       #f4PreviewModal, #f4ScrollViewport, #f4PrintZone, #f4PrintZone * {
         visibility: visible !important;
         -webkit-print-color-adjust: exact !important;
