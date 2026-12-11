@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.0-STABLE)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.5.3-DRAFT • Fix Sync Master Timestamp & Wali Kelas)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,7 +226,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">DRAFT v14.5.3</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -4423,10 +4423,11 @@
                         "pangkat": "Pembina / IV/a",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
                                     "Matematika",
+                                    "Bahasa Indonesia",
                                     "IPAS",
                                     "Pendidikan Pancasila",
+                                    "PJOK",
                                     "Seni Budaya"
                         ],
                         "waliKelas": "4A",
@@ -4442,10 +4443,11 @@
                         "pangkat": "Ahli Pertama / IX",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
+                                    "Pendidikan Pancasila",
                                     "IPAS",
                                     "Matematika",
-                                    "Pendidikan Pancasila",
+                                    "Bahasa Indonesia",
+                                    "PJOK",
                                     "Seni Budaya"
                         ],
                         "waliKelas": "5C",
@@ -4461,11 +4463,12 @@
                         "pangkat": "Pembina / IV/a",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
                                     "Matematika",
+                                    "Bahasa Indonesia",
                                     "IPAS",
-                                    "Pendidikan Pancasila",
-                                    "Seni Budaya"
+                                    "PJOK",
+                                    "Seni Budaya",
+                                    "Pendidikan Pancasila"
                         ],
                         "waliKelas": "5B",
                         "tugasTambahan": [],
@@ -4478,10 +4481,12 @@
                         "nip": "197807302007102003",
                         "statusPegawai": "PNS",
                         "pangkat": "Penata Tingkat I / III/d",
-                        "jenisGuru": "Guru Mapel",
+                        "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
                                     "Matematika",
+                                    "SKI",
+                                    "Bahasa Indonesia",
+                                    "PJOK",
                                     "IPAS",
                                     "Pendidikan Pancasila",
                                     "Seni Budaya"
@@ -4497,10 +4502,10 @@
                         "nip": "198403242009122006",
                         "statusPegawai": "PNS",
                         "pangkat": "Penata Muda Tk. I / III/b",
-                        "jenisGuru": "Guru Kelas",
+                        "jenisGuru": "Guru Mapel",
                         "mapel": [
-                                    "BTQ",
-                                    "Al-Qur'an Hadis"
+                                    "Al-Qur'an Hadis",
+                                    "BTQ"
                         ],
                         "waliKelas": "",
                         "tugasTambahan": [],
@@ -4515,11 +4520,14 @@
                         "pangkat": "Penata Muda Tk. I / III/b",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "SKI",
                                     "Bahasa Indonesia",
-                                    "Matematika",
+                                    "Fiqih",
+                                    "SKI",
                                     "Pendidikan Pancasila",
-                                    "BTQ"
+                                    "BTQ",
+                                    "Akidah Akhlak",
+                                    "Seni Budaya",
+                                    "Matematika"
                         ],
                         "waliKelas": "2B",
                         "tugasTambahan": [],
@@ -4553,8 +4561,8 @@
                         "pangkat": "Penata Tingkat I / III/d",
                         "jenisGuru": "Guru Mapel",
                         "mapel": [
-                                    "Fiqih",
-                                    "Bahasa Arab"
+                                    "Bahasa Arab",
+                                    "Fiqih"
                         ],
                         "waliKelas": "",
                         "tugasTambahan": [
@@ -4571,13 +4579,13 @@
                         "pangkat": "Penata Muda Tk. I / III/b",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
-                                    "Fiqih",
-                                    "Akidah Akhlak",
-                                    "Matematika",
                                     "Pendidikan Pancasila",
-                                    "Seni Budaya",
-                                    "BTQ"
+                                    "Fiqih",
+                                    "Matematika",
+                                    "Akidah Akhlak",
+                                    "Bahasa Indonesia",
+                                    "BTQ",
+                                    "Seni Budaya"
                         ],
                         "waliKelas": "1A",
                         "tugasTambahan": [],
@@ -4586,16 +4594,16 @@
             },
             {
                         "id": "GR-10",
-                        "nama": "ILMI AMALIYAH, S.Psi",
+                        "nama": "Ilmi Amaliyah, S.Pd",
                         "nip": "199907102025052008",
                         "statusPegawai": "PNS",
                         "pangkat": "Penata Muda Tk. I / III/b",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
-                                    "Matematika",
                                     "Pendidikan Pancasila",
+                                    "Bahasa Indonesia",
                                     "Seni Budaya",
+                                    "Matematika",
                                     "BTQ"
                         ],
                         "waliKelas": "2C",
@@ -4609,11 +4617,15 @@
                         "nip": "-",
                         "statusPegawai": "Honorer",
                         "pangkat": "-",
-                        "jenisGuru": "Guru Mapel",
+                        "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "PJOK"
+                                    "Bahasa Indonesia",
+                                    "BTQ",
+                                    "Pendidikan Pancasila",
+                                    "Matematika",
+                                    "Seni Budaya"
                         ],
-                        "waliKelas": "",
+                        "waliKelas": "1B",
                         "tugasTambahan": [],
                         "noWa": "6282376294532",
                         "photo": ""
@@ -4624,12 +4636,12 @@
                         "nip": "-",
                         "statusPegawai": "Honorer",
                         "pangkat": "-",
-                        "jenisGuru": "Guru Mapel",
+                        "jenisGuru": "Guru Kelas",
                         "mapel": [
                                     "Bahasa Indonesia",
+                                    "Seni Budaya",
                                     "Matematika",
                                     "Pendidikan Pancasila",
-                                    "Seni Budaya",
                                     "BTQ"
                         ],
                         "waliKelas": "2A",
@@ -4645,7 +4657,7 @@
                         "pangkat": "-",
                         "jenisGuru": "Guru Mapel",
                         "mapel": [
-                                    "PJOK"
+                                    "Bahasa Inggris"
                         ],
                         "waliKelas": "",
                         "tugasTambahan": [],
@@ -4660,12 +4672,11 @@
                         "pangkat": "Pembina / IV/a",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
                                     "Matematika",
+                                    "Bahasa Indonesia",
                                     "IPAS",
                                     "Pendidikan Pancasila",
-                                    "Seni Budaya",
-                                    "BTQ"
+                                    "Seni Budaya"
                         ],
                         "waliKelas": "3A",
                         "tugasTambahan": [],
@@ -4674,17 +4685,18 @@
             },
             {
                         "id": "GR-16",
-                        "nama": "MAISARAH, S.Ag",
+                        "nama": "MAISARAH, S.Pd.I",
                         "nip": "197603202007012020",
                         "statusPegawai": "PNS",
                         "pangkat": "Penata Tingkat I / III/d",
-                        "jenisGuru": "Guru Mapel",
+                        "jenisGuru": "Guru Kelas",
                         "mapel": [
                                     "IPAS",
                                     "Bahasa Indonesia",
-                                    "Matematika",
                                     "Pendidikan Pancasila",
-                                    "Seni Budaya"
+                                    "Matematika",
+                                    "Seni Budaya",
+                                    "PJOK"
                         ],
                         "waliKelas": "5A",
                         "tugasTambahan": [],
@@ -4712,14 +4724,15 @@
                         "nip": "198005052007102003",
                         "statusPegawai": "PNS",
                         "pangkat": "Penata Tingkat I / III/d",
-                        "jenisGuru": "Guru Mapel",
+                        "jenisGuru": "Guru Kelas",
                         "mapel": [
                                     "Bahasa Indonesia",
                                     "Matematika",
                                     "IPAS",
+                                    "BTQ",
                                     "Pendidikan Pancasila",
-                                    "Seni Budaya",
-                                    "BTQ"
+                                    "PJOK",
+                                    "Seni Budaya"
                         ],
                         "waliKelas": "6A",
                         "tugasTambahan": [],
@@ -4732,14 +4745,15 @@
                         "nip": "197809112009122004",
                         "statusPegawai": "PNS",
                         "pangkat": "Penata Tingkat I / III/d",
-                        "jenisGuru": "Guru Mapel",
+                        "jenisGuru": "Guru Kelas",
                         "mapel": [
                                     "Bahasa Indonesia",
                                     "IPAS",
-                                    "Matematika",
+                                    "PJOK",
                                     "Pendidikan Pancasila",
-                                    "Seni Budaya",
-                                    "BTQ"
+                                    "Matematika",
+                                    "BTQ",
+                                    "Seni Budaya"
                         ],
                         "waliKelas": "6B",
                         "tugasTambahan": [],
@@ -4754,11 +4768,11 @@
                         "pangkat": "Penata Muda Tk. I / III/b",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
+                                    "Pendidikan Pancasila",
                                     "Bahasa Indonesia",
                                     "IPAS",
-                                    "Matematika",
-                                    "Pendidikan Pancasila",
-                                    "Seni Budaya"
+                                    "Seni Budaya",
+                                    "Matematika"
                         ],
                         "waliKelas": "3B",
                         "tugasTambahan": [],
@@ -4790,13 +4804,9 @@
                         "pangkat": "-",
                         "jenisGuru": "Guru Mapel",
                         "mapel": [
-                                    "Bahasa Indonesia",
-                                    "Matematika",
-                                    "Pendidikan Pancasila",
-                                    "Seni Budaya",
-                                    "BTQ"
+                                    "PJOK"
                         ],
-                        "waliKelas": "1B",
+                        "waliKelas": "",
                         "tugasTambahan": [],
                         "noWa": "6285758324094",
                         "photo": ""
@@ -4809,11 +4819,11 @@
                         "pangkat": "Penata Muda Tk. I / III/b",
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Bahasa Indonesia",
                                     "Matematika",
-                                    "IPAS",
+                                    "Bahasa Indonesia",
+                                    "Seni Budaya",
                                     "Pendidikan Pancasila",
-                                    "Seni Budaya"
+                                    "IPAS"
                         ],
                         "waliKelas": "3C",
                         "tugasTambahan": [],
@@ -4828,27 +4838,12 @@
                         "pangkat": "Penata Tingkat I / III/d",
                         "jenisGuru": "Guru Mapel",
                         "mapel": [
-                                    "Fiqih",
-                                    "Bahasa Indonesia"
+                                    "Bahasa Indonesia",
+                                    "Fiqih"
                         ],
                         "waliKelas": "",
                         "tugasTambahan": [],
                         "noWa": "6285380729744",
-                        "photo": ""
-            },
-            {
-                        "id": "GR-27",
-                        "nama": "OKA SEPRIAN NURMANSYAH",
-                        "nip": "-",
-                        "statusPegawai": "Honorer",
-                        "pangkat": "-",
-                        "jenisGuru": "Guru Mapel",
-                        "mapel": [
-                                    "Bahasa Inggris"
-                        ],
-                        "waliKelas": "",
-                        "tugasTambahan": [],
-                        "noWa": "",
                         "photo": ""
             },
             {
@@ -4857,15 +4852,15 @@
                         "nip": "198502222025212018",
                         "statusPegawai": "PPPK",
                         "pangkat": "Ahli Pertama / IX",
-                        "jenisGuru": "Guru Mapel",
+                        "jenisGuru": "Guru Kelas",
                         "mapel": [
-                                    "Matematika",
-                                    "Fiqih",
-                                    "Pendidikan Pancasila",
-                                    "Seni Budaya",
                                     "Al-Qur'an Hadis",
-                                    "Akidah Akhlak",
-                                    "BTQ"
+                                    "Fiqih",
+                                    "Matematika",
+                                    "Bahasa Indonesia",
+                                    "Pendidikan Pancasila",
+                                    "BTQ",
+                                    "Seni Budaya"
                         ],
                         "waliKelas": "1C",
                         "tugasTambahan": [],
@@ -4887,7 +4882,7 @@
                         "noWa": "6281366859206",
                         "photo": ""
             }
-          ],
+],
           tendikList: [
             {
                         "id": "TK-01",
@@ -4930,10 +4925,8 @@
                         "nip": "199008012025211048",
                         "statusPegawai": "PPPK",
                         "jabatan": "Penata Layanan Operasional",
-                        "rangkapMengajar": true,
-                        "mapel": [
-                                    "Seni Budaya"
-                        ],
+                        "rangkapMengajar": false,
+                        "mapel": [],
                         "noWa": "6282374458635",
                         "photo": ""
             },
@@ -4948,7 +4941,7 @@
                         "noWa": "6285185528866",
                         "photo": ""
             }
-          ],
+],
           siswaList: buildSeedStudents(),
           jadwalRevision: "REV_05_OKT_2026_V13",
           jadwalList: [
@@ -4961,7 +4954,8 @@
                         "kelas": "1A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-002",
@@ -4972,7 +4966,8 @@
                         "kelas": "1A",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-003",
@@ -4983,7 +4978,8 @@
                         "kelas": "1A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-004",
@@ -4994,7 +4990,8 @@
                         "kelas": "1B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-005",
@@ -5005,7 +5002,8 @@
                         "kelas": "1B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-006",
@@ -5016,7 +5014,8 @@
                         "kelas": "1B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-007",
@@ -5027,7 +5026,8 @@
                         "kelas": "1C",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-008",
@@ -5038,7 +5038,8 @@
                         "kelas": "1C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-009",
@@ -5049,7 +5050,8 @@
                         "kelas": "1C",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-010",
@@ -5060,7 +5062,8 @@
                         "kelas": "2A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-011",
@@ -5071,7 +5074,8 @@
                         "kelas": "2A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-012",
@@ -5082,7 +5086,8 @@
                         "kelas": "2A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-013",
@@ -5093,7 +5098,8 @@
                         "kelas": "2B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-014",
@@ -5104,7 +5110,8 @@
                         "kelas": "2B",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-015",
@@ -5115,7 +5122,8 @@
                         "kelas": "2B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-016",
@@ -5126,7 +5134,8 @@
                         "kelas": "2C",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-017",
@@ -5137,7 +5146,8 @@
                         "kelas": "2C",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-018",
@@ -5148,7 +5158,8 @@
                         "kelas": "2C",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-019",
@@ -5159,7 +5170,8 @@
                         "kelas": "3A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-020",
@@ -5170,7 +5182,8 @@
                         "kelas": "3A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-021",
@@ -5181,7 +5194,8 @@
                         "kelas": "3A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-022",
@@ -5192,7 +5206,8 @@
                         "kelas": "3A",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-023",
@@ -5203,7 +5218,8 @@
                         "kelas": "3B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-024",
@@ -5214,7 +5230,8 @@
                         "kelas": "3B",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-025",
@@ -5225,7 +5242,8 @@
                         "kelas": "3B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-026",
@@ -5236,7 +5254,8 @@
                         "kelas": "3B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-027",
@@ -5247,7 +5266,8 @@
                         "kelas": "3B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-028",
@@ -5258,7 +5278,8 @@
                         "kelas": "3C",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-029",
@@ -5269,7 +5290,8 @@
                         "kelas": "3C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-030",
@@ -5280,7 +5302,8 @@
                         "kelas": "3C",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-031",
@@ -5291,7 +5314,8 @@
                         "kelas": "3C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-032",
@@ -5302,7 +5326,8 @@
                         "kelas": "4A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-033",
@@ -5313,7 +5338,8 @@
                         "kelas": "4A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-034",
@@ -5324,7 +5350,8 @@
                         "kelas": "4A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-035",
@@ -5335,7 +5362,8 @@
                         "kelas": "4A",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-036",
@@ -5346,7 +5374,8 @@
                         "kelas": "4B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-037",
@@ -5357,7 +5386,8 @@
                         "kelas": "4B",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-038",
@@ -5368,7 +5398,8 @@
                         "kelas": "4B",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-039",
@@ -5379,7 +5410,8 @@
                         "kelas": "4B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-040",
@@ -5390,7 +5422,8 @@
                         "kelas": "4C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-041",
@@ -5401,7 +5434,8 @@
                         "kelas": "4C",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-042",
@@ -5412,7 +5446,8 @@
                         "kelas": "4C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-043",
@@ -5423,7 +5458,8 @@
                         "kelas": "4C",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-044",
@@ -5434,7 +5470,8 @@
                         "kelas": "5A",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-045",
@@ -5445,7 +5482,8 @@
                         "kelas": "5A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-046",
@@ -5456,7 +5494,8 @@
                         "kelas": "5A",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-047",
@@ -5467,7 +5506,8 @@
                         "kelas": "5A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-048",
@@ -5478,7 +5518,8 @@
                         "kelas": "5B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-049",
@@ -5489,7 +5530,8 @@
                         "kelas": "5B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-050",
@@ -5500,7 +5542,8 @@
                         "kelas": "5B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-051",
@@ -5511,7 +5554,8 @@
                         "kelas": "5B",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-052",
@@ -5522,7 +5566,8 @@
                         "kelas": "5C",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-053",
@@ -5533,7 +5578,8 @@
                         "kelas": "5C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-054",
@@ -5544,7 +5590,8 @@
                         "kelas": "5C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-055",
@@ -5555,7 +5602,8 @@
                         "kelas": "5C",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-056",
@@ -5566,7 +5614,8 @@
                         "kelas": "6A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-057",
@@ -5577,7 +5626,8 @@
                         "kelas": "6A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-058",
@@ -5588,7 +5638,8 @@
                         "kelas": "6A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-059",
@@ -5599,7 +5650,8 @@
                         "kelas": "6B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-060",
@@ -5610,7 +5662,8 @@
                         "kelas": "6B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-061",
@@ -5621,7 +5674,8 @@
                         "kelas": "6B",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-062",
@@ -5632,7 +5686,8 @@
                         "kelas": "6B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-063",
@@ -5643,7 +5698,8 @@
                         "kelas": "1A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-064",
@@ -5654,7 +5710,8 @@
                         "kelas": "1A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-065",
@@ -5665,7 +5722,8 @@
                         "kelas": "1A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-066",
@@ -5676,7 +5734,8 @@
                         "kelas": "1B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-067",
@@ -5687,7 +5746,8 @@
                         "kelas": "1B",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-068",
@@ -5698,7 +5758,8 @@
                         "kelas": "1B",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-069",
@@ -5709,7 +5770,8 @@
                         "kelas": "1C",
                         "mapel": "PJOK",
                         "pengampuType": "tendik",
-                        "pengampuId": "TK-03"
+                        "pengampuId": "TK-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-070",
@@ -5720,7 +5782,8 @@
                         "kelas": "1C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-071",
@@ -5731,7 +5794,8 @@
                         "kelas": "2A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-072",
@@ -5742,7 +5806,8 @@
                         "kelas": "2A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-073",
@@ -5753,7 +5818,8 @@
                         "kelas": "2A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-074",
@@ -5764,7 +5830,8 @@
                         "kelas": "2A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-075",
@@ -5775,7 +5842,8 @@
                         "kelas": "2B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-076",
@@ -5786,7 +5854,8 @@
                         "kelas": "2B",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-077",
@@ -5797,7 +5866,8 @@
                         "kelas": "2B",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-078",
@@ -5808,7 +5878,8 @@
                         "kelas": "2C",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-079",
@@ -5819,7 +5890,8 @@
                         "kelas": "2C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-080",
@@ -5830,7 +5902,8 @@
                         "kelas": "2C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-081",
@@ -5841,7 +5914,8 @@
                         "kelas": "3A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-082",
@@ -5852,7 +5926,8 @@
                         "kelas": "3A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-083",
@@ -5863,7 +5938,8 @@
                         "kelas": "3A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-084",
@@ -5874,7 +5950,8 @@
                         "kelas": "3A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-085",
@@ -5885,7 +5962,8 @@
                         "kelas": "3A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-086",
@@ -5896,7 +5974,8 @@
                         "kelas": "3A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-087",
@@ -5907,7 +5986,8 @@
                         "kelas": "3B",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-088",
@@ -5918,7 +5998,8 @@
                         "kelas": "3B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-089",
@@ -5929,7 +6010,8 @@
                         "kelas": "3B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-090",
@@ -5940,7 +6022,8 @@
                         "kelas": "3B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-091",
@@ -5951,7 +6034,8 @@
                         "kelas": "3B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-092",
@@ -5962,7 +6046,8 @@
                         "kelas": "3C",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-093",
@@ -5973,7 +6058,8 @@
                         "kelas": "3C",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-094",
@@ -5984,7 +6070,8 @@
                         "kelas": "3C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-095",
@@ -5995,7 +6082,8 @@
                         "kelas": "3C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-096",
@@ -6006,7 +6094,8 @@
                         "kelas": "4A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-097",
@@ -6017,7 +6106,8 @@
                         "kelas": "4A",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-098",
@@ -6028,7 +6118,8 @@
                         "kelas": "4A",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-099",
@@ -6039,7 +6130,8 @@
                         "kelas": "4A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-100",
@@ -6050,7 +6142,8 @@
                         "kelas": "4B",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-101",
@@ -6061,7 +6154,8 @@
                         "kelas": "4B",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-102",
@@ -6072,7 +6166,8 @@
                         "kelas": "4B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-103",
@@ -6083,7 +6178,8 @@
                         "kelas": "4B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-104",
@@ -6094,7 +6190,8 @@
                         "kelas": "4B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-105",
@@ -6105,7 +6202,8 @@
                         "kelas": "4C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-106",
@@ -6116,7 +6214,8 @@
                         "kelas": "4C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-107",
@@ -6127,7 +6226,8 @@
                         "kelas": "4C",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-108",
@@ -6138,7 +6238,8 @@
                         "kelas": "4C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-109",
@@ -6149,7 +6250,8 @@
                         "kelas": "4C",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-110",
@@ -6160,7 +6262,8 @@
                         "kelas": "5A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-111",
@@ -6171,7 +6274,8 @@
                         "kelas": "5A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-112",
@@ -6182,7 +6286,8 @@
                         "kelas": "5A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-113",
@@ -6193,7 +6298,8 @@
                         "kelas": "5A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-114",
@@ -6204,7 +6310,8 @@
                         "kelas": "5A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-115",
@@ -6215,7 +6322,8 @@
                         "kelas": "5B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-116",
@@ -6226,7 +6334,8 @@
                         "kelas": "5B",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-117",
@@ -6237,7 +6346,8 @@
                         "kelas": "5B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-118",
@@ -6248,7 +6358,8 @@
                         "kelas": "5B",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-119",
@@ -6259,7 +6370,8 @@
                         "kelas": "5C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-120",
@@ -6270,7 +6382,8 @@
                         "kelas": "5C",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-121",
@@ -6281,7 +6394,8 @@
                         "kelas": "5C",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-122",
@@ -6292,7 +6406,8 @@
                         "kelas": "5C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-123",
@@ -6303,7 +6418,8 @@
                         "kelas": "6A",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-124",
@@ -6314,7 +6430,8 @@
                         "kelas": "6A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-125",
@@ -6325,7 +6442,8 @@
                         "kelas": "6A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-126",
@@ -6336,7 +6454,8 @@
                         "kelas": "6A",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-127",
@@ -6347,7 +6466,8 @@
                         "kelas": "6B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-128",
@@ -6358,7 +6478,8 @@
                         "kelas": "6B",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-129",
@@ -6369,7 +6490,8 @@
                         "kelas": "6B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-130",
@@ -6380,7 +6502,8 @@
                         "kelas": "6B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-131",
@@ -6391,7 +6514,8 @@
                         "kelas": "1A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-132",
@@ -6402,7 +6526,8 @@
                         "kelas": "1A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-133",
@@ -6413,7 +6538,8 @@
                         "kelas": "1A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-134",
@@ -6424,7 +6550,8 @@
                         "kelas": "1A",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-135",
@@ -6435,7 +6562,8 @@
                         "kelas": "1B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-136",
@@ -6446,7 +6574,8 @@
                         "kelas": "1B",
                         "mapel": "PJOK",
                         "pengampuType": "tendik",
-                        "pengampuId": "TK-03"
+                        "pengampuId": "TK-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-137",
@@ -6457,7 +6586,8 @@
                         "kelas": "1B",
                         "mapel": "PJOK",
                         "pengampuType": "tendik",
-                        "pengampuId": "TK-03"
+                        "pengampuId": "TK-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-138",
@@ -6468,7 +6598,8 @@
                         "kelas": "1B",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-139",
@@ -6479,7 +6610,8 @@
                         "kelas": "1C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-140",
@@ -6490,7 +6622,8 @@
                         "kelas": "1C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-141",
@@ -6501,7 +6634,8 @@
                         "kelas": "1C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-142",
@@ -6512,7 +6646,8 @@
                         "kelas": "1C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-143",
@@ -6523,7 +6658,8 @@
                         "kelas": "2A",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-144",
@@ -6534,7 +6670,8 @@
                         "kelas": "2A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-145",
@@ -6545,7 +6682,8 @@
                         "kelas": "2A",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-146",
@@ -6556,7 +6694,8 @@
                         "kelas": "2A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-147",
@@ -6567,7 +6706,8 @@
                         "kelas": "2B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-148",
@@ -6578,7 +6718,8 @@
                         "kelas": "2B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-149",
@@ -6589,7 +6730,8 @@
                         "kelas": "2B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-150",
@@ -6600,7 +6742,8 @@
                         "kelas": "2B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-151",
@@ -6610,8 +6753,9 @@
                         "jamStr": "10:40 - 11:50",
                         "kelas": "2B",
                         "mapel": "Seni Budaya",
-                        "pengampuType": "tendik",
-                        "pengampuId": "TK-04"
+                        "pengampuType": "guru",
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-152",
@@ -6622,7 +6766,8 @@
                         "kelas": "2C",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-153",
@@ -6633,7 +6778,8 @@
                         "kelas": "2C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-154",
@@ -6644,7 +6790,8 @@
                         "kelas": "2C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-155",
@@ -6655,7 +6802,8 @@
                         "kelas": "2C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-156",
@@ -6666,7 +6814,8 @@
                         "kelas": "2C",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-157",
@@ -6677,7 +6826,8 @@
                         "kelas": "3A",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-158",
@@ -6688,7 +6838,8 @@
                         "kelas": "3A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-159",
@@ -6699,7 +6850,8 @@
                         "kelas": "3A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-160",
@@ -6710,7 +6862,8 @@
                         "kelas": "3A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-161",
@@ -6721,7 +6874,8 @@
                         "kelas": "3B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-162",
@@ -6732,7 +6886,8 @@
                         "kelas": "3B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-163",
@@ -6743,7 +6898,8 @@
                         "kelas": "3B",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-164",
@@ -6754,7 +6910,8 @@
                         "kelas": "3B",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-165",
@@ -6765,7 +6922,8 @@
                         "kelas": "3B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-166",
@@ -6776,7 +6934,8 @@
                         "kelas": "3C",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-167",
@@ -6787,7 +6946,8 @@
                         "kelas": "3C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-168",
@@ -6798,7 +6958,8 @@
                         "kelas": "3C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-169",
@@ -6809,7 +6970,8 @@
                         "kelas": "3C",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-170",
@@ -6820,7 +6982,8 @@
                         "kelas": "3C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-171",
@@ -6831,7 +6994,8 @@
                         "kelas": "4A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-172",
@@ -6842,7 +7006,8 @@
                         "kelas": "4A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-173",
@@ -6853,7 +7018,8 @@
                         "kelas": "4A",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-174",
@@ -6864,7 +7030,8 @@
                         "kelas": "4A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-175",
@@ -6875,7 +7042,8 @@
                         "kelas": "4B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-176",
@@ -6886,7 +7054,8 @@
                         "kelas": "4B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-177",
@@ -6897,7 +7066,8 @@
                         "kelas": "4B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-178",
@@ -6908,7 +7078,8 @@
                         "kelas": "4B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-179",
@@ -6919,7 +7090,8 @@
                         "kelas": "4C",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-180",
@@ -6930,7 +7102,8 @@
                         "kelas": "4C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-181",
@@ -6941,7 +7114,8 @@
                         "kelas": "4C",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-182",
@@ -6952,7 +7126,8 @@
                         "kelas": "4C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-183",
@@ -6963,7 +7138,8 @@
                         "kelas": "4C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-184",
@@ -6974,7 +7150,8 @@
                         "kelas": "5A",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-185",
@@ -6985,7 +7162,8 @@
                         "kelas": "5A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-186",
@@ -6996,7 +7174,8 @@
                         "kelas": "5A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-187",
@@ -7007,7 +7186,8 @@
                         "kelas": "5A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-188",
@@ -7018,7 +7198,8 @@
                         "kelas": "5A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-189",
@@ -7029,7 +7210,8 @@
                         "kelas": "5B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-190",
@@ -7040,7 +7222,8 @@
                         "kelas": "5B",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-191",
@@ -7051,7 +7234,8 @@
                         "kelas": "5B",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-192",
@@ -7062,7 +7246,8 @@
                         "kelas": "5B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-193",
@@ -7073,7 +7258,8 @@
                         "kelas": "5C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-194",
@@ -7084,7 +7270,8 @@
                         "kelas": "5C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-195",
@@ -7095,7 +7282,8 @@
                         "kelas": "5C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-196",
@@ -7106,7 +7294,8 @@
                         "kelas": "5C",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-197",
@@ -7117,7 +7306,8 @@
                         "kelas": "5C",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-198",
@@ -7128,7 +7318,8 @@
                         "kelas": "6A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-199",
@@ -7139,7 +7330,8 @@
                         "kelas": "6A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-200",
@@ -7150,7 +7342,8 @@
                         "kelas": "6A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-201",
@@ -7161,7 +7354,8 @@
                         "kelas": "6A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-202",
@@ -7172,7 +7366,8 @@
                         "kelas": "6B",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-203",
@@ -7183,7 +7378,8 @@
                         "kelas": "6B",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-204",
@@ -7194,7 +7390,8 @@
                         "kelas": "6B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-205",
@@ -7205,7 +7402,8 @@
                         "kelas": "6B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-206",
@@ -7216,7 +7414,8 @@
                         "kelas": "1A",
                         "mapel": "PJOK",
                         "pengampuType": "tendik",
-                        "pengampuId": "TK-03"
+                        "pengampuId": "TK-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-207",
@@ -7227,7 +7426,8 @@
                         "kelas": "1A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-208",
@@ -7238,7 +7438,8 @@
                         "kelas": "1B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-209",
@@ -7249,7 +7450,8 @@
                         "kelas": "1B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-210",
@@ -7260,7 +7462,8 @@
                         "kelas": "1B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-211",
@@ -7271,7 +7474,8 @@
                         "kelas": "1C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-212",
@@ -7282,7 +7486,8 @@
                         "kelas": "1C",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-213",
@@ -7293,7 +7498,8 @@
                         "kelas": "1C",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-214",
@@ -7304,7 +7510,8 @@
                         "kelas": "2A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-215",
@@ -7315,7 +7522,8 @@
                         "kelas": "2A",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-216",
@@ -7326,7 +7534,8 @@
                         "kelas": "2A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-217",
@@ -7337,7 +7546,8 @@
                         "kelas": "2B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-218",
@@ -7348,7 +7558,8 @@
                         "kelas": "2B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-219",
@@ -7359,7 +7570,8 @@
                         "kelas": "2B",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-220",
@@ -7370,7 +7582,8 @@
                         "kelas": "2C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-221",
@@ -7381,7 +7594,8 @@
                         "kelas": "2C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-222",
@@ -7392,7 +7606,8 @@
                         "kelas": "2C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-223",
@@ -7403,7 +7618,8 @@
                         "kelas": "3A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-224",
@@ -7414,7 +7630,8 @@
                         "kelas": "3A",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-225",
@@ -7425,7 +7642,8 @@
                         "kelas": "3A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-226",
@@ -7436,7 +7654,8 @@
                         "kelas": "3A",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-227",
@@ -7447,7 +7666,8 @@
                         "kelas": "3B",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-228",
@@ -7458,7 +7678,8 @@
                         "kelas": "3B",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-229",
@@ -7469,7 +7690,8 @@
                         "kelas": "3B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-230",
@@ -7480,7 +7702,8 @@
                         "kelas": "3B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-231",
@@ -7491,7 +7714,8 @@
                         "kelas": "3C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-232",
@@ -7502,7 +7726,8 @@
                         "kelas": "3C",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-233",
@@ -7513,7 +7738,8 @@
                         "kelas": "3C",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-234",
@@ -7524,7 +7750,8 @@
                         "kelas": "3C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-235",
@@ -7535,7 +7762,8 @@
                         "kelas": "4A",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-236",
@@ -7546,7 +7774,8 @@
                         "kelas": "4A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-237",
@@ -7557,7 +7786,8 @@
                         "kelas": "4A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-238",
@@ -7568,7 +7798,8 @@
                         "kelas": "4A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-239",
@@ -7579,7 +7810,8 @@
                         "kelas": "4B",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-240",
@@ -7590,7 +7822,8 @@
                         "kelas": "4B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-241",
@@ -7601,7 +7834,8 @@
                         "kelas": "4B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-242",
@@ -7612,7 +7846,8 @@
                         "kelas": "4B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-243",
@@ -7623,7 +7858,8 @@
                         "kelas": "4B",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-244",
@@ -7634,7 +7870,8 @@
                         "kelas": "4B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-245",
@@ -7645,7 +7882,8 @@
                         "kelas": "4C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-246",
@@ -7656,7 +7894,8 @@
                         "kelas": "4C",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-247",
@@ -7667,7 +7906,8 @@
                         "kelas": "4C",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-248",
@@ -7678,7 +7918,8 @@
                         "kelas": "4C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-249",
@@ -7689,7 +7930,8 @@
                         "kelas": "4C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-250",
@@ -7700,7 +7942,8 @@
                         "kelas": "4C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-251",
@@ -7711,7 +7954,8 @@
                         "kelas": "5A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-252",
@@ -7722,7 +7966,8 @@
                         "kelas": "5A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-253",
@@ -7733,7 +7978,8 @@
                         "kelas": "5A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-254",
@@ -7744,7 +7990,8 @@
                         "kelas": "5A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-255",
@@ -7755,7 +8002,8 @@
                         "kelas": "5A",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-256",
@@ -7766,7 +8014,8 @@
                         "kelas": "5B",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-257",
@@ -7777,7 +8026,8 @@
                         "kelas": "5B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-258",
@@ -7788,7 +8038,8 @@
                         "kelas": "5B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-259",
@@ -7799,7 +8050,8 @@
                         "kelas": "5B",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-260",
@@ -7810,7 +8062,8 @@
                         "kelas": "5B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-261",
@@ -7821,7 +8074,8 @@
                         "kelas": "5B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-262",
@@ -7832,7 +8086,8 @@
                         "kelas": "5C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-263",
@@ -7843,7 +8098,8 @@
                         "kelas": "5C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-264",
@@ -7854,7 +8110,8 @@
                         "kelas": "5C",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-265",
@@ -7865,7 +8122,8 @@
                         "kelas": "6A",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-266",
@@ -7876,7 +8134,8 @@
                         "kelas": "6A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-267",
@@ -7887,7 +8146,8 @@
                         "kelas": "6A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-268",
@@ -7898,7 +8158,8 @@
                         "kelas": "6A",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-269",
@@ -7909,7 +8170,8 @@
                         "kelas": "6A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-270",
@@ -7920,7 +8182,8 @@
                         "kelas": "6B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-271",
@@ -7931,7 +8194,8 @@
                         "kelas": "6B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-272",
@@ -7942,7 +8206,8 @@
                         "kelas": "6B",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-273",
@@ -7953,7 +8218,8 @@
                         "kelas": "6B",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-274",
@@ -7964,7 +8230,8 @@
                         "kelas": "1A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-275",
@@ -7975,7 +8242,8 @@
                         "kelas": "1A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-09"
+                        "pengampuId": "GR-09",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-276",
@@ -7986,7 +8254,8 @@
                         "kelas": "1B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-277",
@@ -7997,7 +8266,8 @@
                         "kelas": "1B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-23"
+                        "pengampuId": "GR-11",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-278",
@@ -8008,7 +8278,8 @@
                         "kelas": "1B",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-279",
@@ -8019,7 +8290,8 @@
                         "kelas": "1C",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-280",
@@ -8030,7 +8302,8 @@
                         "kelas": "1C",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-26"
+                        "pengampuId": "GR-26",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-281",
@@ -8041,7 +8314,8 @@
                         "kelas": "1C",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-282",
@@ -8052,7 +8326,8 @@
                         "kelas": "2A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-283",
@@ -8063,7 +8338,8 @@
                         "kelas": "2A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-12"
+                        "pengampuId": "GR-12",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-284",
@@ -8074,7 +8350,8 @@
                         "kelas": "2B",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-285",
@@ -8085,7 +8362,8 @@
                         "kelas": "2B",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-11"
+                        "pengampuId": "GR-23",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-286",
@@ -8096,7 +8374,8 @@
                         "kelas": "2B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-287",
@@ -8107,7 +8386,8 @@
                         "kelas": "2C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-288",
@@ -8118,7 +8398,8 @@
                         "kelas": "2C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-10"
+                        "pengampuId": "GR-10",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-289",
@@ -8129,7 +8410,8 @@
                         "kelas": "2C",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-290",
@@ -8140,7 +8422,8 @@
                         "kelas": "3A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-291",
@@ -8151,7 +8434,8 @@
                         "kelas": "3A",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-15"
+                        "pengampuId": "GR-15",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-292",
@@ -8162,7 +8446,8 @@
                         "kelas": "3A",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-293",
@@ -8173,7 +8458,8 @@
                         "kelas": "3B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-294",
@@ -8184,7 +8470,8 @@
                         "kelas": "3B",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-21"
+                        "pengampuId": "GR-21",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-295",
@@ -8195,7 +8482,8 @@
                         "kelas": "3B",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-08"
+                        "pengampuId": "GR-08",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-296",
@@ -8206,7 +8494,8 @@
                         "kelas": "3C",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-05"
+                        "pengampuId": "GR-05",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-297",
@@ -8217,7 +8506,8 @@
                         "kelas": "3C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-24"
+                        "pengampuId": "GR-24",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-298",
@@ -8228,7 +8518,8 @@
                         "kelas": "4A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-25"
+                        "pengampuId": "GR-25",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-299",
@@ -8239,7 +8530,8 @@
                         "kelas": "4A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-01"
+                        "pengampuId": "GR-01",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-300",
@@ -8250,7 +8542,8 @@
                         "kelas": "4B",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-27"
+                        "pengampuId": "GR-13",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-301",
@@ -8261,7 +8554,8 @@
                         "kelas": "4B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-04"
+                        "pengampuId": "GR-04",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-302",
@@ -8272,7 +8566,8 @@
                         "kelas": "4C",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-06"
+                        "pengampuId": "GR-06",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-303",
@@ -8283,7 +8578,8 @@
                         "kelas": "4C",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-07"
+                        "pengampuId": "GR-07",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-304",
@@ -8294,7 +8590,8 @@
                         "kelas": "5A",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-305",
@@ -8305,7 +8602,8 @@
                         "kelas": "5A",
                         "mapel": "PJOK",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-13"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-306",
@@ -8316,7 +8614,8 @@
                         "kelas": "5A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-16"
+                        "pengampuId": "GR-16",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-307",
@@ -8327,7 +8626,8 @@
                         "kelas": "5B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-308",
@@ -8338,7 +8638,8 @@
                         "kelas": "5B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-03"
+                        "pengampuId": "GR-03",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-309",
@@ -8349,7 +8650,8 @@
                         "kelas": "5C",
                         "mapel": "Akidah Akhlak",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-17"
+                        "pengampuId": "GR-17",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-310",
@@ -8360,7 +8662,8 @@
                         "kelas": "5C",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-02"
+                        "pengampuId": "GR-02",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-311",
@@ -8371,7 +8674,8 @@
                         "kelas": "6A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-312",
@@ -8382,7 +8686,8 @@
                         "kelas": "6A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-19"
+                        "pengampuId": "GR-19",
+                        "kokuJtm": 1
             },
             {
                         "id": "J-313",
@@ -8393,7 +8698,8 @@
                         "kelas": "6A",
                         "mapel": "SKI",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-22"
+                        "pengampuId": "GR-22",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-314",
@@ -8404,7 +8710,8 @@
                         "kelas": "6B",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-28"
+                        "pengampuId": "GR-28",
+                        "kokuJtm": 0
             },
             {
                         "id": "J-315",
@@ -8415,7 +8722,8 @@
                         "kelas": "6B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
-                        "pengampuId": "GR-20"
+                        "pengampuId": "GR-20",
+                        "kokuJtm": 1
             }
 ],
           jadwalPiketDetail: {
@@ -8430,7 +8738,7 @@
             "fortunaPagi": {
               "Senin": ["GR-16", "GR-10", "GR-07"],
               "Selasa": ["GR-24", "GR-22", "GR-13"],
-              "Rabu": ["GR-27", "GR-06", "GR-02"],
+              "Rabu": ["GR-06", "GR-02"],
               "Kamis": ["GR-15", "GR-01", "GR-04"],
               "Jumat": ["GR-21", "GR-03"],
               "Sabtu": []
@@ -8447,7 +8755,7 @@
           jadwalPiket: {
             "Senin": ["GR-05", "GR-11", "GR-16", "GR-10", "GR-07", "TK-01", "TK-03"],
             "Selasa": ["GR-08", "GR-25", "GR-24", "GR-22", "GR-13", "TK-04", "TK-02", "GR-19"],
-            "Rabu": ["GR-09", "GR-20", "GR-27", "GR-06", "GR-02", "TK-05", "TK-02"],
+            "Rabu": ["GR-09", "GR-20", "GR-06", "GR-02", "TK-05", "TK-02"],
             "Kamis": ["GR-17", "GR-26", "GR-15", "GR-01", "GR-04", "TK-03", "TK-04", "GR-28"],
             "Jumat": ["GR-28", "GR-19", "GR-21", "GR-03", "GR-17", "GR-22", "TK-01", "TK-05"],
             "Sabtu": []
@@ -8578,11 +8886,13 @@
               return;
             }
 
-            var recentlyEditedMaster = state && state.lastMasterUpdatedAt && ((Date.now() - Number(state.lastMasterUpdatedAt)) < 15000);
+            var recentlyEditedMaster = state && state.lastMasterUpdatedAt && ((Date.now() - Number(state.lastMasterUpdatedAt)) < 600000);
             var rawGuru = recentlyEditedMaster ? null : (Array.isArray(srcData.guruList) ? srcData.guruList : (Array.isArray(srcData.guru) ? srcData.guru : null));
             var rawTendik = recentlyEditedMaster ? null : (Array.isArray(srcData.tendikList) ? srcData.tendikList : (Array.isArray(srcData.tendik) ? srcData.tendik : null));
 
-            var pulledGuru = rawGuru ? rawGuru.map(normalizePulledGuru).filter(Boolean) : [];
+            var pulledGuru = rawGuru ? rawGuru.map(normalizePulledGuru).filter(function (g) {
+              return g && g.id !== "GR-27" && String(g.nama || "").trim() !== "";
+            }) : [];
             var pulledTendik = rawTendik ? rawTendik.map(normalizePulledTendik).filter(Boolean) : [];
 
             var seedFull = buildDefaultState();
@@ -8594,30 +8904,54 @@
               var localById = {};
               var localByName = {};
               localArr.forEach(function (lg) {
-                if (!lg) return;
+                if (!lg || lg.id === "GR-27" || String(lg.nama || "").toUpperCase().indexOf("OKA SEPRIAN") !== -1) return;
                 if (lg.id) localById[String(lg.id).trim()] = lg;
                 if (lg.nama) localByName[String(lg.nama).trim().toLowerCase()] = lg;
               });
-              return cloudArr.map(function (cg) {
-                var loc = (cg.id && localById[String(cg.id).trim()]) || (cg.nama && localByName[String(cg.nama).trim().toLowerCase()]) || null;
-                if (!loc) return cg;
-                var locTs = Number(loc._editedAt || 0);
-                var cldTs = Number(cg._editedAt || 0);
-                if (locTs > 0 && locTs >= cldTs) {
-                  return Object.assign({}, cg, loc, { _editedAt: locTs });
-                }
-                return Object.assign({}, cg, {
-                  nip: (cg.nip && cg.nip !== "-") ? cg.nip : (loc.nip || "-"),
-                  pangkat: (cg.pangkat && cg.pangkat !== "-") ? cg.pangkat : (loc.pangkat || "-"),
-                  statusPegawai: cg.statusPegawai || loc.statusPegawai || "PNS",
-                  jenisGuru: cg.jenisGuru || loc.jenisGuru || "Guru Mapel",
-                  mapel: (Array.isArray(cg.mapel) && cg.mapel.length) ? cg.mapel : (loc.mapel || []),
-                  waliKelas: cg.waliKelas !== undefined ? cg.waliKelas : (loc.waliKelas || ""),
-                  tugasTambahan: (Array.isArray(cg.tugasTambahan) && cg.tugasTambahan.length) ? cg.tugasTambahan : (loc.tugasTambahan || []),
-                  noWa: cg.noWa || loc.noWa || "",
-                  photo: cg.photo || loc.photo || ""
+              return cloudArr
+                .filter(function (cg) {
+                  return cg && cg.id !== "GR-27" && String(cg.nama || "").toUpperCase().indexOf("OKA SEPRIAN") === -1;
+                })
+                .map(function (cg) {
+                  var loc = (cg.id && localById[String(cg.id).trim()]) || (cg.nama && localByName[String(cg.nama).trim().toLowerCase()]) || null;
+                  if (!loc) return cg;
+                  var locTs = Number(loc._editedAt || 0);
+                  var locTugas = Array.isArray(loc.tugasTambahan) ? loc.tugasTambahan : [];
+                  var cgTugas = Array.isArray(cg.tugasTambahan)
+                    ? cg.tugasTambahan
+                    : (typeof cg.tugasTambahan === "string" && cg.tugasTambahan.trim()
+                        ? cg.tugasTambahan.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                        : null);
+                  if (locTs > 0) {
+                    return Object.assign({}, cg, loc, {
+                      _editedAt: locTs,
+                      jenisGuru: loc.jenisGuru || cg.jenisGuru || "Guru Mapel",
+                      waliKelas: loc.waliKelas !== undefined ? loc.waliKelas : (cg.waliKelas || ""),
+                      mapel: Array.isArray(loc.mapel) ? loc.mapel.slice() : (cg.mapel || []),
+                      tugasTambahan: locTugas.slice()
+                    });
+                  }
+                  var effWali = (loc.waliKelas !== undefined && String(loc.waliKelas).trim() !== "")
+                    ? String(loc.waliKelas).trim()
+                    : String(cg.waliKelas || "").trim();
+                  var effJenis = effWali
+                    ? "Guru Kelas"
+                    : ((loc.jenisGuru && loc.jenisGuru !== "Guru Mapel") ? loc.jenisGuru : (cg.jenisGuru || loc.jenisGuru || "Guru Mapel"));
+                  var effTugas = locTugas.length > 0
+                    ? locTugas.slice()
+                    : ((cgTugas && cgTugas.length > 0) ? cgTugas.slice() : []);
+                  return Object.assign({}, cg, {
+                    nip: (loc.nip && loc.nip !== "-") ? loc.nip : (cg.nip || loc.nip || "-"),
+                    pangkat: (loc.pangkat && loc.pangkat !== "-") ? loc.pangkat : (cg.pangkat || loc.pangkat || "-"),
+                    statusPegawai: loc.statusPegawai || cg.statusPegawai || "PNS",
+                    jenisGuru: effJenis,
+                    mapel: (Array.isArray(loc.mapel) && loc.mapel.length) ? loc.mapel.slice() : (cg.mapel || []),
+                    waliKelas: effWali,
+                    tugasTambahan: effTugas,
+                    noWa: loc.noWa || cg.noWa || "",
+                    photo: loc.photo || cg.photo || ""
+                  });
                 });
-              });
             }
             var nextGuru = recentlyEditedMaster
               ? (localGuruSnapshot.length >= 5 ? localGuruSnapshot : seedFull.guruList)
@@ -8648,7 +8982,9 @@
             });
             var mergedJam = Object.assign({}, state.jamConfig, srcData.jamConfig || {});
 
+            var keepMasterTs = Math.max(Number((state && state.lastMasterUpdatedAt) || 0), Number((srcData && srcData.lastMasterUpdatedAt) || 0));
             state = Object.assign({}, state, srcData, {
+              lastMasterUpdatedAt: keepMasterTs || Date.now(),
               activePtkId: resolvedActivePtkId,
               settings: mergedSettings,
               jamConfig: mergedJam,
@@ -8687,6 +9023,9 @@
             state.syncMeta.lastError = "";
 
             saveState();
+            if (!isSilent && recentlyEditedMaster) {
+              try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "sync_button" }, fullState: state }); } catch (ePushSync) {}
+            }
             renderDashboard();
             refreshMainMenuCardsByRole();
             if (uiState.activeModal) renderModalContent(uiState.activeModal);
@@ -8701,6 +9040,11 @@
       }
 
       var state = loadState();
+      if (state && Array.isArray(state.guruList)) {
+        state.guruList = state.guruList.filter(function (g) {
+          return g && g.id !== "GR-27" && String(g.nama || "").trim() !== "";
+        });
+      }
       var uiState = {
         activeModal: null,
         presensiDate: getTodayISO(),
@@ -8793,6 +9137,14 @@
             base.guruList = sourceGuruList.map(function (pg) {
               var copy = Object.assign({}, pg);
               var seedMatch = copy.id ? seedGuruById[String(copy.id).trim()] : null;
+              if (!Array.isArray(copy.tugasTambahan)) {
+                copy.tugasTambahan = (typeof copy.tugasTambahan === "string" && copy.tugasTambahan.trim())
+                  ? copy.tugasTambahan.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                  : [];
+              }
+              if (!copy.jenisGuru) {
+                copy.jenisGuru = copy.waliKelas ? "Guru Kelas" : "Guru Mapel";
+              }
               if (!copy._editedAt && seedMatch) {
                 if ((!copy.nip || copy.nip === "-") && seedMatch.nip && seedMatch.nip !== "-") {
                   copy.nip = seedMatch.nip;
@@ -8800,11 +9152,23 @@
                 if ((!copy.pangkat || copy.pangkat === "-") && seedMatch.pangkat && seedMatch.pangkat !== "-") {
                   copy.pangkat = seedMatch.pangkat;
                 }
+                if (!copy.jenisGuru && seedMatch.jenisGuru) {
+                  copy.jenisGuru = seedMatch.jenisGuru;
+                }
+                if (copy.waliKelas === undefined && typeof seedMatch.waliKelas === "string") {
+                  copy.waliKelas = seedMatch.waliKelas;
+                }
+                if ((!Array.isArray(copy.mapel) || copy.mapel.length === 0) && Array.isArray(seedMatch.mapel)) {
+                  copy.mapel = seedMatch.mapel.slice();
+                }
+                if ((!Array.isArray(copy.tugasTambahan) || copy.tugasTambahan.length === 0) && Array.isArray(seedMatch.tugasTambahan) && seedMatch.tugasTambahan.length > 0) {
+                  copy.tugasTambahan = seedMatch.tugasTambahan.slice();
+                }
               }
-              if (!copy.waliKelas && autoWaliMap[copy.id]) {
+              if (!copy._editedAt && !copy.waliKelas && autoWaliMap[copy.id]) {
                 copy.waliKelas = autoWaliMap[copy.id];
               }
-              if (!Array.isArray(copy.mapel) || copy.mapel.length === 0) {
+              if (!Array.isArray(copy.mapel) || (!copy._editedAt && copy.mapel.length === 0)) {
                 var derived = [];
                 base.jadwalList.forEach(function (sj) {
                   if (sj.pengampuId === copy.id && sj.mapel && derived.indexOf(sj.mapel) === -1) {
@@ -8841,10 +9205,9 @@
               base.jadwalList = parsed.jadwalList;
             }
             base.jadwalRevision = "REV_05_OKT_2026_V13";
-            if (!base.guruList.some(function (g) { return g.id === "GR-27"; })) {
-              var okaSeed = buildDefaultState().guruList.find(function (g) { return g.id === "GR-27"; });
-              if (okaSeed) base.guruList.push(okaSeed);
-            }
+            base.guruList = (base.guruList || []).filter(function (g) {
+              return g && g.id !== "GR-27" && String(g.nama || "").trim() !== "";
+            });
             if (parsed.jadwalPiketDetail && typeof parsed.jadwalPiketDetail === "object") {
               base.jadwalPiketDetail = {
                 sudirmanPagi: Object.assign({}, base.jadwalPiketDetail.sudirmanPagi, parsed.jadwalPiketDetail.sudirmanPagi || {}),
@@ -9572,8 +9935,8 @@
               if (recordObj.statusPegawai) q.set("statusPegawai", String(recordObj.statusPegawai));
               if (recordObj.pangkat) q.set("pangkat", String(recordObj.pangkat));
               if (recordObj.jabatan) q.set("jabatan", String(recordObj.jabatan));
-              if (recordObj.jenisGuru) q.set("jenisGuru", String(recordObj.jenisGuru));
-              if (recordObj.waliKelas) q.set("waliKelas", String(recordObj.waliKelas));
+              if (recordObj.jenisGuru !== undefined) q.set("jenisGuru", String(recordObj.jenisGuru));
+              if (recordObj.waliKelas !== undefined) q.set("waliKelas", String(recordObj.waliKelas));
               if (Array.isArray(recordObj.mapel)) q.set("mapel", recordObj.mapel.join(", "));
               if (Array.isArray(recordObj.tugasTambahan)) q.set("tugasTambahan", recordObj.tugasTambahan.join(", "));
               q.set("noWa", String((recordObj.noWa || "")).trim());
@@ -10436,6 +10799,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     '<th class="p-2.5 text-center">Kelas</th>' +
                     '<th class="p-2.5">Mata Pelajaran</th>' +
                     '<th class="p-2.5 text-center">JTM</th>' +
+                    '<th class="p-2.5 text-center">Aksi</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody class="divide-y divide-slate-200">';
@@ -10448,6 +10812,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<td class="p-2.5 text-center font-black text-slate-900">' + esc(j.kelas) + '</td>' +
               '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
               '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
+              '<td class="p-2.5 text-center"><button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10px] font-extrabold">✏️ Edit</button></td>' +
             '</tr>';
           });
           kuHtml += '</tbody></table></div>';
@@ -10574,6 +10939,17 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           allItems.forEach(function (j) { totalAllJtm += (parseInt(j.jtm, 10) || 0); });
 
           var allHtml = '' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/90 p-3 rounded-2xl border border-emerald-200">' +
+              '<div>' +
+                '<p class="text-xs font-black text-emerald-950">Kelola Jadwal Semester Genap / KBM</p>' +
+                '<p class="text-[10px] font-semibold text-emerald-800">Tambah blok baru, edit pengampu/jam/kelas per baris, atau impor dari Excel/Sheets</p>' +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" data-action="add-jadwal-block" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">➕ Tambah Blok</button>' +
+                '<button type="button" data-action="import-jadwal-bulk" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📥 Tempel / Impor</button>' +
+                '<button type="button" data-action="export-jadwal-json" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-extrabold">⬇ Ekspor JSON</button>' +
+              '</div>' +
+            '</div>' +
             '<div class="grid grid-cols-2 gap-2.5 text-center">' +
               '<div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200">' +
                 '<p class="text-[10px] font-extrabold uppercase text-indigo-900">Total Blok Jadwal</p>' +
@@ -12160,8 +12536,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         } : state.guruList.find(function (item) { return item.id === guruId; });
         if (!g) return;
 
-        var activeMapelSet = (g.mapel || []).slice();
-        if (!isNew) {
+        var activeMapelSet = Array.isArray(g.mapel) ? g.mapel.slice() : [];
+        if (!isNew && !g._editedAt && activeMapelSet.length === 0) {
           state.jadwalList.forEach(function (jd) {
             if (jd.pengampuId === g.id && jd.mapel && activeMapelSet.indexOf(jd.mapel) === -1) {
               activeMapelSet.push(jd.mapel);
@@ -13100,6 +13476,48 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       document.addEventListener("click", function (e) {
         var target = e.target;
 
+        var editJadBtn = target.closest("[data-edit-jadwal-id]");
+        if (editJadBtn) {
+          openEditJadwalSubModal(editJadBtn.getAttribute("data-edit-jadwal-id"));
+          return;
+        }
+        var delJadBtn = target.closest("[data-delete-jadwal-id]");
+        if (delJadBtn) {
+          var delId = delJadBtn.getAttribute("data-delete-jadwal-id");
+          state.jadwalList = (state.jadwalList || []).filter(function (x) { return x.id !== delId; });
+          saveState();
+          closeSubModal();
+          renderModalContent("jadwalSemua");
+          renderHomeToday();
+          showToast("Blok jadwal dihapus.", "success");
+          return;
+        }
+        var runImpBtn = target.closest("[data-run-import-jadwal]");
+        if (runImpBtn) {
+          var modeImp = runImpBtn.getAttribute("data-run-import-jadwal");
+          var taEl = document.getElementById("importJadwalTextarea");
+          var resImp = parseBulkJadwalLines(taEl ? taEl.value : "");
+          if (resImp.errors.length > 0) {
+            showToast(resImp.errors[0], "error");
+            return;
+          }
+          if (resImp.parsed.length === 0) {
+            showToast("Tidak ada baris jadwal valid untuk diimpor.", "warn");
+            return;
+          }
+          if (modeImp === "replace") {
+            state.jadwalList = resImp.parsed;
+          } else {
+            state.jadwalList = (state.jadwalList || []).concat(resImp.parsed);
+          }
+          saveState();
+          closeSubModal();
+          renderModalContent("jadwalSemua");
+          renderHomeToday();
+          showToast(resImp.parsed.length + " blok jadwal berhasil diimpor!", "success");
+          return;
+        }
+
         var removePiketBtn = target.closest("[data-remove-piket-hari]");
         if (removePiketBtn) {
           var rKel = removePiketBtn.getAttribute("data-remove-piket-kelompok") || uiState.piketKelompok || "sudirmanPagi";
@@ -13470,10 +13888,6 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             state.jadwalRevision = "REV_05_OKT_2026_V13";
             state.jadwalList = freshDefault.jadwalList;
             state.alertLog = {};
-            if (!state.guruList.some(function (g) { return g.id === "GR-27"; })) {
-              var okaObj = freshDefault.guruList.find(function (g) { return g.id === "GR-27"; });
-              if (okaObj) state.guruList.push(okaObj);
-            }
             saveState();
             renderDashboard();
             renderModalContent("jamMengajar");
@@ -13990,6 +14404,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var checkedMapel = Array.prototype.slice.call(targetForm.querySelectorAll('input[name="mapel"]:checked')).map(function (el) { return el.value; });
           var checkedTugas = Array.prototype.slice.call(targetForm.querySelectorAll('input[name="tugasTambahan"]:checked')).map(function (el) { return el.value; });
 
+          var rawWaliVal = String((waliEl ? waliEl.value : fd.get("waliKelas")) || "").trim();
+          var rawJenisVal = String((jenisEl ? jenisEl.value : fd.get("jenisGuru")) || "Guru Mapel").trim();
+          if (rawWaliVal && rawJenisVal === "Guru Mapel") {
+            rawJenisVal = "Guru Kelas";
+          }
           var updatedGuru = {
             _editedAt: Date.now(),
             id: gId || ("GR-" + String(Date.now()).slice(-4)),
@@ -13997,10 +14416,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             nip: String((nipEl ? nipEl.value : fd.get("nip")) || "").trim() || "-",
             statusPegawai: String((statusEl ? statusEl.value : fd.get("statusPegawai")) || "PNS").trim(),
             pangkat: String((pangkatEl ? pangkatEl.value : fd.get("pangkat")) || "").trim() || "-",
-            jenisGuru: String((jenisEl ? jenisEl.value : fd.get("jenisGuru")) || "Guru Mapel").trim(),
-            mapel: checkedMapel.length ? checkedMapel : fd.getAll("mapel"),
-            waliKelas: String((waliEl ? waliEl.value : fd.get("waliKelas")) || "").trim(),
-            tugasTambahan: checkedTugas.length ? checkedTugas : fd.getAll("tugasTambahan"),
+            jenisGuru: rawJenisVal,
+            mapel: checkedMapel,
+            waliKelas: rawWaliVal,
+            tugasTambahan: checkedTugas,
             noWa: String((waEl ? waEl.value : fd.get("noWa")) || "").trim(),
             photo: existingG ? (existingG.photo || "") : ""
           };
@@ -14476,6 +14895,27 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         var btn = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
         if (!btn) return;
         var act = btn.getAttribute("data-action");
+
+        if (act === "add-jadwal-block") {
+          openEditJadwalSubModal(null);
+          return;
+        }
+        if (act === "import-jadwal-bulk") {
+          openImportJadwalSubModal();
+          return;
+        }
+        if (act === "export-jadwal-json") {
+          var blobStr = JSON.stringify(state.jadwalList || [], null, 2);
+          var blobObj = new Blob([blobStr], { type: "application/json;charset=utf-8" });
+          var aTag = document.createElement("a");
+          aTag.href = URL.createObjectURL(blobObj);
+          aTag.download = "jadwal_min4_batanghari_genap.json";
+          document.body.appendChild(aTag);
+          aTag.click();
+          document.body.removeChild(aTag);
+          showToast("Jadwal berhasil diekspor ke JSON.", "success");
+          return;
+        }
         if (act === "open-kaldik-settings") {
           uiState.masterTab = "cloud";
           openModal("dataMaster");
@@ -14501,6 +14941,305 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
       });
   
+      
+      function getAllPtkOptionsHtml(selectedId) {
+        var opts = '';
+        (state.guruList || []).forEach(function (g) {
+          var sel = String(g.id) === String(selectedId) ? ' selected' : '';
+          opts += '<option value="guru:' + esc(g.id) + '"' + sel + '>' + esc(g.nama) + ' (Guru)</option>';
+        });
+        (state.tendikList || []).forEach(function (t) {
+          var sel = String(t.id) === String(selectedId) ? ' selected' : '';
+          opts += '<option value="tendik:' + esc(t.id) + '"' + sel + '>' + esc(t.nama) + ' (Tendik)</option>';
+        });
+        return opts;
+      }
+
+      function computeJamStrByDay(hari, jamKeMulai, jtm) {
+        var startJam = parseInt(jamKeMulai, 10) || 1;
+        var durJp = Math.max(1, parseInt(jtm, 10) || 1);
+        var endJam = startJam + durJp - 1;
+        var mapDay = {
+          "Senin": {
+            1: ["07:50", "08:25"], 2: ["08:25", "09:00"],
+            3: ["09:30", "10:05"], 4: ["10:05", "10:40"],
+            5: ["10:40", "11:15"], 6: ["11:15", "11:50"],
+            7: ["12:30", "13:05"], 8: ["13:05", "13:40"]
+          },
+          "Selasa": {
+            1: ["07:15", "07:50"], 2: ["07:50", "08:25"], 3: ["08:25", "09:00"],
+            4: ["09:30", "10:05"], 5: ["10:05", "10:40"], 6: ["10:40", "11:15"], 7: ["11:15", "11:50"],
+            8: ["12:30", "13:05"], 9: ["13:05", "13:40"]
+          },
+          "Rabu": {
+            1: ["07:15", "07:50"], 2: ["07:50", "08:25"], 3: ["08:25", "09:00"],
+            4: ["09:30", "10:05"], 5: ["10:05", "10:40"], 6: ["10:40", "11:15"], 7: ["11:15", "11:50"],
+            8: ["12:30", "13:05"], 9: ["13:05", "13:40"]
+          },
+          "Kamis": {
+            1: ["07:15", "07:50"], 2: ["07:50", "08:25"], 3: ["08:25", "09:00"],
+            4: ["09:30", "10:05"], 5: ["10:05", "10:40"], 6: ["10:40", "11:15"], 7: ["11:15", "11:50"],
+            8: ["12:30", "13:05"], 9: ["13:05", "13:40"]
+          },
+          "Jumat": {
+            1: ["07:50", "08:25"], 2: ["08:25", "09:00"],
+            3: ["09:15", "09:50"], 4: ["09:50", "10:25"], 5: ["10:25", "11:00"]
+          }
+        };
+        var dMap = mapDay[hari] || mapDay["Senin"];
+        var sPair = dMap[startJam] || ["07:30", "08:05"];
+        var ePair = dMap[endJam] || [sPair[0], "09:00"];
+        return sPair[0] + " - " + ePair[1];
+      }
+
+      function findJadwalClash(candidate, ignoreId) {
+        var cHari = candidate.hari;
+        var cPid = candidate.pengampuId;
+        var cStart = parseInt(candidate.jamKeMulai, 10) || 1;
+        var cEnd = cStart + (parseInt(candidate.jtm, 10) || 1) - 1;
+        for (var i = 0; i < state.jadwalList.length; i++) {
+          var other = state.jadwalList[i];
+          if (!other || other.id === ignoreId) continue;
+          if (other.hari === cHari && other.pengampuId === cPid) {
+            var oStart = parseInt(other.jamKeMulai, 10) || 1;
+            var oEnd = oStart + (parseInt(other.jtm, 10) || 1) - 1;
+            if (Math.max(cStart, oStart) <= Math.min(cEnd, oEnd)) {
+              return other;
+            }
+          }
+        }
+        return null;
+      }
+
+      function resolvePtkByNameOrId(rawToken) {
+        var tok = String(rawToken || "").trim();
+        if (!tok) return null;
+        var up = tok.toUpperCase();
+        var gMatch = (state.guruList || []).find(function (g) {
+          return String(g.id).toUpperCase() === up ||
+                 String(g.nama).toUpperCase() === up ||
+                 String(g.nama).toUpperCase().indexOf(up) === 0;
+        });
+        if (gMatch) return { pengampuType: "guru", pengampuId: gMatch.id };
+        var tMatch = (state.tendikList || []).find(function (t) {
+          return String(t.id).toUpperCase() === up ||
+                 String(t.nama).toUpperCase() === up ||
+                 String(t.nama).toUpperCase().indexOf(up) === 0;
+        });
+        if (tMatch) return { pengampuType: "tendik", pengampuId: tMatch.id };
+        return null;
+      }
+
+      function parseBulkJadwalLines(rawText) {
+        var lines = String(rawText || "").split(/\r?\n/);
+        var parsed = [];
+        var errors = [];
+        lines.forEach(function (line, idx) {
+          var trimLine = line.trim();
+          if (!trimLine || trimLine.startsWith("#")) return;
+          var cols = trimLine.indexOf("\t") !== -1
+            ? trimLine.split("\t").map(function (c) { return c.trim(); })
+            : trimLine.split(";").map(function (c) { return c.trim(); });
+          if (cols.length < 5) {
+            cols = trimLine.split(",").map(function (c) { return c.trim(); });
+          }
+          if (cols.length < 5) {
+            errors.push("Baris " + (idx + 1) + " kurang kolom (format: Hari | JamKe | JTM | Kelas | Mapel | Nama/ID Guru)");
+            return;
+          }
+          var hari = cols[0];
+          var jamKe = parseInt(cols[1], 10);
+          var jtm = parseInt(cols[2], 10) || 2;
+          var kelas = cols[3].toUpperCase();
+          var mapel = cols[4];
+          var guruTok = cols[5] || "";
+          var pObj = resolvePtkByNameOrId(guruTok);
+          if (!pObj) {
+            errors.push("Baris " + (idx + 1) + ": Guru/Tendik '" + guruTok + "' tidak dikenali.");
+            return;
+          }
+          parsed.push({
+            id: "J-" + String(Date.now()).slice(-5) + "-" + String(parsed.length + 1).padStart(2, "0"),
+            hari: hari,
+            jamKeMulai: isNaN(jamKe) ? 1 : jamKe,
+            jtm: jtm,
+            jamStr: computeJamStrByDay(hari, jamKe, jtm),
+            kelas: kelas,
+            mapel: mapel,
+            pengampuType: pObj.pengampuType,
+            pengampuId: pObj.pengampuId,
+            kokuJtm: 0
+          });
+        });
+        return { parsed: parsed, errors: errors };
+      }
+
+      function openEditJadwalSubModal(jadwalId) {
+        var item = (state.jadwalList || []).find(function (j) { return j.id === jadwalId; });
+        var isNew = !item;
+        var rec = item || {
+          id: "J-" + String(Date.now()).slice(-6),
+          hari: "Senin",
+          jamKeMulai: 1,
+          jtm: 2,
+          jamStr: "07:50 - 09:00",
+          kelas: "1A",
+          mapel: "Fiqih",
+          pengampuType: "guru",
+          pengampuId: state.activePtkId || "GR-08",
+          kokuJtm: 0
+        };
+        var html = '' +
+          '<form id="formEditJadwalBlock" class="space-y-3 text-xs">' +
+            '<input type="hidden" id="editJadwalId" value="' + esc(rec.id) + '" />' +
+            '<input type="hidden" id="editJadwalIsNew" value="' + (isNew ? "1" : "0") + '" />' +
+            '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Hari</label>' +
+                '<select id="editJadwalHari" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold">' +
+                  HARI_LIST.slice(0, 5).map(function (h) {
+                    return '<option value="' + h + '"' + (rec.hari === h ? ' selected' : '') + '>' + h + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Jam Ke-Mulai</label>' +
+                '<input type="number" min="1" max="10" id="editJadwalJamKe" value="' + esc(rec.jamKeMulai) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold" />' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Jumlah JTM / JP</label>' +
+                '<input type="number" min="1" max="8" id="editJadwalJtm" value="' + esc(rec.jtm) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold" />' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Kelas / Rombel</label>' +
+                '<select id="editJadwalKelas" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold">' +
+                  ROMBEL_LIST.map(function (r) {
+                    return '<option value="' + r + '"' + (rec.kelas === r ? ' selected' : '') + '>Kelas ' + r + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Mata Pelajaran</label>' +
+                '<input list="datalistMapelJadwal" id="editJadwalMapel" value="' + esc(rec.mapel) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold" />' +
+                '<datalist id="datalistMapelJadwal">' +
+                  MAPEL_LIST.map(function (m) { return '<option value="' + esc(m) + '"></option>'; }).join("") +
+                '</datalist>' +
+              '</div>' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Guru / Tendik Pengampu</label>' +
+              '<select id="editJadwalPengampu" class="w-full rounded-xl border border-slate-300 px-3 py-2 font-bold">' +
+                getAllPtkOptionsHtml(rec.pengampuId) +
+              '</select>' +
+            '</div>' +
+            '<div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200">' +
+              (!isNew
+                ? '<button type="button" data-delete-jadwal-id="' + esc(rec.id) + '" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-extrabold">🗑 Hapus Blok</button>'
+                : '<span></span>') +
+              '<div class="flex items-center gap-2">' +
+                '<button type="button" data-action="close-submodal" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-extrabold">Batal</button>' +
+                '<button type="submit" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">💾 Simpan Jadwal</button>' +
+              '</div>' +
+            '</div>' +
+          '</form>';
+        openSubModal(
+          isNew ? "Tambah Blok Jadwal Baru" : "Edit Jadwal (" + rec.id + ")",
+          "Semester Genap / KBM • MIN 4 Batang Hari",
+          html
+        );
+      }
+
+      function openImportJadwalSubModal() {
+        var sampleText = "Senin | 1 | 2 | 1A | Fiqih | HIPNI, S.Pd.I\nSelasa | 4 | 2 | 6B | Fiqih | HIPNI, S.Pd.I";
+        var html = '' +
+          '<div class="space-y-3 text-xs">' +
+            '<p class="text-slate-600 font-semibold leading-relaxed">' +
+              'Tempelkan daftar jadwal (bisa dari Excel/Sheets dengan pemisah <b>Tab</b>, <b>titik koma (;)</b>, atau <b>pipa (|)</b>). Format tiap baris:<br/>' +
+              '<code class="bg-slate-100 px-2 py-0.5 rounded font-bold text-emerald-900">Hari | JamKeMulai | JTM | Kelas | Mata Pelajaran | Nama atau ID Guru</code>' +
+            '</p>' +
+            '<textarea id="importJadwalTextarea" rows="7" placeholder="' + esc(sampleText) + '" ' +
+              'class="w-full rounded-2xl border border-slate-300 p-3 font-mono text-[11px] focus:outline-none focus:border-emerald-700"></textarea>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+              '<button type="button" data-run-import-jadwal="append" class="py-2.5 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold">➕ Tambahkan ke Jadwal Saat Ini</button>' +
+              '<button type="button" data-run-import-jadwal="replace" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 font-extrabold">🔄 Ganti Semua Jadwal (Semester Baru)</button>' +
+            '</div>' +
+          '</div>';
+        openSubModal(
+          "Impor Jadwal Kolektif (Semester Genap)",
+          "Tempel dari Excel / Spreadsheet • Otomatis Deteksi Bentrok",
+          html
+        );
+      }
+
+
+      document.addEventListener("change", function (ev) {
+        var el = ev.target;
+        if (!el || !el.form || el.form.id !== "formSaveProfilGuru") return;
+        var f = el.form;
+        var jSel = f.querySelector('[name="jenisGuru"]');
+        var wSel = f.querySelector('[name="waliKelas"]');
+        if (el.name === "waliKelas" && wSel && jSel) {
+          if (wSel.value) {
+            jSel.value = "Guru Kelas";
+          } else {
+            jSel.value = "Guru Mapel";
+          }
+        } else if (el.name === "jenisGuru" && jSel && wSel) {
+          if (jSel.value === "Guru Mapel") {
+            wSel.value = "";
+          }
+        }
+      });
+
+      document.addEventListener("submit", function (ev) {
+        if (ev.target && ev.target.id === "formEditJadwalBlock") {
+          ev.preventDefault();
+          var jId = document.getElementById("editJadwalId").value;
+          var isNew = document.getElementById("editJadwalIsNew").value === "1";
+          var hari = document.getElementById("editJadwalHari").value;
+          var jamKe = parseInt(document.getElementById("editJadwalJamKe").value, 10) || 1;
+          var jtm = parseInt(document.getElementById("editJadwalJtm").value, 10) || 1;
+          var kelas = document.getElementById("editJadwalKelas").value;
+          var mapel = document.getElementById("editJadwalMapel").value.trim() || "Fiqih";
+          var pRaw = document.getElementById("editJadwalPengampu").value || "guru:GR-08";
+          var partsP = pRaw.split(":");
+          var pType = partsP[0] || "guru";
+          var pId = partsP[1] || "GR-08";
+
+          var cand = {
+            id: jId,
+            hari: hari,
+            jamKeMulai: jamKe,
+            jtm: jtm,
+            jamStr: computeJamStrByDay(hari, jamKe, jtm),
+            kelas: kelas,
+            mapel: mapel,
+            pengampuType: pType,
+            pengampuId: pId,
+            kokuJtm: 0
+          };
+          var clashItem = findJadwalClash(cand, isNew ? null : jId);
+          if (clashItem) {
+            showToast("Bentrok jadwal di hari " + hari + " jam ke-" + jamKe + " (Kelas " + clashItem.kelas + " - " + clashItem.mapel + ").", "error");
+            return;
+          }
+          if (isNew) {
+            state.jadwalList.push(cand);
+          } else {
+            state.jadwalList = (state.jadwalList || []).map(function (x) {
+              return x.id === jId ? Object.assign({}, x, cand) : x;
+            });
+          }
+          saveState();
+          closeSubModal();
+          renderModalContent("jadwalSemua");
+          renderHomeToday();
+          showToast("Jadwal berhasil disimpan!", "success");
+        }
+      });
+
       // Fallback safety check for menu cards & dashboard schedule
       try {
         if (typeof renderHomeToday === "function") {
