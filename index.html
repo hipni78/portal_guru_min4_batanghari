@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v13.62-v4)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.0-STABLE)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -405,6 +405,13 @@
           </div>
           <span class="font-extrabold text-slate-800">Unduhan</span>
         </button>
+
+        <button type="button" data-open-modal="pengumumanWa" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-green-500 to-emerald-800 text-white flex items-center justify-center">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
+          </div>
+          <span class="font-extrabold text-slate-800">Pengumuman WA</span>
+        </button>
       </div>
     </section>
 
@@ -728,6 +735,42 @@
         var parts = (isoStr || getTodayISO()).split("-");
         var dt = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
         return names[dt.getDay()] || "Selasa";
+      }
+
+      function getSeedWaById(ptkId) {
+        var gMap = {
+          "GR-01": "6285266265479",
+          "GR-02": "6285783834485",
+          "GR-03": "6282177495490",
+          "GR-04": "6281278401004",
+          "GR-05": "6285295715942",
+          "GR-06": "6285366926105",
+          "GR-07": "6285381906742",
+          "GR-08": "6282227097005",
+          "GR-09": "6282282134626",
+          "GR-10": "6282292835422",
+          "GR-11": "6282376294532",
+          "GR-12": "6285266626360",
+          "GR-13": "6287868194288",
+          "GR-15": "6282179719033",
+          "GR-16": "6281295362874",
+          "GR-17": "6282289604306",
+          "GR-19": "6282177116009",
+          "GR-20": "6285266118797",
+          "GR-21": "6285379397951",
+          "GR-22": "6282175764473",
+          "GR-23": "6285758324094",
+          "GR-24": "6281367070343",
+          "GR-25": "6285380729744",
+          "GR-26": "6282281610699",
+          "GR-28": "6281366859206",
+          "TK-01": "6285268435325",
+          "TK-02": "6285352564225",
+          "TK-03": "6282380490030",
+          "TK-04": "6282374458635",
+          "TK-05": "6285185528866"
+        };
+        return gMap[String(ptkId || "").trim()] || "";
       }
 
       function getInitials(name) {
@@ -4350,11 +4393,17 @@
             alamatMadrasah: "Jalan. Jendral Sudirman RT. 25 RW. 07 Kelurahan Muara Bulian • Email: min4batangharijambi@gmail.com",
             namaKepala: "RAMLINA, S.Pd.I",
             nipKepala: "197002051999032005",
-            waKepala: "",
+            waKepala: "6282283306780",
             waWaka: "6282227097005",
+            fonnteToken: "GQPsts7tSzGKxeF7vxGj",
             toleransiMenit: 10,
             tahunPelajaran: "2026/2027",
             semester: "Ganjil",
+            kaldikStatus: "PASCA_SAS",
+            kaldikCatatan: "Pembelajaran & Asesmen Sumatif Akhir Semester (SAS) Ganjil TP 2026/2027 telah selesai • Masa Pengolahan Nilai RDM, Class Meeting & Pembagian Rapor",
+            kaldikRaporDate: "2026-12-19",
+            kaldikLiburMulai: "2026-12-21",
+            kaldikLiburSelesai: "2027-01-03",
             gasUrl: DEFAULT_GAS_URL
           },
           jamConfig: {
@@ -4366,478 +4415,478 @@
             istirahat2Durasi: 25
           },
           guruList: [
-                        {
-                                    "id": "GR-01",
-                                    "nama": "ABDULLAH MUAZ, S.Pd",
-                                    "nip": "197805082005011004",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Pembina / IV/a",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "IPAS",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "4A",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-02",
-                                    "nama": "AHMADI, S.Pd",
-                                    "nip": "198911262023211017",
-                                    "statusPegawai": "PPPK",
-                                    "pangkat": "Ahli Pertama / IX",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "IPAS",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "5C",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-03",
-                                    "nama": "DAHLIA, S.Ag",
-                                    "nip": "197002051998032002",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Pembina / IV/a",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "IPAS",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "5B",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-04",
-                                    "nama": "ELIA, S.Pd",
-                                    "nip": "197807302007102003",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "IPAS",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "4B",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-05",
-                                    "nama": "Eti Mufidah, S.Pd.I",
-                                    "nip": "198403242009122006",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Muda Tk. I / III/b",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "BTQ",
-                                                "Al-Qur'an Hadis"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-06",
-                                    "nama": "FERDI HARDI, S.Pd.I",
-                                    "nip": "198007102007011020",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Muda Tk. I / III/b",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "SKI",
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "2B",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-07",
-                                    "nama": "FITRIAH, S.Pd.I",
-                                    "nip": "198010032014122001",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Muda Tk. I / III/b",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "IPAS",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "4C",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-08",
-                                    "nama": "HIPNI, S.Pd.I",
-                                    "nip": "197803082007101001",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Fiqih",
-                                                "Bahasa Arab"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [
-                                                "Waka Kurikulum"
-                                    ],
-                                    "noWa": "6282227097005",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-09",
-                                    "nama": "HOLILA, S.Pd.I",
-                                    "nip": "197503032006042032",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Muda Tk. I / III/b",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Fiqih",
-                                                "Akidah Akhlak",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "1A",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-10",
-                                    "nama": "ILMI AMALIYAH, S.Psi",
-                                    "nip": "199907102025052008",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Muda Tk. I / III/b",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "2C",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-11",
-                                    "nama": "INDAH CAHAYA MUSTIKA S., S.Si., M.Pd",
-                                    "nip": "-",
-                                    "statusPegawai": "Honorer",
-                                    "pangkat": "-",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "PJOK"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-12",
-                                    "nama": "JUMAIYAH",
-                                    "nip": "-",
-                                    "statusPegawai": "Honorer",
-                                    "pangkat": "-",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "2A",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-13",
-                                    "nama": "KARTIKA CHANDRA, S.Pd",
-                                    "nip": "-",
-                                    "statusPegawai": "Honorer",
-                                    "pangkat": "-",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "PJOK"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-15",
-                                    "nama": "MAIMUNAH, S.Pd.I",
-                                    "nip": "196809172000032002",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Pembina / IV/a",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "IPAS",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "3A",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-16",
-                                    "nama": "MAISARAH, S.Ag",
-                                    "nip": "197603202007012020",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "IPAS",
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "5A",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-17",
-                                    "nama": "Markamah, S. Ag",
-                                    "nip": "197304022006042025",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Akidah Akhlak"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-19",
-                                    "nama": "PAURIAH, S.Pd.I",
-                                    "nip": "198005052007102003",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "IPAS",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "6A",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-20",
-                                    "nama": "QURATA AINI, S.Pd.I",
-                                    "nip": "197809112009122004",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "IPAS",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "6B",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-21",
-                                    "nama": "RIDWAN, S.Pd.I",
-                                    "nip": "197102022005011007",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Muda Tk. I / III/b",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "IPAS",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "3B",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-22",
-                                    "nama": "Rohim, S.Pd.I",
-                                    "nip": "197301042023211004",
-                                    "statusPegawai": "PPPK",
-                                    "pangkat": "Ahli Pertama / IX",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Al-Qur'an Hadis",
-                                                "SKI",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-23",
-                                    "nama": "SAMSIAH, S.Pd.I",
-                                    "nip": "-",
-                                    "statusPegawai": "Honorer",
-                                    "pangkat": "-",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "1B",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-24",
-                                    "nama": "SARMINAH, S.Pd.I",
-                                    "nip": "197012202005012006",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Muda Tk. I / III/b",
-                                    "jenisGuru": "Guru Kelas",
-                                    "mapel": [
-                                                "Bahasa Indonesia",
-                                                "Matematika",
-                                                "IPAS",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya"
-                                    ],
-                                    "waliKelas": "3C",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-25",
-                                    "nama": "Siti Muslikah, S.Pd.I",
-                                    "nip": "197203102007012026",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Fiqih",
-                                                "Bahasa Indonesia"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-27",
-                                    "nama": "OKA SEPRIAN NURMANSYAH",
-                                    "nip": "-",
-                                    "statusPegawai": "Honorer",
-                                    "pangkat": "-",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Bahasa Inggris"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-26",
-                                    "nama": "SRI INDRIYAH, S.Pd.I",
-                                    "nip": "198502222025212018",
-                                    "statusPegawai": "PPPK",
-                                    "pangkat": "Ahli Pertama / IX",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Matematika",
-                                                "Fiqih",
-                                                "Pendidikan Pancasila",
-                                                "Seni Budaya",
-                                                "Al-Qur'an Hadis",
-                                                "Akidah Akhlak",
-                                                "BTQ"
-                                    ],
-                                    "waliKelas": "1C",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        },
-                        {
-                                    "id": "GR-28",
-                                    "nama": "YULIANA, S.Pd.I",
-                                    "nip": "197409202007102002",
-                                    "statusPegawai": "PNS",
-                                    "pangkat": "Penata Tingkat I / III/d",
-                                    "jenisGuru": "Guru Mapel",
-                                    "mapel": [
-                                                "Bahasa Arab"
-                                    ],
-                                    "waliKelas": "",
-                                    "tugasTambahan": [],
-                                    "noWa": "",
-                                    "photo": ""
-                        }
+            {
+                        "id": "GR-01",
+                        "nama": "ABDULLAH MUAZ, S.Pd",
+                        "nip": "197805082005011004",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Pembina / IV/a",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "IPAS",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "4A",
+                        "tugasTambahan": [],
+                        "noWa": "6285266265479",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-02",
+                        "nama": "AHMADI, S.Pd",
+                        "nip": "198911262023211017",
+                        "statusPegawai": "PPPK",
+                        "pangkat": "Ahli Pertama / IX",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "IPAS",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "5C",
+                        "tugasTambahan": [],
+                        "noWa": "6285783834485",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-03",
+                        "nama": "DAHLIA, S.Ag",
+                        "nip": "197002051998032002",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Pembina / IV/a",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "IPAS",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "5B",
+                        "tugasTambahan": [],
+                        "noWa": "6282177495490",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-04",
+                        "nama": "ELIA, S.Pd",
+                        "nip": "197807302007102003",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "IPAS",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "4B",
+                        "tugasTambahan": [],
+                        "noWa": "6281278401004",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-05",
+                        "nama": "Eti Mufidah, S.Pd.I",
+                        "nip": "198403242009122006",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Muda Tk. I / III/b",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "BTQ",
+                                    "Al-Qur'an Hadis"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "6285295715942",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-06",
+                        "nama": "FERDI HARDI, S.Pd.I",
+                        "nip": "198007102007011020",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Muda Tk. I / III/b",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "SKI",
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "2B",
+                        "tugasTambahan": [],
+                        "noWa": "6285366926105",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-07",
+                        "nama": "FITRIAH, S.Pd.I",
+                        "nip": "198010032014122001",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Muda Tk. I / III/b",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "IPAS",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "4C",
+                        "tugasTambahan": [],
+                        "noWa": "6285381906742",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-08",
+                        "nama": "HIPNI, S.Pd.I",
+                        "nip": "197803082007101001",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Fiqih",
+                                    "Bahasa Arab"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [
+                                    "Waka Kurikulum"
+                        ],
+                        "noWa": "6282227097005",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-09",
+                        "nama": "HOLILA, S.Pd.I",
+                        "nip": "197503032006042032",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Muda Tk. I / III/b",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Fiqih",
+                                    "Akidah Akhlak",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "1A",
+                        "tugasTambahan": [],
+                        "noWa": "6282282134626",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-10",
+                        "nama": "ILMI AMALIYAH, S.Psi",
+                        "nip": "199907102025052008",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Muda Tk. I / III/b",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "2C",
+                        "tugasTambahan": [],
+                        "noWa": "6282292835422",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-11",
+                        "nama": "INDAH CAHAYA MUSTIKA S., S.Si., M.Pd",
+                        "nip": "-",
+                        "statusPegawai": "Honorer",
+                        "pangkat": "-",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "PJOK"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "6282376294532",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-12",
+                        "nama": "JUMAIYAH",
+                        "nip": "-",
+                        "statusPegawai": "Honorer",
+                        "pangkat": "-",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "2A",
+                        "tugasTambahan": [],
+                        "noWa": "6285266626360",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-13",
+                        "nama": "KARTIKA CHANDRA, S.Pd",
+                        "nip": "-",
+                        "statusPegawai": "Honorer",
+                        "pangkat": "-",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "PJOK"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "6287868194288",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-15",
+                        "nama": "MAIMUNAH, S.Pd.I",
+                        "nip": "196809172000032002",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Pembina / IV/a",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "IPAS",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "3A",
+                        "tugasTambahan": [],
+                        "noWa": "6282179719033",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-16",
+                        "nama": "MAISARAH, S.Ag",
+                        "nip": "197603202007012020",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "IPAS",
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "5A",
+                        "tugasTambahan": [],
+                        "noWa": "6281295362874",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-17",
+                        "nama": "Markamah, S. Ag",
+                        "nip": "197304022006042025",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Akidah Akhlak"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "6282289604306",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-19",
+                        "nama": "PAURIAH, S.Pd.I",
+                        "nip": "198005052007102003",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "IPAS",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "6A",
+                        "tugasTambahan": [],
+                        "noWa": "6282177116009",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-20",
+                        "nama": "QURATA AINI, S.Pd.I",
+                        "nip": "197809112009122004",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "IPAS",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "6B",
+                        "tugasTambahan": [],
+                        "noWa": "6285266118797",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-21",
+                        "nama": "RIDWAN, S.Pd.I",
+                        "nip": "197102022005011007",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Muda Tk. I / III/b",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "IPAS",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "3B",
+                        "tugasTambahan": [],
+                        "noWa": "6285379397951",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-22",
+                        "nama": "Rohim, S.Pd.I",
+                        "nip": "197301042023211004",
+                        "statusPegawai": "PPPK",
+                        "pangkat": "Ahli Pertama / IX",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Al-Qur'an Hadis",
+                                    "SKI",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "6282175764473",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-23",
+                        "nama": "SAMSIAH, S.Pd.I",
+                        "nip": "-",
+                        "statusPegawai": "Honorer",
+                        "pangkat": "-",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "1B",
+                        "tugasTambahan": [],
+                        "noWa": "6285758324094",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-24",
+                        "nama": "SARMINAH, S.Pd.I",
+                        "nip": "197012202005012006",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Muda Tk. I / III/b",
+                        "jenisGuru": "Guru Kelas",
+                        "mapel": [
+                                    "Bahasa Indonesia",
+                                    "Matematika",
+                                    "IPAS",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya"
+                        ],
+                        "waliKelas": "3C",
+                        "tugasTambahan": [],
+                        "noWa": "6281367070343",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-25",
+                        "nama": "Siti Muslikah, S.Pd.I",
+                        "nip": "197203102007012026",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Fiqih",
+                                    "Bahasa Indonesia"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "6285380729744",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-27",
+                        "nama": "OKA SEPRIAN NURMANSYAH",
+                        "nip": "-",
+                        "statusPegawai": "Honorer",
+                        "pangkat": "-",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Bahasa Inggris"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-26",
+                        "nama": "SRI INDRIYAH, S.Pd.I",
+                        "nip": "198502222025212018",
+                        "statusPegawai": "PPPK",
+                        "pangkat": "Ahli Pertama / IX",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Matematika",
+                                    "Fiqih",
+                                    "Pendidikan Pancasila",
+                                    "Seni Budaya",
+                                    "Al-Qur'an Hadis",
+                                    "Akidah Akhlak",
+                                    "BTQ"
+                        ],
+                        "waliKelas": "1C",
+                        "tugasTambahan": [],
+                        "noWa": "6282281610699",
+                        "photo": ""
+            },
+            {
+                        "id": "GR-28",
+                        "nama": "YULIANA, S.Pd.I",
+                        "nip": "197409202007102002",
+                        "statusPegawai": "PNS",
+                        "pangkat": "Penata Tingkat I / III/d",
+                        "jenisGuru": "Guru Mapel",
+                        "mapel": [
+                                    "Bahasa Arab"
+                        ],
+                        "waliKelas": "",
+                        "tugasTambahan": [],
+                        "noWa": "6281366859206",
+                        "photo": ""
+            }
           ],
           tendikList: [
             {
@@ -4848,7 +4897,7 @@
                         "jabatan": "Penata Layanan Operasional",
                         "rangkapMengajar": false,
                         "mapel": [],
-                        "noWa": "",
+                        "noWa": "6285268435325",
                         "photo": ""
             },
             {
@@ -4859,7 +4908,7 @@
                         "jabatan": "Penata Layanan Operasional",
                         "rangkapMengajar": false,
                         "mapel": [],
-                        "noWa": "",
+                        "noWa": "6285352564225",
                         "photo": ""
             },
             {
@@ -4869,8 +4918,10 @@
                         "statusPegawai": "PPPK",
                         "jabatan": "Penata Layanan Operasional",
                         "rangkapMengajar": true,
-                        "mapel": ["PJOK"],
-                        "noWa": "",
+                        "mapel": [
+                                    "PJOK"
+                        ],
+                        "noWa": "6282380490030",
                         "photo": ""
             },
             {
@@ -4880,8 +4931,10 @@
                         "statusPegawai": "PPPK",
                         "jabatan": "Penata Layanan Operasional",
                         "rangkapMengajar": true,
-                        "mapel": ["Seni Budaya"],
-                        "noWa": "",
+                        "mapel": [
+                                    "Seni Budaya"
+                        ],
+                        "noWa": "6282374458635",
                         "photo": ""
             },
             {
@@ -4892,10 +4945,10 @@
                         "jabatan": "Operator Layanan Operasional",
                         "rangkapMengajar": false,
                         "mapel": [],
-                        "noWa": "",
+                        "noWa": "6285185528866",
                         "photo": ""
             }
-],
+          ],
           siswaList: buildSeedStudents(),
           jadwalRevision: "REV_05_OKT_2026_V13",
           jadwalList: [
@@ -8406,6 +8459,19 @@
           rdmMateri: {},
           rdmKatrol: {},
           jurnalKbc: [],
+          pengumumanList: [
+            {
+              id: "PGM-RDM-141226",
+              judul: "Batas Akhir Penyelesaian Input Nilai RDM Semester Ganjil",
+              tanggalTarget: "2026-12-14",
+              jamKirim: "07:30",
+              otomatis: true,
+              targetKelompok: "SEMUA_GURU",
+              pesan: "Assalamu'alaikum Wr. Wb. Yth. Bapak/Ibu Guru MIN 4 Batang Hari, diingatkan penyelesaian input nilai pada Aplikasi RDM (Sumatif, SAS, Katrol & Deskripsi) paling lambat hari Senin, 14 Desember 2026 agar proses rekap & pencetakan rapor tepat waktu. Terima kasih.",
+              sentDates: [],
+              createdAt: "2026-12-11 17:00"
+            }
+          ],
           alertLog: {},
           syncQueue: [],
           syncMeta: {
@@ -8466,6 +8532,11 @@
             : (typeof item.mapel === "string" && item.mapel.trim()
                 ? item.mapel.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
                 : []);
+          var tugasArr = Array.isArray(item.tugasTambahan)
+            ? item.tugasTambahan.filter(Boolean)
+            : (typeof item.tugasTambahan === "string" && item.tugasTambahan.trim()
+                ? item.tugasTambahan.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+                : []);
           return Object.assign({}, item, {
             id: String(item.id || item.ID || ("TK-CLOUD-" + String(idx + 1))).trim(),
             nama: nama,
@@ -8474,6 +8545,7 @@
             jabatan: String(item.jabatan || "Penata Layanan Operasional").trim(),
             rangkapMengajar: Boolean(item.rangkapMengajar || mapelArr.length > 0),
             mapel: mapelArr,
+            tugasTambahan: tugasArr,
             noWa: String(item.noWa || item.wa || "").trim(),
             photo: String(item.photo || "").trim()
           });
@@ -8514,19 +8586,42 @@
             var pulledTendik = rawTendik ? rawTendik.map(normalizePulledTendik).filter(Boolean) : [];
 
             var seedFull = buildDefaultState();
-            var nextGuru = pulledGuru.length >= 5
-              ? pulledGuru
-              : (pulledGuru.length > 0
-                  ? (function () {
-                      var mergedG = state.guruList.slice();
-                      pulledGuru.forEach(function (pg) {
-                        var ix = mergedG.findIndex(function (eg) { return eg.id === pg.id || eg.nama.toLowerCase() === pg.nama.toLowerCase(); });
-                        if (ix !== -1) mergedG[ix] = Object.assign({}, mergedG[ix], pg);
-                        else mergedG.push(pg);
-                      });
-                      return mergedG.length >= 5 ? mergedG : seedFull.guruList;
-                    })()
-                  : (state.guruList.length >= 5 ? state.guruList : seedFull.guruList));
+            var localGuruSnapshot = (state && Array.isArray(state.guruList)) ? state.guruList.slice() : seedFull.guruList.slice();
+            function mergeCloudAndLocalGuru(cloudArr, localArr) {
+              if (!Array.isArray(cloudArr) || cloudArr.length < 5) {
+                return localArr.length >= 5 ? localArr : seedFull.guruList;
+              }
+              var localById = {};
+              var localByName = {};
+              localArr.forEach(function (lg) {
+                if (!lg) return;
+                if (lg.id) localById[String(lg.id).trim()] = lg;
+                if (lg.nama) localByName[String(lg.nama).trim().toLowerCase()] = lg;
+              });
+              return cloudArr.map(function (cg) {
+                var loc = (cg.id && localById[String(cg.id).trim()]) || (cg.nama && localByName[String(cg.nama).trim().toLowerCase()]) || null;
+                if (!loc) return cg;
+                var locTs = Number(loc._editedAt || 0);
+                var cldTs = Number(cg._editedAt || 0);
+                if (locTs > 0 && locTs >= cldTs) {
+                  return Object.assign({}, cg, loc, { _editedAt: locTs });
+                }
+                return Object.assign({}, cg, {
+                  nip: (cg.nip && cg.nip !== "-") ? cg.nip : (loc.nip || "-"),
+                  pangkat: (cg.pangkat && cg.pangkat !== "-") ? cg.pangkat : (loc.pangkat || "-"),
+                  statusPegawai: cg.statusPegawai || loc.statusPegawai || "PNS",
+                  jenisGuru: cg.jenisGuru || loc.jenisGuru || "Guru Mapel",
+                  mapel: (Array.isArray(cg.mapel) && cg.mapel.length) ? cg.mapel : (loc.mapel || []),
+                  waliKelas: cg.waliKelas !== undefined ? cg.waliKelas : (loc.waliKelas || ""),
+                  tugasTambahan: (Array.isArray(cg.tugasTambahan) && cg.tugasTambahan.length) ? cg.tugasTambahan : (loc.tugasTambahan || []),
+                  noWa: cg.noWa || loc.noWa || "",
+                  photo: cg.photo || loc.photo || ""
+                });
+              });
+            }
+            var nextGuru = recentlyEditedMaster
+              ? (localGuruSnapshot.length >= 5 ? localGuruSnapshot : seedFull.guruList)
+              : mergeCloudAndLocalGuru(pulledGuru, localGuruSnapshot);
 
             var nextTendik = pulledTendik.length >= 2
               ? pulledTendik
@@ -8690,8 +8785,22 @@
               ? parsed.guruList
               : base.guruList;
 
+            var seedGuruById = {};
+            (base.guruList || []).forEach(function (sg) {
+              if (sg && sg.id) seedGuruById[String(sg.id).trim()] = sg;
+            });
+
             base.guruList = sourceGuruList.map(function (pg) {
               var copy = Object.assign({}, pg);
+              var seedMatch = copy.id ? seedGuruById[String(copy.id).trim()] : null;
+              if (!copy._editedAt && seedMatch) {
+                if ((!copy.nip || copy.nip === "-") && seedMatch.nip && seedMatch.nip !== "-") {
+                  copy.nip = seedMatch.nip;
+                }
+                if ((!copy.pangkat || copy.pangkat === "-") && seedMatch.pangkat && seedMatch.pangkat !== "-") {
+                  copy.pangkat = seedMatch.pangkat;
+                }
+              }
               if (!copy.waliKelas && autoWaliMap[copy.id]) {
                 copy.waliKelas = autoWaliMap[copy.id];
               }
@@ -8706,7 +8815,27 @@
               }
               return copy;
             });
-            if (Array.isArray(parsed.tendikList) && parsed.tendikList.length) base.tendikList = parsed.tendikList;
+            var defSeedWa = buildDefaultState();
+            var defGMap = {};
+            (defSeedWa.guruList || []).forEach(function (dg) { defGMap[dg.id] = dg.noWa || ""; });
+            (base.guruList || []).forEach(function (bg) {
+              var cleanW = String(bg.noWa || "").replace(/[^0-9]/g, "");
+              if (!cleanW && defGMap[bg.id]) {
+                bg.noWa = defGMap[bg.id];
+              } else if (cleanW) {
+                bg.noWa = cleanW;
+              }
+            });
+            var defTMap = {};
+            (defSeedWa.tendikList || []).forEach(function (dt) { defTMap[dt.id] = dt.noWa || ""; });
+            (base.tendikList || []).forEach(function (bt) {
+              var cleanWT = String(bt.noWa || "").replace(/[^0-9]/g, "");
+              if (!cleanWT && defTMap[bt.id]) {
+                bt.noWa = defTMap[bt.id];
+              } else if (cleanWT) {
+                bt.noWa = cleanWT;
+              }
+            });
             if (Array.isArray(parsed.siswaList) && parsed.siswaList.length) base.siswaList = parsed.siswaList;
             if (parsed.jadwalRevision === "REV_05_OKT_2026_V13" && Array.isArray(parsed.jadwalList) && parsed.jadwalList.length > 6) {
               base.jadwalList = parsed.jadwalList;
@@ -8735,6 +8864,9 @@
             base.rdmMateri = parsed.rdmMateri || {};
             base.rdmKatrol = parsed.rdmKatrol || {};
             base.jurnalKbc = Array.isArray(parsed.jurnalKbc) ? parsed.jurnalKbc : [];
+            if (Array.isArray(parsed.pengumumanList) && parsed.pengumumanList.length) {
+              base.pengumumanList = parsed.pengumumanList;
+            }
             base.alertLog = parsed.alertLog || {};
             base.syncQueue = Array.isArray(parsed.syncQueue) ? parsed.syncQueue : [];
             base.syncMeta = Object.assign({}, base.syncMeta, parsed.syncMeta || {});
@@ -8946,11 +9078,28 @@
         (guru.tugasTambahan || []).forEach(function (t) {
           tugasJtm += (TUGAS_JTM_MAP[t] || 0);
         });
+        var total = jadwalJtm + waliJtm + tugasJtm;
+        var syaratJtm = 24;
+        var selisihJtm = total - syaratJtm;
+        var statusPeg = String((guru && guru.statusPegawai) || "PNS").toUpperCase();
+        var layakTpg = total >= syaratJtm;
+        var estimasiBulanan = 0;
+        if (layakTpg) {
+          if (statusPeg === "PNS") estimasiBulanan = 3500000;
+          else if (statusPeg === "PPPK") estimasiBulanan = 3200000;
+          else estimasiBulanan = 1500000;
+        }
         return {
           jadwalJtm: jadwalJtm,
           waliJtm: waliJtm,
           tugasJtm: tugasJtm,
-          total: jadwalJtm + waliJtm + tugasJtm
+          total: total,
+          syaratJtm: syaratJtm,
+          selisihJtm: selisihJtm,
+          layakTpg: layakTpg,
+          tpgLabel: layakTpg ? "MEMENUHI TPG" : ("BELUM TPG (Kurang " + Math.abs(selisihJtm) + " JTM)"),
+          estimasiBulanan: estimasiBulanan,
+          estimasiTriwulan: estimasiBulanan * 3
         };
       }
 
@@ -8959,7 +9108,11 @@
         state.jadwalList.forEach(function (j) {
           if (j.pengampuId === tendik.id) jadwalJtm += (parseInt(j.jtm, 10) || 0);
         });
-        return jadwalJtm;
+        var tugasJtm = 0;
+        (tendik.tugasTambahan || []).forEach(function (t) {
+          tugasJtm += (TUGAS_JTM_MAP[t] || 0);
+        });
+        return jadwalJtm + tugasJtm;
       }
 
       function computeJamRange(jamKeMulai, jtm) {
@@ -9038,7 +9191,81 @@
         return { phase: "TERLEWAT", isLate: true, deadlineStr: deadlineStr, startMin: win.startMin, endMin: win.endMin };
       }
 
+      var KALDIK_MODE_MAP = {
+        KBM_AKTIF: {
+          code: "KBM_AKTIF",
+          label: "KBM Efektif Berlangsung",
+          badgeCls: "bg-emerald-100 text-emerald-900 border-emerald-300",
+          bannerCls: "bg-emerald-50 border-emerald-200 text-emerald-950",
+          icon: "📘",
+          suppressKbmAlerts: false,
+          defaultDesc: "Kegiatan Belajar Mengajar (KBM) efektif berlangsung sesuai jadwal pelajaran."
+        },
+        UJIAN_SAS: {
+          code: "UJIAN_SAS",
+          label: "Pelaksanaan Asesmen Sumatif (STS / SAS / SAT)",
+          badgeCls: "bg-sky-100 text-sky-900 border-sky-300",
+          bannerCls: "bg-sky-50 border-sky-200 text-sky-950",
+          icon: "📝",
+          suppressKbmAlerts: true,
+          defaultDesc: "Sedang berlangsung Asesmen Sumatif. Notifikasi keterlambatan KBM reguler dijeda otomatis."
+        },
+        PASCA_SAS: {
+          code: "PASCA_SAS",
+          label: "Pasca-Ujian / Pengolahan Nilai RDM & Class Meeting",
+          badgeCls: "bg-amber-100 text-amber-900 border-amber-300",
+          bannerCls: "bg-amber-50 border-amber-300 text-amber-950",
+          icon: "🎓",
+          suppressKbmAlerts: true,
+          defaultDesc: "Pembelajaran & Asesmen Sumatif Akhir telah selesai. Fokus pengolahan nilai RDM, remedial/pengayaan & pembagian rapor."
+        },
+        LIBUR_SEMESTER: {
+          code: "LIBUR_SEMESTER",
+          label: "Libur Akhir Semester / Hari Libur Nasional",
+          badgeCls: "bg-rose-100 text-rose-900 border-rose-300",
+          bannerCls: "bg-rose-50 border-rose-200 text-rose-950",
+          icon: "🗓️",
+          suppressKbmAlerts: true,
+          defaultDesc: "Periode libur kalender pendidikan. Notifikasi presensi mengajar harian dinonaktifkan sementara."
+        }
+      };
+
+      function getActiveKaldikStatus() {
+        var st = (state && state.settings) || {};
+        var todayIso = getTodayISO();
+        if (st.kaldikLiburMulai && st.kaldikLiburSelesai && todayIso >= st.kaldikLiburMulai && todayIso <= st.kaldikLiburSelesai) {
+          return KALDIK_MODE_MAP.LIBUR_SEMESTER;
+        }
+        var modeKey = st.kaldikStatus || "PASCA_SAS";
+        return KALDIK_MODE_MAP[modeKey] || KALDIK_MODE_MAP.PASCA_SAS;
+      }
+
+      function renderKaldikNoticeHtml(compact) {
+        var st = (state && state.settings) || {};
+        var info = getActiveKaldikStatus();
+        var noteText = (st.kaldikCatatan && st.kaldikCatatan.trim()) ? st.kaldikCatatan.trim() : info.defaultDesc;
+        var extraDates = [];
+        if (st.kaldikRaporDate) extraDates.push("Pembagian Rapor: <b>" + esc(st.kaldikRaporDate) + "</b>");
+        if (st.kaldikLiburMulai && st.kaldikLiburSelesai) {
+          extraDates.push("Libur Semester: <b>" + esc(st.kaldikLiburMulai) + " s.d. " + esc(st.kaldikLiburSelesai) + "</b>");
+        }
+        return '<div class="p-3 rounded-2xl border ' + info.bannerCls + ' flex flex-wrap items-start justify-between gap-2">' +
+          '<div class="space-y-1 min-w-0 flex-1">' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<span class="px-2 py-0.5 rounded-md border text-[10px] font-black uppercase ' + info.badgeCls + '">' + info.icon + ' Kalender Pendidikan: ' + esc(info.label) + '</span>' +
+            '</div>' +
+            '<p class="text-[11px] font-semibold leading-snug">' + esc(noteText) + '</p>' +
+            (extraDates.length ? '<p class="text-[10px] opacity-85">' + extraDates.join(" • ") + '</p>' : '') +
+          '</div>' +
+          '<button type="button" data-action="open-kaldik-settings" class="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-slate-300 text-slate-800 text-[10px] font-extrabold shrink-0">⚙️ Ubah Kaldik</button>' +
+        '</div>';
+      }
+
       function checkScheduleAlertsAndNotify(silentInit) {
+        var kaldikInfo = getActiveKaldikStatus();
+        if (kaldikInfo && kaldikInfo.suppressKbmAlerts) {
+          return 0;
+        }
         var todayIso = getTodayISO();
         var todayDay = getDayNameIndo(todayIso);
         if (!state.alertLog || typeof state.alertLog !== "object") state.alertLog = {};
@@ -9124,6 +9351,261 @@
         return activeLateMine;
       }
 
+      function normalizeWaNumber(rawNum) {
+        var digits = String(rawNum || "").replace(/[^0-9]/g, "");
+        if (!digits) return "";
+        if (digits.indexOf("0") === 0) return "62" + digits.slice(1);
+        if (digits.indexOf("8") === 0) return "62" + digits;
+        return digits;
+      }
+
+      function getTargetGuruWaList(targetKelompok) {
+        var mode = targetKelompok || "SEMUA_GURU";
+        var list = (state.guruList || []).filter(function (g) {
+          if (!g || !g.nama) return false;
+          if (mode === "BELUM_LENGKAP_WA") return !normalizeWaNumber(g.noWa);
+          if (mode === "GURU_KELAS") return g.jenisGuru === "Guru Kelas" || Boolean(g.waliKelas);
+          if (mode === "GURU_MAPEL") return g.jenisGuru === "Guru Mapel";
+          return true;
+        });
+        return list.map(function (g) {
+          return {
+            id: g.id,
+            nama: g.nama,
+            nip: g.nip || "-",
+            wa: normalizeWaNumber(g.noWa),
+            hasWa: Boolean(normalizeWaNumber(g.noWa))
+          };
+        });
+      }
+
+      function buildFormattedWaAnnouncementText(pgmObj) {
+        var madrasah = (state.settings && state.settings.namaMadrasah) || "MIN 4 Batang Hari";
+        var tp = (state.settings && state.settings.tahunPelajaran) || "2026/2027";
+        var smt = (state.settings && state.settings.semester) || "Ganjil";
+        var title = pgmObj.judul || "Pengumuman Madrasah";
+        var tglStr = pgmObj.tanggalTarget || getTodayISO();
+        var bodyMsg = pgmObj.pesan || "";
+        return "📢 *PENGUMUMAN RESMI — " + madrasah.toUpperCase() + "*\n" +
+          "TP " + tp + " • Semester " + smt + "\n" +
+          "━━━━━━━━━━━━━━━━━━━━\n" +
+          "*" + title + "*\n" +
+          "📅 Tanggal Acuan: *" + tglStr + "*\n\n" +
+          bodyMsg + "\n\n" +
+          "_Dikirim otomatis dari Portal Guru " + madrasah + "_";
+      }
+
+      function dispatchWaActionToGas(pgmObj, recipients, options) {
+        var opts = options || {};
+        var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        if (!gasUrl || gasUrl.indexOf("http") !== 0) {
+          return Promise.resolve({ ok: false, reason: "NO_GAS_URL" });
+        }
+        var fullText = buildFormattedWaAnnouncementText(pgmObj || {});
+        var recList = Array.isArray(recipients) ? recipients : getTargetGuruWaList((pgmObj && pgmObj.targetKelompok) || "SEMUA_GURU");
+        var waList = recList.filter(function (r) { return r && r.hasWa && r.wa; }).map(function (r) { return String(r.wa).trim(); });
+        var payload = {
+          action: "dispatch_wa",
+          announcement: {
+            id: (pgmObj && pgmObj.id) || ("PGM-" + Date.now()),
+            judul: (pgmObj && pgmObj.judul) || "Pengumuman MIN 4 Batang Hari",
+            tanggalTarget: (pgmObj && pgmObj.tanggalTarget) || getTodayISO(),
+            jamKirim: (pgmObj && pgmObj.jamKirim) || getNowHHMM(),
+            otomatis: Boolean(pgmObj && pgmObj.otomatis),
+            targetKelompok: (pgmObj && pgmObj.targetKelompok) || "SEMUA_GURU",
+            pesan: fullText
+          },
+          recipients: recList.filter(function (r) { return r && r.hasWa && r.wa; }).map(function (r) {
+            return {
+              id: r.id || "",
+              nama: r.nama || "",
+              nip: r.nip || "",
+              noWa: String(r.wa).trim(),
+              wa: String(r.wa).trim()
+            };
+          }),
+          waGuruList: waList,
+          waKepala: normalizeWaNumber(state.settings && state.settings.waKepala),
+          waWaka: normalizeWaNumber((state.settings && state.settings.waWaka) || "6282227097005")
+        };
+
+        try {
+          return fetch(gasUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          }).then(function () {
+            return { ok: true, mode: "post_no_cors", totalTargets: waList.length };
+          }).catch(function () {
+            sendSilentGasPayload(Object.assign({}, payload, { action: "pengumuman_wa_guru", message: fullText }));
+            return { ok: true, mode: "get_fallback", totalTargets: waList.length };
+          });
+        } catch (errFetch) {
+          sendSilentGasPayload(Object.assign({}, payload, { action: "pengumuman_wa_guru", message: fullText }));
+          return Promise.resolve({ ok: true, mode: "get_fallback", totalTargets: waList.length });
+        }
+      }
+
+      function dispatchPengumumanToWa(pgmObj, opts) {
+        if (!pgmObj) return { sentCount: 0, noWaCount: 0, text: "" };
+        var options = opts || {};
+        var fullText = buildFormattedWaAnnouncementText(pgmObj);
+        var recipients = getTargetGuruWaList(pgmObj.targetKelompok || "SEMUA_GURU");
+        var waList = recipients.filter(function (r) { return r.hasWa; }).map(function (r) { return r.wa; });
+        var noWaCount = recipients.filter(function (r) { return !r.hasWa; }).length;
+
+        var gasPromise = dispatchWaActionToGas(pgmObj, recipients, options);
+        if (gasPromise && typeof gasPromise.then === "function") {
+          gasPromise.then(function (resGas) {
+            if (!options.silent && uiState.activeModal === "pengumumanWa") {
+              renderModalContent("pengumumanWa");
+            }
+            return resGas;
+          });
+        }
+
+        var nowIso = getTodayISO();
+        if (!Array.isArray(pgmObj.sentDates)) pgmObj.sentDates = [];
+        if (pgmObj.sentDates.indexOf(nowIso) === -1) pgmObj.sentDates.push(nowIso);
+        pgmObj.lastSentAt = nowIso + " " + getNowHHMM();
+        pgmObj.lastSentCount = waList.length;
+
+        if (!Array.isArray(state.pengumumanHistory)) state.pengumumanHistory = [];
+        state.pengumumanHistory.unshift({
+          id: "LOG-" + String(Date.now()).slice(-5),
+          pgmId: pgmObj.id,
+          judul: pgmObj.judul,
+          tanggalTarget: pgmObj.tanggalTarget,
+          sentAt: pgmObj.lastSentAt,
+          mode: options.auto ? "OTOMATIS" : "MANUAL",
+          recipientCount: waList.length,
+          missingWaCount: noWaCount,
+          dispatched: true,
+          preview: fullText
+        });
+        if (state.pengumumanHistory.length > 50) state.pengumumanHistory.length = 50;
+
+        saveState();
+        if (!options.silent) {
+          showToast(
+            (options.auto ? "🤖 Otomatis Terkirim (dispatch_wa): " : "📤 Pengumuman Dikirim (dispatch_wa): ") +
+            waList.length + " nomor guru" + (noWaCount ? (" (" + noWaCount + " belum isi No. WA)") : ""),
+            "success"
+          );
+        }
+        return { sentCount: waList.length, noWaCount: noWaCount, text: fullText, dispatched: true };
+      }
+
+      function runScheduledWaAnnouncements() {
+        if (!Array.isArray(state.pengumumanList) || !state.pengumumanList.length) return 0;
+        var todayIso = getTodayISO();
+        var nowHm = getNowHHMM();
+        var triggered = 0;
+
+        state.pengumumanList.forEach(function (pgm) {
+          if (!pgm || !pgm.otomatis) return;
+          if (!Array.isArray(pgm.sentDates)) pgm.sentDates = [];
+          if (pgm.sentDates.indexOf(todayIso) !== -1) return;
+
+          var targetDate = pgm.tanggalTarget || "";
+          var targetTime = pgm.jamKirim || "07:30";
+          // Kirim otomatis pada tanggal target atau hari setelahnya jika belum terkirim, saat jam kirim telah tiba/lewat
+          if (targetDate && todayIso >= targetDate && nowHm >= targetTime) {
+            dispatchPengumumanToWa(pgm, { auto: true, silent: false });
+            triggered++;
+          }
+        });
+
+        if (triggered > 0 && uiState.activeModal === "pengumumanWa") {
+          renderModalContent("pengumumanWa");
+        }
+        return triggered;
+      }
+
+      function renderSubmodalAutoSyncBanner(ptkId) {
+        var lastSync = (state.syncMeta && state.syncMeta.lastSyncAt) ? state.syncMeta.lastSyncAt : "";
+        var statusTxt = (state.syncMeta && state.syncMeta.lastSyncStatus) ? state.syncMeta.lastSyncStatus : "Siap Sinkron Otomatis";
+        return '<div id="submodalAutoSyncStatus" class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-950 flex items-center justify-between gap-2">' +
+          '<div class="min-w-0">' +
+            '<span class="font-extrabold">☁ Sinkronisasi Otomatis Google Sheets:</span> ' +
+            '<span id="submodalSyncBadgeText" class="font-bold text-emerald-800">' + esc(statusTxt) + (lastSync ? ' (' + esc(lastSync) + ')' : '') + '</span>' +
+          '</div>' +
+          '<span class="px-2 py-0.5 rounded-md bg-emerald-800 text-amber-300 text-[10px] font-extrabold shrink-0">AUTO-SYNC</span>' +
+        '</div>';
+      }
+
+      function updateSubmodalSyncIndicator(statusText, isError) {
+        var box = document.getElementById("submodalAutoSyncStatus");
+        var lbl = document.getElementById("submodalSyncBadgeText");
+        var nowStr = new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " WIB";
+        if (!state.syncMeta) state.syncMeta = {};
+        state.syncMeta.lastSyncAt = nowStr;
+        state.syncMeta.lastSyncStatus = statusText;
+        if (isError) state.syncMeta.lastError = statusText;
+        if (box) {
+          box.className = isError
+            ? "p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-950 flex items-center justify-between gap-2"
+            : "p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-950 flex items-center justify-between gap-2";
+        }
+        if (lbl) {
+          lbl.textContent = statusText + " (" + nowStr + ")";
+        }
+      }
+
+      function triggerSyncOnProfileSaved(profileType, recordObj) {
+        try {
+          state.lastMasterUpdatedAt = Date.now();
+          if (typeof normalizeWaNumber === "function" && recordObj && recordObj.noWa) {
+            recordObj.noWa = normalizeWaNumber(recordObj.noWa);
+          }
+          saveState();
+          updateSubmodalSyncIndicator("Mengirim perubahan ke Google Sheets...", false);
+          var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+          if (gasUrl && gasUrl.indexOf("http") === 0) {
+            var q = new URLSearchParams();
+            q.set("action", profileType === "tendik" ? "update_tendik" : "update_guru");
+            if (recordObj) {
+              if (recordObj.id) q.set("id", String(recordObj.id));
+              if (recordObj.nama) q.set("nama", String(recordObj.nama));
+              if (recordObj.nip) q.set("nip", String(recordObj.nip));
+              if (recordObj.statusPegawai) q.set("statusPegawai", String(recordObj.statusPegawai));
+              if (recordObj.pangkat) q.set("pangkat", String(recordObj.pangkat));
+              if (recordObj.jabatan) q.set("jabatan", String(recordObj.jabatan));
+              if (recordObj.jenisGuru) q.set("jenisGuru", String(recordObj.jenisGuru));
+              if (recordObj.waliKelas) q.set("waliKelas", String(recordObj.waliKelas));
+              if (Array.isArray(recordObj.mapel)) q.set("mapel", recordObj.mapel.join(", "));
+              if (Array.isArray(recordObj.tugasTambahan)) q.set("tugasTambahan", recordObj.tugasTambahan.join(", "));
+              q.set("noWa", String((recordObj.noWa || "")).trim());
+            }
+            q.set("_ts", String(Date.now()));
+            var sep = gasUrl.indexOf("?") === -1 ? "?" : "&";
+            fetch(gasUrl + sep + q.toString(), {
+              method: "GET",
+              mode: "no-cors",
+              keepalive: true,
+              cache: "no-store"
+            }).catch(function () {});
+          }
+          sendSilentGasPayload({
+            action: "push_state",
+            detail: {
+              type: profileType || "ptk",
+              id: (recordObj && recordObj.id) || "",
+              nama: (recordObj && recordObj.nama) || "",
+              noWa: (recordObj && recordObj.noWa) || ""
+            },
+            state: state,
+            fullState: state
+          });
+          updateSubmodalSyncIndicator("Terkirim ke Google Sheets (No WA: " + ((recordObj && recordObj.noWa) || "-") + ")", false);
+          return true;
+        } catch (errSyncProf) {
+          updateSubmodalSyncIndicator("Gagal mengirim otomatis (tersimpan lokal)", true);
+          return false;
+        }
+      }
+
       function sendSilentGasPayload(payloadObj) {
         var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         if (!gasUrl || gasUrl.indexOf("http") !== 0) return false;
@@ -9139,7 +9621,7 @@
         }
         var act = payloadObj && payloadObj.action ? payloadObj.action : "sync_full_state";
 
-        if (act === "presensi_guru" || act === "tes_wa" || act === "alert_belum_absen") {
+        if (act === "presensi_guru" || act === "tes_wa" || act === "alert_belum_absen" || act === "pengumuman_wa_guru") {
           var qs = new URLSearchParams();
           qs.set("action", act);
           qs.set("waKepala", waKepala);
@@ -9159,6 +9641,14 @@
             qs.set("materi", d.materi || "-");
           } else if (act === "alert_belum_absen" && payloadObj.message) {
             qs.set("message", payloadObj.message);
+          } else if (act === "pengumuman_wa_guru") {
+            if (payloadObj.message) qs.set("message", payloadObj.message);
+            if (payloadObj.judul) qs.set("judul", payloadObj.judul);
+            if (payloadObj.tanggalTarget) qs.set("tanggalTarget", payloadObj.tanggalTarget);
+            if (Array.isArray(payloadObj.waGuruList) && payloadObj.waGuruList.length) {
+              qs.set("waGuruList", payloadObj.waGuruList.join(","));
+              qs.set("waGuru", payloadObj.waGuruList.join(","));
+            }
           }
           qs.set("_ts", String(Date.now()));
 
@@ -9177,10 +9667,11 @@
 
         try {
           var fullPayload = Object.assign({}, payloadObj, {
-            action: (act === "presensi_guru" || act === "alert_belum_absen" || act === "tes_wa") ? "sync_full_state" : act,
+            action: (act === "presensi_guru" || act === "alert_belum_absen" || act === "tes_wa") ? "push_state" : (act === "sync_full_state" ? "push_state" : act),
             waKepala: waKepala,
             waWaka: waWaka,
             waGuru: waGuru,
+            state: state,
             fullState: state
           });
           fetch(gasUrl, {
@@ -9339,10 +9830,12 @@
         } else {
           var tJtm = calculateTendikJtm(pData);
           if (statusBadge) statusBadge.textContent = (pData.statusPegawai || "PPPK") + " • TENDIK";
-          if (roleBadge) roleBadge.textContent = pData.jabatan || "Tenaga Kependidikan";
+          var tendikRoleText = pData.jabatan || "Tenaga Kependidikan";
+          if (pData.tugasTambahan && pData.tugasTambahan.length) tendikRoleText += " • " + pData.tugasTambahan.join(", ");
+          if (roleBadge) roleBadge.textContent = tendikRoleText;
           if (jtmBadge) {
             jtmBadge.className = "px-2 py-0.5 rounded-md bg-sky-800 text-white text-[10px] font-extrabold";
-            jtmBadge.textContent = pData.rangkapMengajar ? ("Rangkap Mengajar • " + tJtm + " JTM") : "Non-Mengajar";
+            jtmBadge.textContent = pData.rangkapMengajar ? ("Rangkap Mengajar • " + tJtm + " JTM") : (tJtm > 0 ? ("Tugas Tambahan • " + tJtm + " JTM") : "Non-Mengajar");
           }
           if (nipMapelEl) nipMapelEl.textContent = "NIP/NIK. " + (pData.nip || "-") + (pData.rangkapMengajar ? (" • " + ((pData.mapel || []).join(", ") || "-")) : "");
         }
@@ -9469,8 +9962,19 @@
 
         var homeListEl = document.getElementById("homeTodayList");
         if (homeListEl) {
-          if (!myTodaySchedules.length) {
-            homeListEl.innerHTML = '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-semibold text-slate-500">Tidak ada jadwal mengajar aktif untuk akun ini pada hari ' + esc(todayDay) + '. Klik "Semua Jadwal" untuk melihat hari lain.</div>';
+          var kaldikBanner = renderKaldikNoticeHtml(true);
+          var kaldikCur = getActiveKaldikStatus();
+          if (kaldikCur.suppressKbmAlerts) {
+            homeListEl.innerHTML = kaldikBanner +
+              '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                '<span class="font-semibold text-slate-600">Notifikasi presensi KBM harian dijeda sesuai Kalender Pendidikan (' + esc(kaldikCur.label) + ').</span>' +
+                '<div class="flex gap-1.5">' +
+                  '<button type="button" data-open-modal="nilaiRdm" class="px-3 py-1.5 rounded-xl bg-teal-800 text-white text-[11px] font-extrabold">📋 Input Nilai RDM</button>' +
+                  '<button type="button" data-open-modal="cetakF4" class="px-3 py-1.5 rounded-xl bg-emerald-800 text-white text-[11px] font-extrabold">🖨 Cetak Laporan F4</button>' +
+                '</div>' +
+              '</div>';
+          } else if (!myTodaySchedules.length) {
+            homeListEl.innerHTML = kaldikBanner + '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-semibold text-slate-500">Tidak ada jadwal mengajar aktif untuk akun ini pada hari ' + esc(todayDay) + '. Klik "Semua Jadwal" untuk melihat hari lain.</div>';
           } else {
             var html = "";
             myTodaySchedules.forEach(function (j) {
@@ -9502,7 +10006,7 @@
                 renderSessionSiswaShortcut(j, todayIso, rec) +
               '</div>';
             });
-            homeListEl.innerHTML = html;
+            homeListEl.innerHTML = kaldikBanner + html;
           }
         }
       }
@@ -9785,7 +10289,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             if (state.absensiGuruPertemuan[tgl + "_" + j.id]) doneCnt++;
           });
 
-          var html = '' +
+          var html = renderKaldikNoticeHtml(true) +
             '<div class="grid grid-cols-3 gap-2 text-center">' +
               '<div class="p-2.5 rounded-2xl bg-emerald-50/90 border border-emerald-200/80">' +
                 '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Pertemuan</p>' +
@@ -10982,7 +11486,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                       (isAct ? "bg-emerald-900 text-amber-300 border-emerald-900" : "bg-white text-slate-700 border-slate-200") + '">' + item[1] + '</button>';
                   }).join("") +
                 '</div>' +
-                '<button type="button" data-open-profil-guru="NEW" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">+ Tambah Guru</button>' +
+                '<div class="flex flex-wrap items-center gap-1.5">' +
+                  '<button type="button" data-action="clear-guru-cache" class="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold">🧹 Bersihkan Cache Guru</button>' +
+                  '<button type="button" data-open-profil-guru="NEW" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">+ Tambah Guru</button>' +
+                '</div>' +
               '</div>' +
 
               '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">';
@@ -11022,7 +11529,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                         '<p class="text-[10px] font-semibold text-slate-500 truncate">NIP. ' + esc(g.nip) + ' • ' + esc(g.statusPegawai) + '</p>' +
                       '</div>' +
                     '</div>' +
-                    '<button type="button" data-open-profil-guru="' + esc(g.id) + '" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold shrink-0">✏️ Profil</button>' +
+                    '<div class="flex items-center gap-1 shrink-0">' +
+                      '<button type="button" data-open-profil-guru="' + esc(g.id) + '" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold">✏️ Profil</button>' +
+                      '<button type="button" data-delete-guru="' + esc(g.id) + '" title="Hapus Guru" class="px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold">🗑</button>' +
+                    '</div>' +
                   '</div>' +
                   '<div class="flex flex-wrap items-center gap-1.5">' +
                     '<span class="px-2 py-0.5 rounded-lg border text-[10px] font-extrabold ' + peranCls + '">' + esc(peranText) + '</span>' +
@@ -11030,7 +11540,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     jamStatusBadge +
                     tpgStatusBadge +
                   '</div>' +
-                  '<p class="text-[10.5px] font-semibold text-slate-600 truncate border-t border-slate-100 pt-1.5"><span class="font-extrabold text-slate-700">Mapel:</span> ' + esc(mapelRingkas) + '</p>' +
+                  '<p class="text-[10.5px] font-semibold text-slate-600 truncate border-t border-slate-100 pt-1.5"ate-100 pt-1.5 flex items-center justify-between gap-2">' +
+                    '<span class="truncate"><span class="font-extrabold text-slate-700">Mapel:</span> ' + esc(mapelRingkas) + '</span>' +
+                    '<span class="font-extrabold text-emerald-900 shrink-0">' + (jCalc.layakTpg ? ("TPG ±Rp" + Math.round(jCalc.estimasiBulanan / 1000) + "rb/bln (Rp" + (jCalc.estimasiTriwulan / 1000000).toFixed(1) + "jt/TW)") : "TPG Rp0") + '</span>' +
+                  '</p>' +
                 '</div>';
             });
 
@@ -11049,10 +11562,14 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   '</div>' +
                   '<div class="min-w-0">' +
                     '<p class="text-xs font-black text-slate-900 truncate">' + esc(t.nama) + '</p>' +
-                    '<p class="text-[10px] font-semibold text-slate-500 truncate">' + esc(t.jabatan) + ' • ' + esc(t.statusPegawai) + (t.rangkapMengajar ? " (Rangkap Mengajar)" : "") + '</p>' +
+                    '<p class="text-[10px] font-semibold text-slate-500 truncate">' + esc(t.jabatan) + ' • ' + esc(t.statusPegawai) + (t.rangkapMengajar ? " (Rangkap Mengajar" + ((t.mapel && t.mapel.length) ? ": " + t.mapel.join(", ") : "") + ")" : "") + '</p>' +
+                    ((t.tugasTambahan && t.tugasTambahan.length) ? '<p class="text-[10px] font-bold text-amber-800 truncate">Tugas Tambahan: ' + esc(t.tugasTambahan.join(", ")) + '</p>' : '') +
                   '</div>' +
                 '</div>' +
-                '<button type="button" data-open-profil-tendik="' + esc(t.id) + '" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-900 border border-sky-200 text-xs font-extrabold shrink-0">✏️ Profil</button>' +
+                '<div class="flex items-center gap-1 shrink-0">' +
+                  '<button type="button" data-open-profil-tendik="' + esc(t.id) + '" class="px-3 py-1.5 rounded-xl bg-sky-50 text-sky-900 border border-sky-200 text-xs font-extrabold shrink-0">✏️ Profil</button>' +
+                  '<button type="button" data-delete-tendik="' + esc(t.id) + '" title="Hapus Tendik" class="px-2 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">🗑</button>' +
+                '</div>' +
               '</div>';
             });
             mHtml += '</div>';
@@ -11084,7 +11601,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   '<p class="text-xs font-extrabold text-slate-900 truncate">' + esc(s.nama) + ' <span class="text-emerald-800">(' + esc(s.kelas) + ')</span></p>' +
                   '<p class="text-[10px] font-semibold text-slate-500">NISN: ' + esc(s.nisn) + ' • ' + esc(s.jk) + '</p>' +
                 '</div>' +
-                '<button type="button" data-open-profil-siswa="' + esc(s.id) + '" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 text-[11px] font-extrabold shrink-0">👤 Profil Siswa</button>' +
+                '<div class="flex items-center gap-1 shrink-0">' +
+                  '<button type="button" data-open-profil-siswa="' + esc(s.id) + '" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-100 text-slate-800 text-[11px] font-extrabold">👤 Profil Siswa</button>' +
+                  '<button type="button" data-delete-siswa="' + esc(s.id) + '" title="Hapus Siswa" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold">🗑</button>' +
+                '</div>' +
               '</div>';
             });
             if (filteredSiswa.length > 60) {
@@ -11105,6 +11625,36 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">No. WA Waka Kurikulum</label><input type="text" name="waWaka" value="' + esc(st.waWaka) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
                 '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">Toleransi Telat (Menit)</label><input type="number" name="toleransiMenit" value="' + esc(st.toleransiMenit) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
                 '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">Tahun Pelajaran / Semester</label><input type="text" name="tahunPelajaran" value="' + esc(st.tahunPelajaran) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
+              '</div>' +
+              '<div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-300 space-y-2">' +
+                '<p class="text-xs font-black text-amber-950">🗓️ Kalender Pendidikan & Kontrol Notifikasi KBM</p>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+                  '<div class="sm:col-span-2">' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Status Periode Kalender Pendidikan Saat Ini</label>' +
+                    '<select name="kaldikStatus" class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-900">' +
+                      '<option value="KBM_AKTIF"' + (st.kaldikStatus === "KBM_AKTIF" ? " selected" : "") + '>📘 KBM Efektif Berlangsung (Notifikasi Jadwal Aktif)</option>' +
+                      '<option value="UJIAN_SAS"' + (st.kaldikStatus === "UJIAN_SAS" ? " selected" : "") + '>📝 Pelaksanaan Ujian Sumatif / SAS / SAT (Jeda Notifikasi KBM)</option>' +
+                      '<option value="PASCA_SAS"' + ((!st.kaldikStatus || st.kaldikStatus === "PASCA_SAS") ? " selected" : "") + '>🎓 Pasca-Ujian / Pengolahan Nilai RDM & Class Meeting (Jeda Notifikasi KBM)</option>' +
+                      '<option value="LIBUR_SEMESTER"' + (st.kaldikStatus === "LIBUR_SEMESTER" ? " selected" : "") + '>🗓️ Libur Semester / Libur Nasional (Nonaktifkan Notifikasi KBM)</option>' +
+                    '</select>' +
+                  '</div>' +
+                  '<div class="sm:col-span-2">' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Keterangan / Pengumuman Kalender Pendidikan di Beranda</label>' +
+                    '<input type="text" name="kaldikCatatan" value="' + esc(st.kaldikCatatan || "") + '" placeholder="Contoh: SAS Ganjil selesai • Pengolahan Nilai RDM & Pembagian Rapor" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                  '</div>' +
+                  '<div>' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Tanggal Pembagian Rapor</label>' +
+                    '<input type="date" name="kaldikRaporDate" value="' + esc(st.kaldikRaporDate || "2026-12-19") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                  '</div>' +
+                  '<div>' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Mulai Libur Semester</label>' +
+                    '<input type="date" name="kaldikLiburMulai" value="' + esc(st.kaldikLiburMulai || "2026-12-21") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                  '</div>' +
+                  '<div class="sm:col-span-2">' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Akhir Libur Semester</label>' +
+                    '<input type="date" name="kaldikLiburSelesai" value="' + esc(st.kaldikLiburSelesai || "2027-01-03") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                  '</div>' +
+                '</div>' +
               '</div>' +
               '<div>' +
                 '<label class="block text-[11px] font-extrabold text-slate-600 mb-1">URL Google Apps Script (/exec)</label>' +
@@ -11144,6 +11694,151 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
 
           bodyEl.innerHTML = mHtml;
+          return;
+        }
+
+        if (modalId === "pengumumanWa") {
+          titleEl.textContent = "Pengumuman Otomatis ke WA Guru";
+          subEl.textContent = "Broadcast & Jadwal Otomatis Aplikasi RDM • " + state.settings.namaMadrasah;
+
+          var allGuruRecip = getTargetGuruWaList("SEMUA_GURU");
+          var readyGuruCount = allGuruRecip.filter(function (r) { return r.hasWa; }).length;
+          var missingGuruList = allGuruRecip.filter(function (r) { return !r.hasWa; });
+          var pgmList = Array.isArray(state.pengumumanList) ? state.pengumumanList : [];
+          var histList = Array.isArray(state.pengumumanHistory) ? state.pengumumanHistory : [];
+
+          var samplePgm = pgmList[0] || {
+            judul: "Penyelesaian Input Nilai pada Aplikasi RDM",
+            tanggalTarget: "2026-12-14",
+            jamKirim: "07:30",
+            targetKelompok: "SEMUA_GURU",
+            otomatis: true,
+            pesan: "Assalamu'alaikum Wr. Wb. Yth. Bapak/Ibu Guru MIN 4 Batang Hari, diingatkan penyelesaian input nilai pada Aplikasi RDM paling lambat hari Senin, 14 Desember 2026. Terima kasih."
+          };
+
+          var pgHtml = '' +
+            '<div class="grid grid-cols-3 gap-2 text-center">' +
+              '<div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">' +
+                '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Total Guru</p>' +
+                '<p class="text-sm font-black text-emerald-950">' + allGuruRecip.length + ' Orang</p>' +
+              '</div>' +
+              '<div class="p-2.5 rounded-2xl bg-green-50 border border-green-200">' +
+                '<p class="text-[10px] font-extrabold uppercase text-green-800">No. WA Siap</p>' +
+                '<p class="text-sm font-black text-green-950">' + readyGuruCount + ' Guru</p>' +
+              '</div>' +
+              '<div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">' +
+                '<p class="text-[10px] font-extrabold uppercase text-amber-900">Tanpa No. WA</p>' +
+                '<p class="text-sm font-black text-amber-950">' + missingGuruList.length + ' Guru</p>' +
+              '</div>' +
+            '</div>' +
+
+            '<form id="formBuatPengumumanWa" class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div>' +
+                  '<h4 class="text-xs sm:text-sm font-black text-emerald-950">📢 Buat / Jadwalkan Pengumuman Otomatis WA Guru</h4>' +
+                  '<p class="text-[11px] text-emerald-900/80 font-semibold">Terkirim otomatis melalui Google Apps Script / WA Gateway saat memasuki tanggal & jam jadwal</p>' +
+                '</div>' +
+                '<button type="button" data-action="fill-rdm-14-des-template" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📋 Template RDM 14 Des 2026</button>' +
+              '</div>' +
+
+              '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
+                '<div class="sm:col-span-2">' +
+                  '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Judul Pengumuman</label>' +
+                  '<input type="text" name="judul" required value="' + esc(samplePgm.judul) + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Kelompok Penerima</label>' +
+                  '<select name="targetKelompok" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold">' +
+                    '<option value="SEMUA_GURU"' + (samplePgm.targetKelompok === "SEMUA_GURU" ? " selected" : "") + '>Semua Guru (' + allGuruRecip.length + ')</option>' +
+                    '<option value="GURU_KELAS"' + (samplePgm.targetKelompok === "GURU_KELAS" ? " selected" : "") + '>Guru Kelas / Wali Kelas</option>' +
+                    '<option value="GURU_MAPEL"' + (samplePgm.targetKelompok === "GURU_MAPEL" ? " selected" : "") + '>Guru Mata Pelajaran</option>' +
+                  '</select>' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Tanggal Target / Kirim Otomatis</label>' +
+                  '<input type="date" name="tanggalTarget" required value="' + esc(samplePgm.tanggalTarget || "2026-12-14") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold" />' +
+                '</div>' +
+                '<div>' +
+                  '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Jam Kirim Otomatis (WIB)</label>' +
+                  '<input type="time" name="jamKirim" required value="' + esc(samplePgm.jamKirim || "07:30") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold" />' +
+                '</div>' +
+                '<div class="flex items-end">' +
+                  '<label class="w-full flex items-center gap-2 p-2 rounded-xl bg-white border border-emerald-300 text-xs font-extrabold text-emerald-950 cursor-pointer">' +
+                    '<input type="checkbox" name="otomatis" value="1"' + (samplePgm.otomatis !== false ? " checked" : "") + ' />' +
+                    '<span>Aktifkan Kirim Otomatis</span>' +
+                  '</label>' +
+                '</div>' +
+              '</div>' +
+
+              '<div>' +
+                '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Isi Pesan Pengumuman WA</label>' +
+                '<textarea name="pesan" rows="4" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">' + esc(samplePgm.pesan) + '</textarea>' +
+              '</div>' +
+
+              '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+                '<button type="submit" name="submitMode" value="SAVE_ONLY" class="py-2.5 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">💾 Simpan Jadwal Otomatis</button>' +
+                '<button type="submit" name="submitMode" value="SAVE_AND_SEND" class="py-2.5 px-3 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-extrabold">🚀 Simpan & Kirim ke WA Guru Sekarang</button>' +
+              '</div>' +
+            '</form>' +
+
+            '<div class="space-y-2">' +
+              '<div class="flex items-center justify-between">' +
+                '<h4 class="text-xs font-black uppercase tracking-wider text-slate-700">Daftar Jadwal Pengumuman (' + pgmList.length + ')</h4>' +
+                '<button type="button" data-action="run-auto-wa-check" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-extrabold">🔄 Cek Jadwal Otomatis Sekarang</button>' +
+              '</div>' +
+              pgmList.map(function (it) {
+                var isSentToday = Array.isArray(it.sentDates) && it.sentDates.indexOf(getTodayISO()) !== -1;
+                var statusBadge = it.otomatis
+                  ? (isSentToday
+                      ? '<span class="px-2 py-0.5 rounded-md bg-green-100 text-green-900 text-[10px] font-extrabold">✓ Otomatis Terkirim Hari Ini</span>'
+                      : '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold">🤖 Otomatis: ' + esc(it.tanggalTarget || "-") + ' • ' + esc(it.jamKirim || "07:30") + '</span>')
+                  : '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-extrabold">Manual</span>';
+
+                return '<div class="p-3.5 rounded-2xl border border-slate-200 bg-white space-y-2">' +
+                  '<div class="flex flex-wrap items-start justify-between gap-2">' +
+                    '<div class="min-w-0 flex-1">' +
+                      '<div class="flex flex-wrap items-center gap-1.5 mb-1">' +
+                        statusBadge +
+                        '<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-900 text-[10px] font-extrabold">Target: ' + esc(it.targetKelompok || "SEMUA_GURU") + '</span>' +
+                      '</div>' +
+                      '<p class="text-xs sm:text-sm font-black text-slate-900">' + esc(it.judul) + '</p>' +
+                      '<p class="text-[11px] text-slate-600 mt-1 whitespace-pre-line">' + esc(it.pesan) + '</p>' +
+                      (it.lastSentAt ? '<p class="text-[10px] font-bold text-green-800 mt-1">Terkirim terakhir: ' + esc(it.lastSentAt) + ' (' + esc(it.lastSentCount || 0) + ' guru)</p>' : '') +
+                    '</div>' +
+                    '<div class="flex flex-col gap-1.5 shrink-0">' +
+                      '<button type="button" data-send-pgm-now="' + esc(it.id) + '" class="px-3 py-1.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-[11px] font-extrabold">📤 Kirim Sekarang</button>' +
+                      '<button type="button" data-copy-pgm-wa="' + esc(it.id) + '" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-extrabold">📋 Salin Teks WA</button>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>';
+              }).join("") +
+            '</div>' +
+
+            (missingGuruList.length > 0
+              ? '<div class="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-1">' +
+                  '<p class="text-[11px] font-black text-amber-950">⚠️ Guru Belum Memiliki Nomor WA di Data Master (' + missingGuruList.length + ' Orang):</p>' +
+                  '<p class="text-[10px] text-amber-900 font-semibold">' + esc(missingGuruList.map(function (m) { return m.nama; }).join(", ")) + '</p>' +
+                '</div>'
+              : '') +
+
+            (histList.length > 0
+              ? '<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">' +
+                  '<p class="text-xs font-black text-slate-800">🕒 Riwayat Pengiriman Pengumuman WA (' + histList.length + ')</p>' +
+                  '<div class="space-y-1.5 max-h-48 overflow-y-auto">' +
+                    histList.slice(0, 10).map(function (h) {
+                      return '<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-[11px]">' +
+                        '<div class="min-w-0">' +
+                          '<p class="font-extrabold text-slate-900 truncate">' + esc(h.judul) + '</p>' +
+                          '<p class="text-[10px] text-slate-500">' + esc(h.sentAt) + ' • ' + esc(h.mode) + ' • ' + esc(h.recipientCount) + ' penerima</p>' +
+                        '</div>' +
+                        '<span class="px-2 py-0.5 rounded-md bg-green-100 text-green-900 text-[10px] font-extrabold shrink-0">Terkirim</span>' +
+                      '</div>';
+                    }).join("") +
+                  '</div>' +
+                '</div>'
+              : '');
+
+          bodyEl.innerHTML = pgHtml;
           return;
         }
 
@@ -11500,7 +12195,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<option value="">Bukan Wali Kelas</option>' +
               ROMBEL_LIST.map(function (r) { return '<option value="' + r + '"' + (g.waliKelas === r ? " selected" : "") + '>Wali Kelas ' + r + '</option>'; }).join("") +
             '</select></div>' +
-            '<div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 mb-1">No. WhatsApp (Format 628...)</label><input type="text" name="noWa" value="' + esc(g.noWa) + '" placeholder="62822..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
+            (function () { var rawW = String(g.noWa || "").replace(/[^0-9]/g, ""); var showW = rawW || getSeedWaById(g.id) || ""; return '<div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 mb-1">No. WhatsApp (Format 628...)</label><input type="text" name="noWa" value="' + esc(showW) + '" placeholder="62822..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>'; })() +
           '</div>' +
           '<div>' +
             '<p class="text-[11px] font-extrabold text-slate-700 mb-1">Mata Pelajaran Diampu:</p>' +
@@ -11524,7 +12219,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               }).join("") +
             '</div>' +
           '</div>' +
-          '<button type="submit" data-action="save-profil-guru" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">Simpan Profil Guru</button>' +
+          renderSubmodalAutoSyncBanner(g.id) +
+          '<button type="submit" data-action="save-profil-guru" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">Simpan Profil Guru & Sinkronkan</button>' +
         '</form>';
 
         openSubModal(isNew ? "Tambah Profil Guru Baru" : "Profil Guru: " + g.nama, "Kepegawaian EMIS GTK & Perhitungan JTM", html);
@@ -11540,10 +12236,20 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           jabatan: "Penata Layanan Operasional",
           rangkapMengajar: false,
           mapel: [],
+          tugasTambahan: [],
           noWa: "",
           photo: ""
         } : state.tendikList.find(function (item) { return item.id === tendikId; });
         if (!t) return;
+
+        var activeMapelSet = (t.mapel || []).slice();
+        if (!isNew) {
+          state.jadwalList.forEach(function (jd) {
+            if (jd.pengampuId === t.id && jd.mapel && activeMapelSet.indexOf(jd.mapel) === -1) {
+              activeMapelSet.push(jd.mapel);
+            }
+          });
+        }
 
         var html = '<form id="formSaveProfilTendik" class="space-y-3">' +
           '<input type="hidden" name="id" value="' + esc(t.id) + '" />' +
@@ -11564,12 +12270,36 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               ["PPPK", "PNS", "Honorer"].map(function (s) { return '<option value="' + s + '"' + (t.statusPegawai === s ? " selected" : "") + '>' + s + '</option>'; }).join("") +
             '</select></div>' +
             '<div><label class="block text-[11px] font-bold text-slate-600 mb-1">Jabatan Sesuai SK</label><input type="text" name="jabatan" value="' + esc(t.jabatan) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
-            '<div class="sm:col-span-2"><label class="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-900 cursor-pointer">' +
+            '<div class="sm:col-span-2"><label class="block text-[11px] font-bold text-slate-600 mb-1">No. WhatsApp (Format 628...)</label><input type="text" name="noWa" value="' + esc(t.noWa || "") + '" placeholder="62822..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
+            '<div class="sm:col-span-2 p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200"><label class="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-900 cursor-pointer">' +
               '<input type="checkbox" name="rangkapMengajar" value="1"' + (t.rangkapMengajar ? " checked" : "") + ' />' +
               '<span>Tendik Rangkap Mengajar di Kelas</span>' +
             '</label></div>' +
           '</div>' +
-          '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">Simpan Profil Tendik</button>' +
+          '<div>' +
+            '<p class="text-[11px] font-extrabold text-slate-700 mb-1">Mata Pelajaran Diampu (Jika Rangkap Mengajar):</p>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              MAPEL_LIST.map(function (m) {
+                var chk = activeMapelSet.indexOf(m) !== -1;
+                return '<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold">' +
+                  '<input type="checkbox" name="mapel" value="' + esc(m) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(m) + '</span>' +
+                '</label>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<p class="text-[11px] font-extrabold text-slate-700 mb-1">Tugas Tambahan Ekuivalensi JTM:</p>' +
+            '<div class="flex flex-wrap gap-1.5">' +
+              Object.keys(TUGAS_JTM_MAP).map(function (tg) {
+                var chk = (t.tugasTambahan || []).indexOf(tg) !== -1;
+                return '<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold">' +
+                  '<input type="checkbox" name="tugasTambahan" value="' + esc(tg) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(tg) + ' (+' + TUGAS_JTM_MAP[tg] + ' JTM)</span>' +
+                '</label>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+          renderSubmodalAutoSyncBanner(t.id) +
+          '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">Simpan Profil Tendik & Sinkronkan</button>' +
         '</form>';
 
         openSubModal(isNew ? "Tambah Tenaga Kependidikan" : "Profil Tendik: " + t.nama, "Data Tendik EMIS GTK & PPPK", html);
@@ -12427,6 +13157,31 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           return;
         }
 
+        var sendPgmBtn = target.closest("[data-send-pgm-now]");
+        if (sendPgmBtn) {
+          var pgmIdSend = sendPgmBtn.getAttribute("data-send-pgm-now");
+          var foundPgm = (state.pengumumanList || []).find(function (x) { return x.id === pgmIdSend; });
+          if (foundPgm) {
+            dispatchPengumumanToWa(foundPgm, { auto: false, silent: false });
+            renderModalContent("pengumumanWa");
+          }
+          return;
+        }
+
+        var copyPgmBtn = target.closest("[data-copy-pgm-wa]");
+        if (copyPgmBtn) {
+          var pgmIdCopy = copyPgmBtn.getAttribute("data-copy-pgm-wa");
+          var foundCopy = (state.pengumumanList || []).find(function (x) { return x.id === pgmIdCopy; });
+          if (foundCopy) {
+            var waTxt = buildFormattedWaAnnouncementText(foundCopy);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(waTxt).catch(function () {});
+            }
+            showToast("Teks pengumuman WA disalin ke clipboard!", "success");
+          }
+          return;
+        }
+
         var openModalBtn = target.closest("[data-open-modal]");
         if (openModalBtn) {
           openModal(openModalBtn.getAttribute("data-open-modal"));
@@ -12619,6 +13374,76 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             applySaveProfilGuruForm(pForm);
             return;
           }
+          var delGuruBtn = target.closest("[data-delete-guru]");
+          if (delGuruBtn) {
+            var dGid = delGuruBtn.getAttribute("data-delete-guru");
+            var foundG = (state.guruList || []).find(function (x) { return x.id === dGid; });
+            var labelG = (foundG && foundG.nama) || dGid;
+            if (!window.confirm("Hapus data guru: " + labelG + "?")) return;
+            state.guruList = (state.guruList || []).filter(function (x) { return x.id !== dGid; });
+            if (state.activePtkId === dGid) {
+              state.activePtkId = (state.guruList[0] && state.guruList[0].id) || "GR-08";
+            }
+            state.lastMasterUpdatedAt = Date.now();
+            saveState();
+            renderDashboard();
+            refreshMainMenuCardsByRole();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            showToast("Data guru (" + labelG + ") dihapus.", "success");
+            return;
+          }
+
+          var delTendikBtn = target.closest("[data-delete-tendik]");
+          if (delTendikBtn) {
+            var dTid = delTendikBtn.getAttribute("data-delete-tendik");
+            var foundT = (state.tendikList || []).find(function (x) { return x.id === dTid; });
+            var labelT = (foundT && foundT.nama) || dTid;
+            if (!window.confirm("Hapus data tendik: " + labelT + "?")) return;
+            state.tendikList = (state.tendikList || []).filter(function (x) { return x.id !== dTid; });
+            state.lastMasterUpdatedAt = Date.now();
+            saveState();
+            renderDashboard();
+            refreshMainMenuCardsByRole();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            showToast("Data tendik (" + labelT + ") dihapus.", "success");
+            return;
+          }
+
+          var delSiswaBtn = target.closest("[data-delete-siswa]");
+          if (delSiswaBtn) {
+            var dSid = delSiswaBtn.getAttribute("data-delete-siswa");
+            var foundS = (state.siswaList || []).find(function (x) { return x.id === dSid; });
+            var labelS = (foundS && foundS.nama) || dSid;
+            if (!window.confirm("Hapus data siswa: " + labelS + "?")) return;
+            state.siswaList = (state.siswaList || []).filter(function (x) { return x.id !== dSid; });
+            saveState();
+            renderDashboard();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            showToast("Data siswa (" + labelS + ") dihapus.", "success");
+            return;
+          }
+
+          if (act === "clear-guru-cache") {
+            var freshSeed = buildDefaultState();
+            var prevGuruWa = {};
+            (state.guruList || []).forEach(function (g) {
+              if (g && g.id && g.noWa) prevGuruWa[g.id] = g.noWa;
+            });
+            state.guruList = (freshSeed.guruList || []).map(function (sg) {
+              var restored = Object.assign({}, sg);
+              if (!restored.noWa && prevGuruWa[restored.id]) {
+                restored.noWa = prevGuruWa[restored.id];
+              }
+              return restored;
+            });
+            state.lastMasterUpdatedAt = Date.now();
+            saveState();
+            renderDashboard();
+            refreshMainMenuCardsByRole();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            showToast("Cache lokal data guru berhasil dibersihkan & dipulihkan ke data baku MIN 4!", "success");
+            return;
+          }
           if (act === "restore-full-min4-seed") {
             var seedData = buildDefaultState();
             var prevSettings = state.settings || seedData.settings;
@@ -12675,6 +13500,21 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             if (hasAny) { setTimeout(function () { syncFromCloud({ silent: true }); }, 1200); }
           } else if (act === "pull-cloud") {
             syncFromCloud({ silent: false });
+          } else if (act === "fill-rdm-14-des-template") {
+            var fPgm = document.getElementById("formBuatPengumumanWa");
+            if (fPgm) {
+              if (fPgm.elements["judul"]) fPgm.elements["judul"].value = "Penyelesaian Input Nilai pada Aplikasi RDM (14 Desember 2026)";
+              if (fPgm.elements["tanggalTarget"]) fPgm.elements["tanggalTarget"].value = "2026-12-14";
+              if (fPgm.elements["jamKirim"]) fPgm.elements["jamKirim"].value = "07:30";
+              if (fPgm.elements["otomatis"]) fPgm.elements["otomatis"].checked = true;
+              if (fPgm.elements["pesan"]) {
+                fPgm.elements["pesan"].value = "Assalamu'alaikum Wr. Wb.\nYth. Bapak/Ibu Guru MIN 4 Batang Hari,\nDisampaikan bahwa penyelesaian input nilai pada Aplikasi RDM Semester Ganjil TP 2026/2027 paling lambat pada hari *Senin, 14 Desember 2026*. Mohon seluruh nilai sumatif, SAS, katrol, dan deskripsi telah dilengkapi sebelum batas waktu tersebut.\nTerima kasih atas kerja samanya.";
+              }
+              showToast("Template pengumuman penyelesaian RDM 14 Desember 2026 dimuat!", "info");
+            }
+          } else if (act === "run-auto-wa-check") {
+            var trig = runScheduledWaAnnouncements();
+            if (!trig) showToast("Jadwal otomatis dicek. Pengumuman 14 Desember 2026 siap terkirim otomatis pada tanggal & jam terjadwal.", "info");
           } else if (act === "test-wa-now") {
             var targetWa = ((state.settings && state.settings.waWaka) || "6282227097005").trim();
             var sent = sendSilentGasPayload({ action: "tes_wa", waWaka: targetWa });
@@ -13123,66 +13963,69 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       });
 
       // UNIFIED FORM SUBMIT DELEGATION
+      var __lastGuruSaveStamp = 0;
       function applySaveProfilGuruForm(formEl) {
-        if (!formEl) return false;
-        var fd = new FormData(formEl);
-        var gId = String(fd.get("id") || "").trim();
-        var isNewG = fd.get("isNew") === "1";
-        var existingG = !isNewG ? state.guruList.find(function (x) { return x.id === gId; }) : null;
-        var namaVal = String(fd.get("nama") || (existingG && existingG.nama) || "").trim();
-        if (!namaVal) {
-          showToast("Nama lengkap & gelar guru wajib diisi!", "warn");
+        var nowTs = Date.now();
+        if (nowTs - __lastGuruSaveStamp < 250) return true;
+        __lastGuruSaveStamp = nowTs;
+        var targetForm = formEl || document.getElementById("formSaveProfilGuru");
+        if (!targetForm) return false;
+        try {
+          var fd = new FormData(targetForm);
+          var gId = String(fd.get("id") || "").trim();
+          var isNewG = fd.get("isNew") === "1";
+          var existingG = !isNewG ? state.guruList.find(function (x) { return x.id === gId; }) : null;
+          var namaInputEl = targetForm.querySelector('[name="nama"]');
+          var namaVal = String((namaInputEl ? namaInputEl.value : fd.get("nama")) || (existingG && existingG.nama) || "").trim();
+          if (!namaVal) {
+            showToast("Nama lengkap & gelar guru wajib diisi!", "warn");
+            return false;
+          }
+          var nipEl = targetForm.querySelector('[name="nip"]');
+          var statusEl = targetForm.querySelector('[name="statusPegawai"]');
+          var pangkatEl = targetForm.querySelector('[name="pangkat"]');
+          var jenisEl = targetForm.querySelector('[name="jenisGuru"]');
+          var waliEl = targetForm.querySelector('[name="waliKelas"]');
+          var waEl = targetForm.querySelector('[name="noWa"]');
+          var checkedMapel = Array.prototype.slice.call(targetForm.querySelectorAll('input[name="mapel"]:checked')).map(function (el) { return el.value; });
+          var checkedTugas = Array.prototype.slice.call(targetForm.querySelectorAll('input[name="tugasTambahan"]:checked')).map(function (el) { return el.value; });
+
+          var updatedGuru = {
+            _editedAt: Date.now(),
+            id: gId || ("GR-" + String(Date.now()).slice(-4)),
+            nama: namaVal,
+            nip: String((nipEl ? nipEl.value : fd.get("nip")) || "").trim() || "-",
+            statusPegawai: String((statusEl ? statusEl.value : fd.get("statusPegawai")) || "PNS").trim(),
+            pangkat: String((pangkatEl ? pangkatEl.value : fd.get("pangkat")) || "").trim() || "-",
+            jenisGuru: String((jenisEl ? jenisEl.value : fd.get("jenisGuru")) || "Guru Mapel").trim(),
+            mapel: checkedMapel.length ? checkedMapel : fd.getAll("mapel"),
+            waliKelas: String((waliEl ? waliEl.value : fd.get("waliKelas")) || "").trim(),
+            tugasTambahan: checkedTugas.length ? checkedTugas : fd.getAll("tugasTambahan"),
+            noWa: String((waEl ? waEl.value : fd.get("noWa")) || "").trim(),
+            photo: existingG ? (existingG.photo || "") : ""
+          };
+          if (isNewG) {
+            state.guruList.push(updatedGuru);
+          } else if (existingG) {
+            Object.assign(existingG, updatedGuru);
+          } else {
+            state.guruList.push(updatedGuru);
+          }
+          if (typeof triggerSyncOnProfileSaved === "function") {
+            triggerSyncOnProfileSaved("guru", updatedGuru);
+          } else if (typeof saveState === "function") {
+            saveState();
+          }
+          try { closeSubModal(); } catch (eC) {}
+          try { if (typeof renderDashboard === "function") renderDashboard(); } catch (eD) {}
+          try { if (typeof refreshMainMenuCardsByRole === "function") refreshMainMenuCardsByRole(); } catch (eR) {}
+          try { if (uiState && uiState.activeModal && typeof renderModalContent === "function") renderModalContent(uiState.activeModal); } catch (eM) {}
+          showToast("Profil Guru (" + updatedGuru.nama + ") berhasil disimpan!", "success");
+          return true;
+        } catch (errSaveGuru) {
+          showToast("Gagal menyimpan profil: " + (errSaveGuru && errSaveGuru.message ? errSaveGuru.message : "Error"), "error");
           return false;
         }
-        var updatedGuru = {
-          id: gId || ("GR-" + String(Date.now()).slice(-4)),
-          nama: namaVal,
-          nip: String(fd.get("nip") || "").trim() || "-",
-          statusPegawai: String(fd.get("statusPegawai") || "PNS").trim(),
-          pangkat: String(fd.get("pangkat") || "").trim() || "-",
-          jenisGuru: String(fd.get("jenisGuru") || "Guru Mapel").trim(),
-          mapel: fd.getAll("mapel"),
-          waliKelas: String(fd.get("waliKelas") || "").trim(),
-          tugasTambahan: fd.getAll("tugasTambahan"),
-          noWa: String(fd.get("noWa") || "").trim(),
-          photo: existingG ? (existingG.photo || "") : ""
-        };
-        if (isNewG) {
-          state.guruList.push(updatedGuru);
-        } else if (existingG) {
-          Object.assign(existingG, updatedGuru);
-        } else {
-          state.guruList.push(updatedGuru);
-        }
-        state.lastMasterUpdatedAt = Date.now();
-        saveState();
-        try {
-          var gUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
-          if (gUrl && gUrl.indexOf("http") === 0) {
-            var qGuru = new URLSearchParams();
-            qGuru.set("action", "update_guru");
-            qGuru.set("id", updatedGuru.id || "");
-            qGuru.set("nama", updatedGuru.nama || "");
-            qGuru.set("nip", updatedGuru.nip || "-");
-            qGuru.set("statusPegawai", updatedGuru.statusPegawai || "PNS");
-            qGuru.set("pangkat", updatedGuru.pangkat || "-");
-            qGuru.set("jenisGuru", updatedGuru.jenisGuru || "Guru Mapel");
-            qGuru.set("mapel", (updatedGuru.mapel || []).join(", "));
-            qGuru.set("waliKelas", updatedGuru.waliKelas || "-");
-            qGuru.set("tugasTambahan", (updatedGuru.tugasTambahan || []).join(", "));
-            qGuru.set("noWa", updatedGuru.noWa || "-");
-            qGuru.set("_ts", String(Date.now()));
-            var sepG = gUrl.indexOf("?") === -1 ? "?" : "&";
-            fetch(gUrl + sepG + qGuru.toString(), { method: "GET", mode: "no-cors", keepalive: true, cache: "no-store" }).catch(function () {});
-          }
-          sendSilentGasPayload({ action: "sync_full_state", detail: { type: "guru", id: updatedGuru.id, nama: updatedGuru.nama }, fullState: state });
-        } catch (ePushG) {}
-        closeSubModal();
-        renderDashboard();
-        refreshMainMenuCardsByRole();
-        if (uiState.activeModal) renderModalContent(uiState.activeModal);
-        showToast("Profil Guru (" + updatedGuru.nama + ") disimpan & dikirim ke Cloud!", "success");
-        return true;
       }
 
       document.addEventListener("submit", function (e) {
@@ -13264,6 +14107,30 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           saveState();
           renderModalContent("jurnalKbc");
           showToast("Jurnal Harian KBC (Alur 4D & Panca Cinta) tersimpan!", "success");
+        } else if (form.id === "formBuatPengumumanWa") {
+          var newPgmObj = {
+            id: "PGM-" + String(Date.now()).slice(-5),
+            judul: (fd.get("judul") || "").trim(),
+            tanggalTarget: fd.get("tanggalTarget") || "2026-12-14",
+            jamKirim: fd.get("jamKirim") || "07:30",
+            targetKelompok: fd.get("targetKelompok") || "SEMUA_GURU",
+            otomatis: fd.get("otomatis") === "1",
+            pesan: (fd.get("pesan") || "").trim(),
+            sentDates: [],
+            createdAt: getTodayISO() + " " + getNowHHMM()
+          };
+          if (!Array.isArray(state.pengumumanList)) state.pengumumanList = [];
+          state.pengumumanList.unshift(newPgmObj);
+          saveState();
+
+          var submitter = ev && ev.submitter ? ev.submitter : null;
+          var sMode = submitter && submitter.value ? submitter.value : "SAVE_ONLY";
+          if (sMode === "SAVE_AND_SEND") {
+            dispatchPengumumanToWa(newPgmObj, { auto: false, silent: false });
+          } else {
+            showToast("Jadwal pengumuman otomatis WA tersimpan (" + newPgmObj.tanggalTarget + " pukul " + newPgmObj.jamKirim + ")!", "success");
+          }
+          renderModalContent("pengumumanWa");
         } else if (form.id === "formSettingsCloud") {
           state.settings.namaKepala = fd.get("namaKepala") || state.settings.namaKepala;
           state.settings.nipKepala = fd.get("nipKepala") || state.settings.nipKepala;
@@ -13271,6 +14138,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           state.settings.waWaka = (fd.get("waWaka") || "6282227097005").trim();
           state.settings.toleransiMenit = parseInt(fd.get("toleransiMenit"), 10) || 10;
           state.settings.tahunPelajaran = fd.get("tahunPelajaran") || "2026/2027";
+          state.settings.kaldikStatus = fd.get("kaldikStatus") || "PASCA_SAS";
+          state.settings.kaldikCatatan = (fd.get("kaldikCatatan") || "").trim();
+          state.settings.kaldikRaporDate = (fd.get("kaldikRaporDate") || "").trim();
+          state.settings.kaldikLiburMulai = (fd.get("kaldikLiburMulai") || "").trim();
+          state.settings.kaldikLiburSelesai = (fd.get("kaldikLiburSelesai") || "").trim();
           state.settings.gasUrl = (fd.get("gasUrl") || DEFAULT_GAS_URL).trim();
           saveState();
           renderDashboard();
@@ -13280,15 +14152,19 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         } else if (form.id === "formSaveProfilTendik") {
           var tId = fd.get("id");
           var isNewT = fd.get("isNew") === "1";
+          var selMapelT = fd.getAll("mapel");
+          var selTugasT = fd.getAll("tugasTambahan");
+          var isRangkap = fd.get("rangkapMengajar") === "1";
           var updatedTendik = {
             id: tId,
             nama: fd.get("nama"),
             nip: fd.get("nip") || "-",
             statusPegawai: fd.get("statusPegawai") || "PPPK",
             jabatan: fd.get("jabatan") || "Tendik",
-            rangkapMengajar: fd.get("rangkapMengajar") === "1",
-            mapel: ["BTQ"],
-            noWa: "",
+            rangkapMengajar: isRangkap,
+            mapel: isRangkap ? (selMapelT.length ? selMapelT : ["BTQ"]) : selMapelT,
+            tugasTambahan: selTugasT,
+            noWa: fd.get("noWa") || "",
             photo: ""
           };
           if (isNewT) {
@@ -13300,9 +14176,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               Object.assign(existingT, updatedTendik);
             }
           }
-          state.lastMasterUpdatedAt = Date.now();
-          saveState();
-          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "tendik" }, fullState: state }); } catch (ePushT) {}
+          triggerSyncOnProfileSaved("tendik", updatedTendik);
           closeSubModal();
           renderDashboard();
           refreshMainMenuCardsByRole();
@@ -13585,8 +14459,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       renderDashboard();
       setTimeout(function () {
         try { checkScheduleAlertsAndNotify(true); } catch (eAlert) {}
+        try { runScheduledWaAnnouncements(); } catch (ePgmInit) {}
         try { syncFromCloud({ silent: true }); } catch (ePullInit) {}
       }, 600);
+      setInterval(function () {
+        try { runScheduledWaAnnouncements(); } catch (ePgmTick) {}
+      }, 60000);
 
       document.addEventListener("visibilitychange", function () {
         if (!document.hidden) {
@@ -13598,6 +14476,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         var btn = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
         if (!btn) return;
         var act = btn.getAttribute("data-action");
+        if (act === "open-kaldik-settings") {
+          uiState.masterTab = "cloud";
+          openModal("dataMaster");
+          return;
+        }
         if (act === "reset-presensi-filter") {
           uiState.presensiDayFilter = "ALL";
           renderModalContent("presensiGuru");
