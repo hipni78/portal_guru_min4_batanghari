@@ -13592,7 +13592,6 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           try { syncFromCloud({ silent: true }); } catch (eVis) {}
         }
       });
-    });
 
       document.addEventListener("click", function (ev) {
         var btn = ev.target && ev.target.closest ? ev.target.closest("[data-action]") : null;
@@ -13627,6 +13626,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         console.error("Init fallback error:", errInit);
       }
 
+    });
   </script>
 </body>
 </html>
