@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.20 • Fix Getter Presensi & Tombol Bersihkan Absen Invalid)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.27 • Fix Nada Bel & Suara Pengingat Waktu)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,7 +226,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.20</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.27</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -437,6 +437,18 @@
     </section>
 
     <!-- TODAY'S TEACHING SCHEDULE ON DASHBOARD -->
+    <section id="pengingatWaktuHomeCard" class="bg-gradient-to-r from-emerald-950 to-emerald-900 text-white rounded-3xl p-3.5 sm:p-4 shadow-sm border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="min-w-0 space-y-0.5">
+        <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">🔔 Pengingat Waktu KBM Hari Ini</p>
+        <p id="homeBellSummaryText" class="text-xs font-bold text-emerald-50 truncate">Masuk: 07:30 • Istirahat 1: 09:15–09:30 • Istirahat 2: 11:50–12:15 • Pulang: 13:25 WIB</p>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" data-action="buka-pengingat-waktu" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">
+          ⏰ Jadwal Masuk, Istirahat & Pulang
+        </button>
+      </div>
+    </section>
+
     <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-200/80 space-y-3">
       <div class="flex items-center justify-between gap-2">
         <div>
@@ -738,11 +750,551 @@
         return isValidGuruAbsRecord(rec) ? rec : null;
       }
 
+      // Standar Kebutuhan Jam Pelajaran (JP/JTM per minggu) Madrasah Ibtidaiyah (KMA 1503 Tahun 2025)
+      var KMA_1503_KELAS_TARGET_MAP = {
+        "1": {
+          tingkat: 1,
+          targetJp: 32,
+          label: "Kelas I (Acuan KMA MIN 4 • 32 JP/Mgg)",
+          mapelTarget: {
+            "Al-Qur'an Hadis": 2,
+            "Akidah Akhlak": 2,
+            "Fiqih": 2,
+            "Bahasa Arab": 2,
+            "Pendidikan Pancasila": 4,
+            "Bahasa Indonesia": 7,
+            "Matematika": 5,
+            "PJOK": 3,
+            "Seni Budaya": 3,
+            "BTQ": 2
+          }
+        },
+        "2": {
+          tingkat: 2,
+          targetJp: 32,
+          label: "Kelas II (Acuan KMA MIN 4 • 32 JP/Mgg)",
+          mapelTarget: {
+            "Al-Qur'an Hadis": 2,
+            "Akidah Akhlak": 2,
+            "Fiqih": 2,
+            "Bahasa Arab": 2,
+            "Pendidikan Pancasila": 4,
+            "Bahasa Indonesia": 8,
+            "Matematika": 5,
+            "PJOK": 3,
+            "Seni Budaya": 2,
+            "BTQ": 2
+          }
+        },
+        "3": {
+          tingkat: 3,
+          targetJp: 40,
+          label: "Kelas III (Acuan KMA MIN 4 • B.Indo 6, IPAS 5 • 40 JP/Mgg)",
+          mapelTarget: {
+            "Al-Qur'an Hadis": 2,
+            "Akidah Akhlak": 2,
+            "Fiqih": 2,
+            "SKI": 2,
+            "Bahasa Arab": 2,
+            "Pendidikan Pancasila": 4,
+            "Bahasa Indonesia": 6,
+            "Matematika": 5,
+            "IPAS": 5,
+            "PJOK": 3,
+            "Seni Budaya": 3,
+            "Bahasa Inggris": 2,
+            "BTQ": 2
+          }
+        },
+        "4": {
+          tingkat: 4,
+          targetJp: 40,
+          label: "Kelas IV (Acuan KMA MIN 4 • B.Indo 6, IPAS 5 • 40 JP/Mgg)",
+          mapelTarget: {
+            "Al-Qur'an Hadis": 2,
+            "Akidah Akhlak": 2,
+            "Fiqih": 2,
+            "SKI": 2,
+            "Bahasa Arab": 2,
+            "Pendidikan Pancasila": 4,
+            "Bahasa Indonesia": 6,
+            "Matematika": 5,
+            "IPAS": 5,
+            "PJOK": 3,
+            "Seni Budaya": 3,
+            "Bahasa Inggris": 2,
+            "BTQ": 2
+          }
+        },
+        "5": {
+          tingkat: 5,
+          targetJp: 40,
+          label: "Kelas V (Acuan KMA MIN 4 • B.Indo 6, IPAS 5 • 40 JP/Mgg)",
+          mapelTarget: {
+            "Al-Qur'an Hadis": 2,
+            "Akidah Akhlak": 2,
+            "Fiqih": 2,
+            "SKI": 2,
+            "Bahasa Arab": 2,
+            "Pendidikan Pancasila": 4,
+            "Bahasa Indonesia": 6,
+            "Matematika": 5,
+            "IPAS": 5,
+            "PJOK": 3,
+            "Seni Budaya": 3,
+            "Bahasa Inggris": 2,
+            "BTQ": 2
+          }
+        },
+        "6": {
+          tingkat: 6,
+          targetJp: 38,
+          label: "Kelas VI (Acuan KMA MIN 4 • B.Indo 6, IPAS 5 • 38 JP/Mgg)",
+          mapelTarget: {
+            "Al-Qur'an Hadis": 2,
+            "Akidah Akhlak": 2,
+            "Fiqih": 2,
+            "SKI": 2,
+            "Bahasa Arab": 2,
+            "Pendidikan Pancasila": 4,
+            "Bahasa Indonesia": 6,
+            "Matematika": 5,
+            "IPAS": 5,
+            "PJOK": 3,
+            "Seni Budaya": 3,
+            "Bahasa Inggris": 2,
+            "BTQ": 2
+          }
+        }
+      };
+
+      function getKmaTargetForKelas(kelasCode) {
+        var cleanKls = String(kelasCode || "1A").trim().toUpperCase();
+        var gradeChar = cleanKls.replace(/[^0-9]/g, "").slice(0, 1) || "1";
+        var spec = KMA_1503_KELAS_TARGET_MAP[gradeChar] || KMA_1503_KELAS_TARGET_MAP["1"];
+        var customTarget = (state && state.kmaKelasTargetOverrides && typeof state.kmaKelasTargetOverrides === "object")
+          ? parseInt(state.kmaKelasTargetOverrides[cleanKls], 10)
+          : NaN;
+        var targetJp = (!isNaN(customTarget) && customTarget > 0) ? customTarget : spec.targetJp;
+        return {
+          kelas: cleanKls,
+          tingkat: spec.tingkat,
+          targetJp: targetJp,
+          defaultTargetJp: spec.targetJp,
+          label: spec.label,
+          mapelTarget: spec.mapelTarget || {}
+        };
+      }
+
+      function auditKelasJamKma(kelasCode, itemsList) {
+        var spec = getKmaTargetForKelas(kelasCode);
+        var actualJp = 0;
+        var mapelActual = {};
+        (itemsList || []).forEach(function (j) {
+          var jtmVal = parseInt(j.jtm, 10) || 0;
+          actualJp += jtmVal;
+          var mp = String(j.mapel || "").trim();
+          if (mp) {
+            mapelActual[mp] = (mapelActual[mp] || 0) + jtmVal;
+          }
+        });
+        var selisih = actualJp - spec.targetJp;
+        var status = "SESUAI";
+        var statusLabel = "Sesuai KMA (" + actualJp + "/" + spec.targetJp + " JP)";
+        if (selisih < 0) {
+          status = "KURANG";
+          statusLabel = "Kurang " + Math.abs(selisih) + " JP (" + actualJp + "/" + spec.targetJp + " JP)";
+        } else if (selisih > 0) {
+          status = "LEBIH";
+          statusLabel = "Kelebihan +" + selisih + " JP (" + actualJp + "/" + spec.targetJp + " JP)";
+        }
+
+        var mapelAudit = [];
+        var allMapelNames = {};
+        Object.keys(spec.mapelTarget || {}).forEach(function (m) { allMapelNames[m] = true; });
+        Object.keys(mapelActual).forEach(function (m) { allMapelNames[m] = true; });
+        Object.keys(allMapelNames).sort().forEach(function (m) {
+          var tJp = (spec.mapelTarget && spec.mapelTarget[m]) ? spec.mapelTarget[m] : 0;
+          var aJp = mapelActual[m] || 0;
+          var diffM = aJp - tJp;
+          mapelAudit.push({
+            mapel: m,
+            actualJp: aJp,
+            targetJp: tJp,
+            selisih: diffM,
+            status: diffM < 0 ? "KURANG" : (diffM > 0 ? "LEBIH" : "SESUAI")
+          });
+        });
+
+        return {
+          kelas: spec.kelas,
+          tingkat: spec.tingkat,
+          label: spec.label,
+          actualJp: actualJp,
+          targetJp: spec.targetJp,
+          defaultTargetJp: spec.defaultTargetJp,
+          selisih: selisih,
+          status: status,
+          statusLabel: statusLabel,
+          mapelAudit: mapelAudit
+        };
+      }
+
+      function hhmmToMinutes(hhmm) {
+        var parts = String(hhmm || "07:30").split(":");
+        var h = parseInt(parts[0], 10);
+        var m = parseInt(parts[1], 10);
+        if (isNaN(h) || isNaN(m)) return 450;
+        return (h * 60) + m;
+      }
+
+      function minutesToHhmm(totalMin) {
+        var norm = ((totalMin % 1440) + 1440) % 1440;
+        var h = Math.floor(norm / 60);
+        var m = norm % 60;
+        return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+      }
+
+      function getDailyBellTimeline(dayName) {
+        var dName = dayName || getDayNameIndo(getTodayISO());
+        if (HARI_LIST.indexOf(dName) === -1) {
+          return {
+            isKbm: false,
+            dayName: dName,
+            masukStr: "-",
+            istirahat1Str: "-",
+            istirahat2Str: "-",
+            pulangStr: "-",
+            events: []
+          };
+        }
+
+        var cfg = (state && state.jamConfig) ? state.jamConfig : {};
+        var startMin = hhmmToMinutes(cfg.jamMulai || "07:30");
+        var dur = parseInt(cfg.durasiMenit, 10) || 35;
+        var ist1After = parseInt(cfg.istirahat1SetelahJam, 10) || 3;
+        var ist1Dur = parseInt(cfg.istirahat1Durasi, 10) || 15;
+        var ist2After = parseInt(cfg.istirahat2SetelahJam, 10) || 7;
+        var ist2Dur = parseInt(cfg.istirahat2Durasi, 10) || 25;
+
+        var maxJamHari = 8;
+        if (state && Array.isArray(state.jadwalList)) {
+          state.jadwalList.forEach(function (j) {
+            if (j.hari === dName) {
+              var endJ = (parseInt(j.jamKeMulai, 10) || 1) + ((parseInt(j.jtm, 10) || 1) - 1);
+              if (endJ > maxJamHari) maxJamHari = endJ;
+            }
+          });
+        }
+        if (dName === "Jumat" && maxJamHari > 6) maxJamHari = 6;
+
+        var curMin = startMin;
+        var events = [];
+        var masukStr = minutesToHhmm(startMin);
+        var istirahat1Str = "-";
+        var istirahat2Str = "-";
+        var pulangStr = minutesToHhmm(startMin);
+
+        events.push({
+          id: "MASUK",
+          timeStr: masukStr,
+          title: "Waktu Masuk Pelajaran",
+          desc: "Bel masuk KBM & persiapan pembelajaran hari " + dName + " (" + masukStr + " WIB)"
+        });
+
+        for (var jp = 1; jp <= maxJamHari; jp++) {
+          var jpStart = curMin;
+          var jpEnd = jpStart + dur;
+          pulangStr = minutesToHhmm(jpEnd);
+          curMin = jpEnd;
+
+          if (jp === ist1After && ist1Dur > 0) {
+            var r1Start = curMin;
+            var r1End = r1Start + ist1Dur;
+            istirahat1Str = minutesToHhmm(r1Start) + " - " + minutesToHhmm(r1End);
+            events.push({
+              id: "ISTIRAHAT_1",
+              timeStr: minutesToHhmm(r1Start),
+              endStr: minutesToHhmm(r1End),
+              title: "Waktu Istirahat Ke-1",
+              desc: "Istirahat 1 (" + minutesToHhmm(r1Start) + " – " + minutesToHhmm(r1End) + " WIB, durasi " + ist1Dur + " menit)"
+            });
+            curMin = r1End;
+          }
+
+          if (jp === ist2After && ist2Dur > 0 && jp < maxJamHari) {
+            var r2Start = curMin;
+            var r2End = r2Start + ist2Dur;
+            istirahat2Str = minutesToHhmm(r2Start) + " - " + minutesToHhmm(r2End);
+            events.push({
+              id: "ISTIRAHAT_2",
+              timeStr: minutesToHhmm(r2Start),
+              endStr: minutesToHhmm(r2End),
+              title: "Waktu Istirahat Ke-2",
+              desc: "Istirahat 2 (" + minutesToHhmm(r2Start) + " – " + minutesToHhmm(r2End) + " WIB, durasi " + ist2Dur + " menit)"
+            });
+            curMin = r2End;
+          }
+        }
+
+        pulangStr = minutesToHhmm(curMin);
+        events.push({
+          id: "PULANG",
+          timeStr: pulangStr,
+          title: "Waktu Pulang Sekolah",
+          desc: "Akhir KBM hari " + dName + " & kepulangan siswa (" + pulangStr + " WIB)"
+        });
+
+        return {
+          isKbm: true,
+          dayName: dName,
+          masukStr: masukStr,
+          istirahat1Str: istirahat1Str,
+          istirahat2Str: istirahat2Str,
+          pulangStr: pulangStr,
+          events: events
+        };
+      }
+
+            function buildChimeWavDataUri() {
+        var sampleRate = 22050;
+        var durationSec = 0.75;
+        var numSamples = Math.floor(sampleRate * durationSec);
+        var dataSize = numSamples * 2;
+        var buf = new ArrayBuffer(44 + dataSize);
+        var view = new DataView(buf);
+
+        function writeStr(offset, str) {
+          for (var i = 0; i < str.length; i++) {
+            view.setUint8(offset + i, str.charCodeAt(i));
+          }
+        }
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, dataSize, true);
+
+        var tones = [
+          { start: 0.00, end: 0.22, freq: 659.25 },
+          { start: 0.24, end: 0.46, freq: 783.99 },
+          { start: 0.48, end: 0.74, freq: 1046.50 }
+        ];
+
+        for (var n = 0; n < numSamples; n++) {
+          var t = n / sampleRate;
+          var sample = 0;
+          for (var k = 0; k < tones.length; k++) {
+            var tn = tones[k];
+            if (t >= tn.start && t <= tn.end) {
+              var localT = t - tn.start;
+              var localDur = tn.end - tn.start;
+              var env = Math.sin(Math.min(1, localT / 0.02) * (Math.PI / 2)) * Math.max(0, 1 - (localT / localDur));
+              sample += Math.sin(2 * Math.PI * tn.freq * t) * env * 0.55;
+            }
+          }
+          sample = Math.max(-1, Math.min(1, sample));
+          view.setInt16(44 + n * 2, sample * 32767, true);
+        }
+
+        var bytes = new Uint8Array(buf);
+        var binStr = "";
+        for (var j = 0; j < bytes.length; j++) {
+          binStr += String.fromCharCode(bytes[j]);
+        }
+        return "data:audio/wav;base64," + btoa(binStr);
+      }
+
+      var CHIME_WAV_DATA_URI = buildChimeWavDataUri();
+
+      function playReminderChimeAndVoice(spokenText) {
+        if (!state || !state.pengingatWaktu) return;
+        var playedAudio = false;
+
+        if (state.pengingatWaktu.soundEnabled !== false) {
+          try {
+            var audioEl = new Audio(CHIME_WAV_DATA_URI);
+            audioEl.volume = 0.9;
+            var pAud = audioEl.play();
+            if (pAud && typeof pAud.then === "function") {
+              pAud.then(function () { playedAudio = true; }).catch(function () {});
+            } else {
+              playedAudio = true;
+            }
+          } catch (eHtmlAud) {}
+
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              if (!window.__min4BellCtx || window.__min4BellCtx.state === "closed") {
+                window.__min4BellCtx = new AC();
+              }
+              var ctx = window.__min4BellCtx;
+              var runNotes = function () {
+                var notes = [659.25, 783.99, 1046.5];
+                notes.forEach(function (freq, idx) {
+                  var osc = ctx.createOscillator();
+                  var gain = ctx.createGain();
+                  osc.type = "sine";
+                  osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.22);
+                  gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.22);
+                  gain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + idx * 0.22 + 0.03);
+                  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.22 + 0.21);
+                  osc.connect(gain);
+                  gain.connect(ctx.destination);
+                  osc.start(ctx.currentTime + idx * 0.22);
+                  osc.stop(ctx.currentTime + idx * 0.22 + 0.22);
+                });
+              };
+              if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+                ctx.resume().then(runNotes).catch(function () {});
+              } else {
+                runNotes();
+              }
+            }
+          } catch (eAud) {}
+        }
+
+        if (state.pengingatWaktu.voiceEnabled !== false && spokenText && "speechSynthesis" in window) {
+          try {
+            var speakNow = function () {
+              try {
+                window.speechSynthesis.cancel();
+                var utter = new SpeechSynthesisUtterance(spokenText);
+                utter.lang = "id-ID";
+                utter.volume = 1.0;
+                utter.rate = 0.96;
+                var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+                if (voices && voices.length) {
+                  var idVoice = voices.find(function (v) { return /^id(-|_|$)/i.test(v.lang || ""); });
+                  if (idVoice) utter.voice = idVoice;
+                }
+                window.speechSynthesis.speak(utter);
+              } catch (eSpkInner) {}
+            };
+            var existingVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            if (!existingVoices || !existingVoices.length) {
+              setTimeout(speakNow, 180);
+            } else {
+              setTimeout(speakNow, playedAudio ? 450 : 80);
+            }
+          } catch (eSpk) {}
+        }
+      }
+
+            function checkDailyBellReminders(forceTestEvent) {
+        if (!state) return;
+        if (!state.pengingatWaktu || typeof state.pengingatWaktu !== "object") {
+          state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true, lastTriggeredKey: "" };
+        }
+        var todayIso = getTodayISO();
+        var dayName = getDayNameIndo(todayIso);
+        var timeline = getDailyBellTimeline(dayName);
+
+        if (forceTestEvent) {
+          var testTl = timeline.isKbm ? timeline : getDailyBellTimeline("Senin");
+          var sampleEv = (testTl.events && testTl.events[0]) || {
+            title: "Waktu Masuk Pelajaran",
+            timeStr: (state.jamConfig && state.jamConfig.jamMulai) || "07:30",
+            desc: "Pengingat waktu masuk pelajaran, istirahat, dan pulang MIN 4 Batang Hari"
+          };
+          showToast("🔔 " + sampleEv.title + " (" + sampleEv.timeStr + " WIB) — " + sampleEv.desc, "info");
+          playReminderChimeAndVoice(sampleEv.title + " pukul " + sampleEv.timeStr + " WIB.");
+          return;
+        }
+
+        if (!timeline.isKbm) return;
+        var evList = timeline.events || [];
+        if (!evList.length) return;
+
+        if (state.pengingatWaktu.enabled === false) return;
+        var nowHm = getNowHHMM();
+        for (var i = 0; i < evList.length; i++) {
+          var ev = evList[i];
+          if (ev.timeStr === nowHm) {
+            var trigKey = todayIso + "_" + ev.id + "_" + nowHm;
+            if (state.pengingatWaktu.lastTriggeredKey !== trigKey) {
+              state.pengingatWaktu.lastTriggeredKey = trigKey;
+              saveState();
+              showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
+              playReminderChimeAndVoice(ev.title + " pukul " + ev.timeStr + " WIB.");
+            }
+          }
+        }
+      }
+
       function formatRecTimeSuffix(rec) {
         if (!rec || !rec.waktu) return "";
         var w = String(rec.waktu).trim();
         if (!w || w === "-") return "";
         return " (" + esc(w) + ")";
+      }
+
+      function openPengingatWaktuSubModal() {
+        var todayIso = getTodayISO();
+        var dayName = getDayNameIndo(todayIso);
+        var tl = getDailyBellTimeline(dayName);
+        var pw = (state && state.pengingatWaktu) ? state.pengingatWaktu : { enabled: true, soundEnabled: true, voiceEnabled: true };
+
+        var html = '' +
+          '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
+            '<div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">' +
+              '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Masuk Pelajaran</p>' +
+              '<p class="text-sm font-black text-emerald-950 mt-0.5">' + esc(tl.masukStr) + ' WIB</p>' +
+            '</div>' +
+            '<div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">' +
+              '<p class="text-[10px] font-extrabold uppercase text-amber-900">Istirahat 1</p>' +
+              '<p class="text-xs font-black text-amber-950 mt-1">' + esc(tl.istirahat1Str) + '</p>' +
+            '</div>' +
+            '<div class="p-2.5 rounded-2xl bg-sky-50 border border-sky-200">' +
+              '<p class="text-[10px] font-extrabold uppercase text-sky-900">Istirahat 2</p>' +
+              '<p class="text-xs font-black text-sky-950 mt-1">' + esc(tl.istirahat2Str) + '</p>' +
+            '</div>' +
+            '<div class="p-2.5 rounded-2xl bg-rose-50 border border-rose-200">' +
+              '<p class="text-[10px] font-extrabold uppercase text-rose-900">Pulang Sekolah</p>' +
+              '<p class="text-sm font-black text-rose-950 mt-0.5">' + esc(tl.pulangStr) + ' WIB</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" data-action="toggle-pengingat-aktif" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ' + (pw.enabled !== false ? 'bg-emerald-800 text-white' : 'bg-slate-200 text-slate-700') + '">' +
+                (pw.enabled !== false ? '🔔 Auto-Ingat: ON' : '🔕 Auto-Ingat: OFF') +
+              '</button>' +
+              '<button type="button" data-action="toggle-suara-pengingat" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ' + (pw.soundEnabled !== false ? 'bg-amber-400 text-emerald-950' : 'bg-slate-200 text-slate-700') + '">' +
+                (pw.soundEnabled !== false ? '🎵 Nada Bel: ON' : '🔇 Nada Bel: OFF') +
+              '</button>' +
+              '<button type="button" data-action="toggle-suara-tts-pengingat" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ' + (pw.voiceEnabled !== false ? 'bg-sky-800 text-white' : 'bg-slate-200 text-slate-700') + '">' +
+                (pw.voiceEnabled !== false ? '🗣️ Suara: ON' : '🤐 Suara: OFF') +
+              '</button>' +
+            '</div>' +
+            '<button type="button" data-action="tes-bunyi-pengingat" class="px-3 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-amber-300 text-xs font-extrabold">' +
+              '▶ Tes Pengingat' +
+            '</button>' +
+          '</div>' +
+          '<div class="space-y-2">' +
+            '<p class="text-xs font-black text-slate-800 uppercase">Daftar Waktu Penting (' + esc(dayName) + ')</p>' +
+            (tl.events && tl.events.length
+              ? tl.events.map(function (ev, idx) {
+                  return '<div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">' +
+                    '<div>' +
+                      '<p class="text-xs font-black text-slate-900">' + (idx + 1) + '. ' + esc(ev.title) + '</p>' +
+                      '<p class="text-[11px] font-semibold text-slate-600">' + esc(ev.desc) + '</p>' +
+                    '</div>' +
+                    '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-950 font-mono text-xs font-black shrink-0">' + esc(ev.timeStr) + ' WIB</span>' +
+                  '</div>';
+                }).join("")
+              : '<p class="text-xs text-slate-500">Tidak ada jadwal KBM reguler pada hari ' + esc(dayName) + '.</p>') +
+          '</div>';
+
+        openSubModal("Pengingat Waktu Masuk, Istirahat & Pulang", "Acuan Jam KBM MIN 4 Batang Hari • " + dayName, html);
       }
 
       function esc(str) {
@@ -4462,6 +5014,13 @@
             kaldikLiburMulai: "2026-12-21",
             kaldikLiburSelesai: "2027-01-03",
             gasUrl: DEFAULT_GAS_URL
+          },
+          kmaKelasTargetOverrides: {},
+          pengingatWaktu: {
+            enabled: true,
+            soundEnabled: true,
+            voiceEnabled: true,
+            lastTriggeredKey: ""
           },
           jamConfig: {
             jamMulai: "07:30",
@@ -9137,6 +9696,9 @@
         pantauTab: "guru",
         pantauDate: clampToKbmDayIso(getTodayISO()),
         pantauKelas: "ALL",
+        cekKmaKelasOpen: false,
+        cekKmaAllRombel: false,
+        pengingatWaktuOpen: false,
         pantauGuruFilter: "ALL",
         rdmKelas: "6A",
         rdmMapel: "Fiqih",
@@ -10618,11 +11180,24 @@
         syncAutoCurrentDateIfRolledOver(false);
         if (now.getSeconds() === 0 || now.getSeconds() === 30) {
           checkScheduleAlertsAndNotify(false);
+          checkDailyBellReminders(false);
         }
       }
 
       function renderDashboard() {
         ensureKamadInState();
+        var bellSumEl = document.getElementById("homeBellSummaryText");
+        if (bellSumEl) {
+          var tlNow = getDailyBellTimeline(getDayNameIndo(getTodayISO()));
+          if (!tlNow.isKbm) {
+            bellSumEl.textContent = "Hari ini (" + tlNow.dayName + ") libur KBM rutin • Acuan Senin–Jumat aktif";
+          } else {
+            bellSumEl.textContent = "Masuk: " + tlNow.masukStr +
+              " • Istirahat 1: " + tlNow.istirahat1Str +
+              (tlNow.istirahat2Str !== "-" ? (" • Istirahat 2: " + tlNow.istirahat2Str) : "") +
+              " • Pulang: " + tlNow.pulangStr + " WIB";
+          }
+        }
         var sel = document.getElementById("headerActivePtkSelect");
         if (sel) {
           var allPtkItems = getAllPtk().slice();
@@ -11674,17 +12249,26 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         if (modalId === "jadwalKelas") {
+          var roleKls = getRoleKeyOfPtk(activePtk);
+          var isPimpinanKls = (roleKls === "WAKAKUR" || roleKls === "KEPALA");
           var waliRombel = getWaliKelasOfActive(activePtk);
-          if (!waliRombel) {
-            waliRombel = uiState.presensiKelas && uiState.presensiKelas !== "ALL" ? uiState.presensiKelas : "1A";
+          var selectedRombel = (uiState.jadwalKelasRombel && ROMBEL_LIST.indexOf(uiState.jadwalKelasRombel) !== -1)
+            ? uiState.jadwalKelasRombel
+            : (waliRombel || (uiState.presensiKelas && uiState.presensiKelas !== "ALL" ? uiState.presensiKelas : "1A"));
+          if (!isPimpinanKls && waliRombel) {
+            selectedRombel = waliRombel;
           }
 
           var fDayKls = uiState.presensiDayFilter === "TODAY" ? "ALL" : (uiState.presensiDayFilter || "ALL");
-          titleEl.textContent = "Jadwal Kelas " + waliRombel;
-          subEl.textContent = "Jadwal Pelajaran Rombel " + waliRombel + " • Wali Kelas: " + activePtk.nama;
+          titleEl.textContent = "Jadwal Kelas " + selectedRombel;
+          subEl.textContent = "Jadwal Pelajaran Rombel " + selectedRombel + " • Standar Beban Belajar KMA 1503 Tahun 2025";
 
-          var klsItems = state.jadwalList.filter(function (j) {
-            if (j.kelas !== waliRombel) return false;
+          var allWeekKelasItems = state.jadwalList.filter(function (j) {
+            return j.kelas === selectedRombel;
+          });
+          var auditSel = auditKelasJamKma(selectedRombel, allWeekKelasItems);
+
+          var klsItems = allWeekKelasItems.filter(function (j) {
             if (fDayKls !== "ALL" && j.hari !== fDayKls) return false;
             return true;
           });
@@ -11697,20 +12281,45 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var totalKlsJtm = 0;
           klsItems.forEach(function (j) { totalKlsJtm += (parseInt(j.jtm, 10) || 0); });
 
+          var statusBadgeCls = "bg-emerald-100 text-emerald-900 border-emerald-300";
+          var statusIcon = "✅";
+          if (auditSel.status === "KURANG") {
+            statusBadgeCls = "bg-rose-100 text-rose-900 border-rose-300";
+            statusIcon = "⚠️";
+          } else if (auditSel.status === "LEBIH") {
+            statusBadgeCls = "bg-amber-100 text-amber-950 border-amber-300";
+            statusIcon = "➕";
+          }
+
           var klsHtml = '' +
-            '<div class="grid grid-cols-2 gap-2.5 text-center">' +
+            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">' +
               '<div class="p-3 rounded-2xl bg-sky-50 border border-sky-200">' +
-                '<p class="text-[10px] font-extrabold uppercase text-sky-800">Rombel Wali Kelas</p>' +
-                '<p class="text-base font-black text-sky-950">Kelas ' + esc(waliRombel) + '</p>' +
+                '<p class="text-[10px] font-extrabold uppercase text-sky-800">Rombel Aktif</p>' +
+                '<p class="text-base font-black text-sky-950">Kelas ' + esc(selectedRombel) + '</p>' +
+                '<p class="text-[10px] font-semibold text-sky-700">' + esc(auditSel.label) + '</p>' +
               '</div>' +
               '<div class="p-3 rounded-2xl bg-amber-50 border border-amber-200">' +
-                '<p class="text-[10px] font-extrabold uppercase text-amber-900">Jumlah Jam Rombel</p>' +
-                '<p class="text-base font-black text-amber-950">' + klsItems.length + ' Blok (' + totalKlsJtm + ' JTM)</p>' +
+                '<p class="text-[10px] font-extrabold uppercase text-amber-900">JTM Rombel / Minggu</p>' +
+                '<p class="text-base font-black text-amber-950">' + auditSel.actualJp + ' / ' + auditSel.targetJp + ' JP</p>' +
+                '<p class="text-[10px] font-semibold text-amber-800">Tampil: ' + klsItems.length + ' Blok (' + totalKlsJtm + ' JTM)</p>' +
+              '</div>' +
+              '<div class="p-3 rounded-2xl border ' + statusBadgeCls + '">' +
+                '<p class="text-[10px] font-extrabold uppercase opacity-80">Status KMA</p>' +
+                '<p class="text-sm font-black mt-0.5">' + statusIcon + ' ' + esc(auditSel.statusLabel) + '</p>' +
+                '<p class="text-[10px] font-bold opacity-85">' + (auditSel.selisih === 0 ? "Pas sesuai KMA" : (auditSel.selisih < 0 ? "Kurang " + Math.abs(auditSel.selisih) + " JP" : "Lebih +" + auditSel.selisih + " JP")) + '</p>' +
               '</div>' +
             '</div>' +
             '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">' +
-              '<div class="flex items-center gap-2">' +
-                '<label class="text-xs font-extrabold text-slate-700">Filter Hari:</label>' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                (isPimpinanKls
+                  ? ('<label class="text-xs font-extrabold text-slate-700">Rombel:</label>' +
+                     '<select id="selectJadwalKelasRombel" class="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-extrabold text-sky-950">' +
+                       ROMBEL_LIST.map(function (rb) {
+                         return '<option value="' + rb + '"' + (rb === selectedRombel ? " selected" : "") + '>Kelas ' + rb + '</option>';
+                       }).join("") +
+                     '</select>')
+                  : '') +
+                '<label class="text-xs font-extrabold text-slate-700">Hari:</label>' +
                 '<select id="selectPresensiDayFilter" class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold">' +
                   '<option value="ALL"' + (fDayKls === "ALL" ? " selected" : "") + '>Semua Hari (Senin - Jumat)</option>' +
                   HARI_LIST.slice(0, 5).map(function (h) {
@@ -11718,8 +12327,185 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   }).join("") +
                 '</select>' +
               '</div>' +
-              '<span class="text-xs font-extrabold text-sky-900">Wali Kelas: ' + esc(activePtk.nama) + '</span>' +
-            '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" data-action="cek-kma-kelas" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold shadow-xs">' +
+                  (uiState.cekKmaKelasOpen ? "✕ Tutup Cek Jam KMA" : "⚖️ Cek Kurang / Kelebihan Jam") +
+                '</button>' +
+                (isPimpinanKls
+                  ? ('<button type="button" data-action="cek-kma-17-rombel" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">' +
+                       (uiState.cekKmaAllRombel ? "✕ Tutup 17 Rombel" : "📊 Cek 17 Rombel") +
+                     '</button>')
+                  : '') +
+              '</div>' +
+            '</div>';
+
+          if (uiState.cekKmaKelasOpen) {
+            var diffAbs = Math.abs(auditSel.selisih);
+            var ringkasText = auditSel.selisih < 0
+              ? ("Kelas " + selectedRombel + " <b>KURANG " + diffAbs + " JP</b> dari standar KMA (" + auditSel.actualJp + " JP terpasang vs " + auditSel.targetJp + " JP kebutuhan KMA).")
+              : (auditSel.selisih > 0
+                  ? ("Kelas " + selectedRombel + " <b>KELEBIHAN +" + diffAbs + " JP</b> dari standar KMA (" + auditSel.actualJp + " JP terpasang vs " + auditSel.targetJp + " JP kebutuhan KMA).")
+                  : ("Kelas " + selectedRombel + " <b>SUDAH SESUAI</b> standar KMA (" + auditSel.actualJp + " / " + auditSel.targetJp + " JP)."));
+
+            var mapelLebihList = auditSel.mapelAudit.filter(function (ma) { return ma.selisih > 0; });
+            var mapelKurangList = auditSel.mapelAudit.filter(function (ma) { return ma.selisih < 0; });
+            var mapelSelisihRows = auditSel.mapelAudit.filter(function (ma) { return ma.selisih !== 0; });
+
+            var detailKelebihanHtml = mapelLebihList.length
+              ? mapelLebihList.map(function (x) {
+                  return '<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 font-extrabold text-[11px] mr-1 mb-1">▲ ' +
+                    esc(x.mapel) + ': +' + x.selisih + ' JP (' + x.actualJp + ' vs ' + x.targetJp + ' JP)</span>';
+                }).join("")
+              : '<span class="text-[11px] font-semibold text-slate-500">Tidak ada mapel yang kelebihan JP.</span>';
+
+            var detailKurangHtml = mapelKurangList.length
+              ? mapelKurangList.map(function (x) {
+                  return '<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 font-extrabold text-[11px] mr-1 mb-1">▼ ' +
+                    esc(x.mapel) + ': -' + Math.abs(x.selisih) + ' JP (' + x.actualJp + ' vs ' + x.targetJp + ' JP)</span>';
+                }).join("")
+              : '<span class="text-[11px] font-semibold text-slate-500">Tidak ada mapel yang kekurangan JP.</span>';
+
+            klsHtml += '' +
+              '<div class="p-3.5 rounded-2xl border-2 border-emerald-700/30 bg-emerald-50/50 space-y-3">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<div>' +
+                    '<p class="text-xs font-black text-emerald-950 uppercase">Hasil Pengecekan Jam Pelajaran — Kelas ' + esc(selectedRombel) + ' (KMA 1503/2025)</p>' +
+                    '<p class="text-xs font-semibold text-slate-700 mt-0.5">' + ringkasText + '</p>' +
+                  '</div>' +
+                  '<div class="flex items-center gap-1.5">' +
+                    '<label class="text-[11px] font-extrabold text-slate-700">Target JP Rombel:</label>' +
+                    '<input type="number" id="inputTargetJpKelas" min="1" max="60" value="' + auditSel.targetJp + '" class="w-16 rounded-xl border border-slate-300 bg-white px-2 py-1 text-xs font-black text-center" />' +
+                    '<button type="button" data-action="simpan-target-jp-kelas" class="px-2.5 py-1 rounded-xl bg-sky-800 hover:bg-sky-900 text-white text-[11px] font-extrabold">Simpan Target</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">' +
+                  '<div class="p-2.5 rounded-xl bg-white border border-amber-200">' +
+                    '<p class="text-[10px] font-black uppercase text-amber-900 mb-1">Rincian Kelebihan JP per Mapel</p>' +
+                    '<div class="flex flex-wrap">' + detailKelebihanHtml + '</div>' +
+                  '</div>' +
+                  '<div class="p-2.5 rounded-xl bg-white border border-rose-200">' +
+                    '<p class="text-[10px] font-black uppercase text-rose-900 mb-1">Rincian Kekurangan JP per Mapel</p>' +
+                    '<div class="flex flex-wrap">' + detailKurangHtml + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">' +
+                  '<table class="w-full text-left border-collapse text-xs">' +
+                    '<thead class="bg-emerald-900 text-white">' +
+                      '<tr>' +
+                        '<th class="p-2">Mata Pelajaran</th>' +
+                        '<th class="p-2 text-center">Terjadwal</th>' +
+                        '<th class="p-2 text-center">Acuan KMA</th>' +
+                        '<th class="p-2 text-center">Selisih</th>' +
+                        '<th class="p-2 text-center">Status</th>' +
+                      '</tr>' +
+                    '</thead>' +
+                    '<tbody class="divide-y divide-slate-200">' +
+                      auditSel.mapelAudit.map(function (ma) {
+                        var stCls = "text-emerald-800 bg-emerald-50";
+                        var stTxt = "Pas";
+                        var diffTxt = "0";
+                        if (ma.selisih < 0) {
+                          stCls = "text-rose-800 bg-rose-50 font-extrabold";
+                          stTxt = "Kurang " + Math.abs(ma.selisih) + " JP";
+                          diffTxt = "-" + Math.abs(ma.selisih);
+                        } else if (ma.selisih > 0) {
+                          stCls = "text-amber-900 bg-amber-50 font-extrabold";
+                          stTxt = "Lebih +" + ma.selisih + " JP";
+                          diffTxt = "+" + ma.selisih;
+                        }
+                        return '<tr>' +
+                          '<td class="p-2 font-bold text-slate-800">' + esc(ma.mapel) + '</td>' +
+                          '<td class="p-2 text-center font-extrabold text-slate-900">' + ma.actualJp + ' JP</td>' +
+                          '<td class="p-2 text-center font-semibold text-slate-600">' + ma.targetJp + ' JP</td>' +
+                          '<td class="p-2 text-center font-mono font-extrabold">' + diffTxt + '</td>' +
+                          '<td class="p-2 text-center"><span class="px-2 py-0.5 rounded-md text-[10px] ' + stCls + '">' + stTxt + '</span></td>' +
+                        '</tr>';
+                      }).join("") +
+                    '</tbody>' +
+                  '</table>' +
+                '</div>' +
+                (mapelSelisihRows.length
+                  ? ('<div class="p-2.5 rounded-xl bg-white border border-slate-200 space-y-2">' +
+                       '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                         '<p class="text-[11px] font-extrabold text-slate-800">⚡ Solusi Cepat Perbaikan Mapel (Kelas ' + esc(selectedRombel) + '):</p>' +
+                         '<div class="flex flex-wrap items-center gap-1.5">' +
+                           (auditSel.selisih !== 0
+                             ? ('<button type="button" data-action="samakan-target-jp-kelas" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[10px] font-extrabold">🎯 Samakan Target ke ' + auditSel.actualJp + ' JP</button>')
+                             : '') +
+                           '<button type="button" data-action="buka-editor-rombel-kma" class="px-2.5 py-1 rounded-lg bg-sky-800 hover:bg-sky-900 text-white text-[10px] font-extrabold">✏️ Buka Edit Jadwal ' + esc(selectedRombel) + '</button>' +
+                         '</div>' +
+                       '</div>' +
+                       '<ul class="list-disc pl-4 space-y-1 text-[11px] font-semibold text-slate-700">' +
+                         mapelSelisihRows.map(function (x) {
+                           if (x.selisih < 0) {
+                             var needAdd = Math.abs(x.selisih);
+                             return '<li><b>' + esc(x.mapel) + '</b> kurang <b>' + needAdd + ' JP</b> (' + x.actualJp + '/' + x.targetJp + ' JP) → <i>Tambah ' + needAdd + ' JP pada blok ' + esc(x.mapel) + ' kelas ' + esc(selectedRombel) + ' atau buat blok baru ' + needAdd + ' JP.</i></li>';
+                           } else {
+                             return '<li><b>' + esc(x.mapel) + '</b> lebih <b>+' + x.selisih + ' JP</b> (' + x.actualJp + '/' + x.targetJp + ' JP) → <i>Kurangi ' + x.selisih + ' JP pada blok ' + esc(x.mapel) + ' kelas ' + esc(selectedRombel) + ' atau alihkan ke mapel/kelas yang kurang.</i></li>';
+                           }
+                         }).join("") +
+                       '</ul>' +
+                     '</div>')
+                  : '<p class="text-[11px] font-bold text-emerald-800">Seluruh mata pelajaran pada kelas ini selaras dengan acuan KMA.</p>') +
+              '</div>';
+          }
+
+          if (uiState.cekKmaAllRombel && isPimpinanKls) {
+            var allRombelAudits = ROMBEL_LIST.map(function (rb) {
+              var itemsRb = state.jadwalList.filter(function (j) { return j.kelas === rb; });
+              return auditKelasJamKma(rb, itemsRb);
+            });
+            var cntKurang = allRombelAudits.filter(function (a) { return a.status === "KURANG"; }).length;
+            var cntLebih = allRombelAudits.filter(function (a) { return a.status === "LEBIH"; }).length;
+            var cntPas = allRombelAudits.filter(function (a) { return a.status === "SESUAI"; }).length;
+
+            klsHtml += '' +
+              '<div class="p-3.5 rounded-2xl border-2 border-amber-500/40 bg-amber-50/40 space-y-2.5">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<p class="text-xs font-black text-slate-900 uppercase">Rekap Kurang & Kelebihan Jam 17 Rombel (KMA 1503/2025)</p>' +
+                  '<div class="flex items-center gap-1.5 text-[11px] font-extrabold">' +
+                    '<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900">Kurang: ' + cntKurang + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-950">Lebih: ' + cntLebih + '</span>' +
+                    '<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900">Sesuai: ' + cntPas + '</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">' +
+                  '<table class="w-full text-left border-collapse text-xs">' +
+                    '<thead class="bg-slate-800 text-white">' +
+                      '<tr>' +
+                        '<th class="p-2 text-center">Kelas</th>' +
+                        '<th class="p-2 text-center">Terjadwal</th>' +
+                        '<th class="p-2 text-center">Target KMA</th>' +
+                        '<th class="p-2 text-center">Kurang / Lebih</th>' +
+                        '<th class="p-2 text-center">Aksi</th>' +
+                      '</tr>' +
+                    '</thead>' +
+                    '<tbody class="divide-y divide-slate-200">' +
+                      allRombelAudits.map(function (ar) {
+                        var klBadge = "bg-emerald-100 text-emerald-900";
+                        var klText = "Sesuai (0 JP)";
+                        if (ar.selisih < 0) {
+                          klBadge = "bg-rose-100 text-rose-900 font-extrabold";
+                          klText = "Kurang " + Math.abs(ar.selisih) + " JP";
+                        } else if (ar.selisih > 0) {
+                          klBadge = "bg-amber-100 text-amber-950 font-extrabold";
+                          klText = "Lebih +" + ar.selisih + " JP";
+                        }
+                        return '<tr>' +
+                          '<td class="p-2 text-center font-black text-slate-900">' + esc(ar.kelas) + '</td>' +
+                          '<td class="p-2 text-center font-extrabold">' + ar.actualJp + ' JP</td>' +
+                          '<td class="p-2 text-center font-semibold text-slate-600">' + ar.targetJp + ' JP</td>' +
+                          '<td class="p-2 text-center"><span class="px-2 py-0.5 rounded-md text-[10px] ' + klBadge + '">' + esc(klText) + '</span></td>' +
+                          '<td class="p-2 text-center"><button type="button" data-pilih-rombel-kma="' + esc(ar.kelas) + '" class="px-2 py-0.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 text-[10px] font-extrabold">Lihat</button></td>' +
+                        '</tr>';
+                      }).join("") +
+                    '</tbody>' +
+                  '</table>' +
+                '</div>' +
+              '</div>';
+          }
+
+          klsHtml += '' +
             '<div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">' +
               '<table class="w-full text-left border-collapse text-xs">' +
                 '<thead class="bg-sky-900 text-white">' +
@@ -13830,7 +14616,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.20</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.27</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
@@ -14405,47 +15191,51 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             });
           }
           bodyRows += '</tbody></table>';
-        } else if (activeType === "presensiSiswa") {
-          var f4Scope = getTeacherRombelScope(findPtkById(state.activePtkId), uiState.pantauDate || uiState.siswaDate || getTodayISO()); var targetKlsSiswa = selKelas !== "ALL" ? selKelas : ((uiState.siswaKelas && f4Scope.rombels.indexOf(uiState.siswaKelas) !== -1) ? uiState.siswaKelas : (f4Scope.rombels[0] || "6A"));
+                } else if (activeType === "presensiSiswa") {
+          var f4Scope = getTeacherRombelScope(findPtkById(state.activePtkId), uiState.pantauDate || uiState.siswaDate || getTodayISO());
+          var targetKlsSiswa = selKelas !== "ALL" ? selKelas : ((uiState.siswaKelas && f4Scope.rombels.indexOf(uiState.siswaKelas) !== -1) ? uiState.siswaKelas : (f4Scope.rombels[0] || "6A"));
           title = "REKAPITULASI PRESENSI SISWA KELAS " + esc(targetKlsSiswa) +
             (selBulan ? (" — " + esc(formatMonthIndo(selBulan).toUpperCase())) : "");
 
           var clsSiswa = state.siswaList.filter(function (s) { return s.kelas === targetKlsSiswa; });
-          var monthDates = Object.keys(state.absensiSiswa).filter(function (dt) {
+          var monthDates = Object.keys(state.absensiSiswa || {}).filter(function (dt) {
             return !selBulan || dt.indexOf(selBulan) === 0;
           }).sort();
 
           if (selBulan && monthDates.length > 0) {
             bodyRows = filterBadgeLine +
-              '<p style="margin-bottom:5px; font-size:8.5pt;">Keterangan Kolom: <b>H</b> = Hadir, <b>S</b> = Sakit, <b>I</b> = Izin, <b>A</b> = Alpa, <b>Jml</b> = Total Hari</p>' +
+              '<p style="margin-bottom:5px; font-size:8.5pt;">Keterangan Kolom: <b>H</b> = Hadir, <b>S</b> = Sakit, <b>I</b> = Izin, <b>A</b> = Alpa, <b>BA</b> = Belum Diabsen, <b>Jml</b> = Hari Tercatat</p>' +
               '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:9.5pt;">' +
-              '<thead><tr style="background:#f1f5f9;"><th>No</th><th>NISN</th><th>Nama Siswa</th><th>L/P</th><th>H</th><th>S</th><th>I</th><th>A</th><th>Jml</th></tr></thead><tbody>';
+              '<thead><tr style="background:#f1f5f9;"><th>No</th><th>NISN</th><th>Nama Siswa</th><th>L/P</th><th>H</th><th>S</th><th>I</th><th>A</th><th>BA</th><th>Jml</th></tr></thead><tbody>';
             clsSiswa.forEach(function (s, idx) {
-              var hC = 0, sC = 0, iC = 0, aC = 0;
+              var hC = 0, sC = 0, iC = 0, aC = 0, baC = 0;
               monthDates.forEach(function (dt) {
-                var code = (state.absensiSiswa[dt] && state.absensiSiswa[dt][s.id]) || "H";
-                if (code === "H") hC++;
-                else if (code === "S") sC++;
-                else if (code === "I") iC++;
-                else if (code === "A") aC++;
+                var rawCode = state.absensiSiswa[dt] && state.absensiSiswa[dt][s.id];
+                if (rawCode === "H") hC++;
+                else if (rawCode === "S") sC++;
+                else if (rawCode === "I") iC++;
+                else if (rawCode === "A") aC++;
+                else baC++;
               });
-              bodyRows += '<tr><td align="center">' + (idx + 1) + '</td><td align="center">' + esc(s.nisn) + '</td><td>' + esc(s.nama) + '</td><td align="center">' + esc(s.jk) + '</td><td align="center"><b>' + hC + '</b></td><td align="center">' + sC + '</td><td align="center">' + iC + '</td><td align="center">' + aC + '</td><td align="center">' + monthDates.length + '</td></tr>';
+              bodyRows += '<tr><td align="center">' + (idx + 1) + '</td><td align="center">' + esc(s.nisn) + '</td><td>' + esc(s.nama) + '</td><td align="center">' + esc(s.jk) + '</td><td align="center"><b>' + hC + '</b></td><td align="center">' + sC + '</td><td align="center">' + iC + '</td><td align="center">' + aC + '</td><td align="center">' + baC + '</td><td align="center">' + monthDates.length + '</td></tr>';
             });
             bodyRows += '</tbody></table>';
           } else {
             var sDate = uiState.siswaDate || getTodayISO();
-            var dayMap = state.absensiSiswa[sDate] || {};
+            var dayMap = (state.absensiSiswa && state.absensiSiswa[sDate] && typeof state.absensiSiswa[sDate] === "object")
+              ? state.absensiSiswa[sDate]
+              : {};
             bodyRows = '<p style="margin-bottom:8px;">Tanggal: <b>' + esc(sDate) + '</b> | Kelas: <b>' + esc(targetKlsSiswa) + '</b>' + (selBulan ? (' | Bulan: <b>' + esc(formatMonthIndo(selBulan)) + '</b> (belum ada rekap harian pada bulan ini)') : '') + '</p>' +
               '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:10.5pt;">' +
               '<thead><tr style="background:#f1f5f9;"><th>No</th><th>NISN</th><th>Nama Siswa</th><th>L/P</th><th>Keterangan</th></tr></thead><tbody>';
             clsSiswa.forEach(function (s, idx) {
-              var code = dayMap[s.id] || "H";
-              var label = code === "H" ? "Hadir" : (code === "S" ? "Sakit" : (code === "I" ? "Izin" : "Alpa"));
+              var code = dayMap[s.id];
+              var label = code === "H" ? "Hadir" : (code === "S" ? "Sakit" : (code === "I" ? "Izin" : (code === "A" ? "Alpa" : "Belum Diabsen")));
               bodyRows += '<tr><td align="center">' + (idx + 1) + '</td><td align="center">' + esc(s.nisn) + '</td><td>' + esc(s.nama) + '</td><td align="center">' + esc(s.jk) + '</td><td align="center">' + label + '</td></tr>';
             });
             bodyRows += '</tbody></table>';
           }
-        } else if (activeType === "nilaiRdm") {
+} else if (activeType === "nilaiRdm") {
           var targetKlsRdm = selKelas !== "ALL" ? selKelas : (uiState.rdmKelas || "6A");
           var targetMapelRdm = uiState.rdmMapel || "Fiqih";
           if (guruObj && guruObj.mapel && guruObj.mapel.length && guruObj.mapel.indexOf(targetMapelRdm) === -1) {
@@ -15473,7 +16263,93 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             var targetWa = ((state.settings && state.settings.waWaka) || "6282227097005").trim();
             var sent = sendSilentGasPayload({ action: "tes_wa", waWaka: targetWa });
             showToast(sent ? "Tes WA dikirim via GET ke " + targetWa + "!" : "Periksa URL Apps Script.", sent ? "success" : "error");
-          } else if (act === "bersihkan-absen-hantu") {
+                    } else if (act === "cek-kma-kelas") {
+            uiState.cekKmaKelasOpen = !uiState.cekKmaKelasOpen;
+            renderModalContent("jadwalKelas");
+          } else if (act === "cek-kma-17-rombel") {
+            uiState.cekKmaAllRombel = !uiState.cekKmaAllRombel;
+            renderModalContent("jadwalKelas");
+                    } else if (act === "samakan-target-jp-kelas") {
+            var roleNowS = getRoleKeyOfPtk(findPtkById(state.activePtkId));
+            var waliNowS = getWaliKelasOfActive(findPtkById(state.activePtkId));
+            var rbSamakan = (roleNowS === "WAKAKUR" || roleNowS === "KEPALA")
+              ? (uiState.jadwalKelasRombel || waliNowS || "1A")
+              : (waliNowS || "1A");
+            var itemsSamakan = state.jadwalList.filter(function (j) { return j.kelas === rbSamakan; });
+            var sumSamakan = 0;
+            itemsSamakan.forEach(function (j) { sumSamakan += (parseInt(j.jtm, 10) || 0); });
+            if (sumSamakan > 0) {
+              if (!state.kmaKelasTargetOverrides || typeof state.kmaKelasTargetOverrides !== "object") {
+                state.kmaKelasTargetOverrides = {};
+              }
+              state.kmaKelasTargetOverrides[rbSamakan] = sumSamakan;
+              saveState();
+              uiState.cekKmaKelasOpen = true;
+              renderModalContent("jadwalKelas");
+              showToast("Target JP Kelas " + rbSamakan + " disamakan menjadi " + sumSamakan + " JP.", "success");
+            }
+          } else if (act === "buka-editor-rombel-kma") {
+            var roleNowE = getRoleKeyOfPtk(findPtkById(state.activePtkId));
+            var waliNowE = getWaliKelasOfActive(findPtkById(state.activePtkId));
+            var rbEdit = (roleNowE === "WAKAKUR" || roleNowE === "KEPALA")
+              ? (uiState.jadwalKelasRombel || waliNowE || "1A")
+              : (waliNowE || "1A");
+            uiState.presensiKelas = rbEdit;
+            uiState.presensiDayFilter = "ALL";
+            uiState.presensiGuruFilter = "ALL";
+            openModal("editJadwal");
+} else if (act === "simpan-target-jp-kelas") {
+            var roleNowK = getRoleKeyOfPtk(findPtkById(state.activePtkId));
+            var waliNowK = getWaliKelasOfActive(findPtkById(state.activePtkId));
+            var rbTarget = (roleNowK === "WAKAKUR" || roleNowK === "KEPALA")
+              ? (uiState.jadwalKelasRombel || waliNowK || "1A")
+              : (waliNowK || "1A");
+            var inpJpEl = document.getElementById("inputTargetJpKelas");
+            var newTargetJp = inpJpEl ? parseInt(inpJpEl.value, 10) : NaN;
+            if (isNaN(newTargetJp) || newTargetJp < 1 || newTargetJp > 60) {
+              showToast("Masukkan target JP valid antara 1–60.", "warn");
+              return;
+            }
+            if (!state.kmaKelasTargetOverrides || typeof state.kmaKelasTargetOverrides !== "object") {
+              state.kmaKelasTargetOverrides = {};
+            }
+            state.kmaKelasTargetOverrides[rbTarget] = newTargetJp;
+            saveState();
+            uiState.cekKmaKelasOpen = true;
+            renderModalContent("jadwalKelas");
+            showToast("Target kebutuhan jam Kelas " + rbTarget + " diatur ke " + newTargetJp + " JP.", "success");
+          } else if (target.closest("[data-pilih-rombel-kma]")) {
+            var pickedRb = target.closest("[data-pilih-rombel-kma]").getAttribute("data-pilih-rombel-kma");
+            if (pickedRb) {
+              uiState.jadwalKelasRombel = pickedRb;
+              uiState.presensiKelas = pickedRb;
+              uiState.cekKmaKelasOpen = true;
+              renderModalContent("jadwalKelas");
+            }
+          } else if (act === "buka-pengingat-waktu") {
+            openPengingatWaktuSubModal();
+          } else if (act === "tes-bunyi-pengingat") {
+            checkDailyBellReminders(true);
+          } else if (act === "toggle-pengingat-aktif") {
+            if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
+            state.pengingatWaktu.enabled = !(state.pengingatWaktu.enabled !== false);
+            saveState();
+            renderDashboard();
+            openPengingatWaktuSubModal();
+            showToast("Pengingat waktu otomatis: " + (state.pengingatWaktu.enabled ? "AKTIF" : "NONAKTIF"), "info");
+          } else if (act === "toggle-suara-pengingat") {
+            if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
+            state.pengingatWaktu.soundEnabled = !(state.pengingatWaktu.soundEnabled !== false);
+            saveState();
+            openPengingatWaktuSubModal();
+            showToast("Nada bel pengingat: " + (state.pengingatWaktu.soundEnabled ? "AKTIF" : "NONAKTIF"), "info");
+          } else if (act === "toggle-suara-tts-pengingat") {
+            if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
+            state.pengingatWaktu.voiceEnabled = !(state.pengingatWaktu.voiceEnabled !== false);
+            saveState();
+            openPengingatWaktuSubModal();
+            showToast("Suara pengumuman waktu: " + (state.pengingatWaktu.voiceEnabled ? "AKTIF" : "NONAKTIF"), "info");
+} else if (act === "bersihkan-absen-hantu") {
             var prevMap = (state && state.absensiGuruPertemuan && typeof state.absensiGuruPertemuan === "object")
               ? state.absensiGuruPertemuan
               : {};
@@ -15774,6 +16650,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
           uiState.presensiDate = rawPrDt;
           renderModalContent("presensiGuru");
+                } else if (t.id === "selectJadwalKelasRombel") {
+          uiState.jadwalKelasRombel = t.value || "1A";
+          uiState.presensiKelas = t.value || "1A";
+          renderModalContent("jadwalKelas");
         } else if (t.id === "selectPresensiDayFilter") {
           uiState.presensiDayFilter = t.value;
           renderModalContent(uiState.activeModal || "presensiGuru");
