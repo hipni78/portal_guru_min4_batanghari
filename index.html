@@ -448,7 +448,7 @@
     <section id="pengingatWaktuHomeCard" class="bg-gradient-to-r from-emerald-950 to-emerald-900 text-white rounded-3xl p-3.5 sm:p-4 shadow-sm border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2.5">
       <div class="min-w-0 space-y-0.5">
         <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">🔔 Pengingat Waktu KBM Hari Ini</p>
-        <p id="homeBellSummaryText" class="text-xs font-bold text-emerald-50 truncate">Masuk: 07:30 • Istirahat 1: 09:15–09:30 • Istirahat 2: 11:50–12:15 • Pulang: 13:25 WIB</p>
+        <p id="homeBellSummaryText" class="text-xs font-bold text-emerald-50 truncate">Masuk: 07:00 • Keagamaan: 07:15–07:50 • KBM: 07:50 • Istirahat: 09:00–09:30 • Pulang: 11:00 WIB</p>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" data-action="buka-pengingat-waktu" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">
@@ -963,14 +963,31 @@
         return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
       }
 
+      function normalizeTimeDotColon(rawVal, fallbackVal) {
+        var clean = String(rawVal || fallbackVal || "").trim().replace(/\./g, ":");
+        var parts = clean.split(":");
+        if (parts.length === 2) {
+          var h = parseInt(parts[0], 10);
+          var m = parseInt(parts[1], 10);
+          if (!isNaN(h) && !isNaN(m)) {
+            return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+          }
+        }
+        return fallbackVal;
+      }
+
       function getDailyBellTimeline(dayName) {
         var dName = dayName || getDayNameIndo(getTodayISO());
         if (HARI_LIST.indexOf(dName) === -1) {
           return {
             isKbm: false,
+            isJumat: false,
             dayName: dName,
             masukStr: "-",
+            kegiatanKeagamaanStr: "-",
+            mulaiKbmStr: "-",
             istirahat1Str: "-",
+            istirahat1SelesaiStr: "-",
             istirahat2Str: "-",
             pulangStr: "-",
             events: []
@@ -978,89 +995,137 @@
         }
 
         var cfg = (state && state.jamConfig) ? state.jamConfig : {};
-        var startMin = hhmmToMinutes(cfg.jamMulai || "07:30");
-        var dur = parseInt(cfg.durasiMenit, 10) || 35;
-        var ist1After = parseInt(cfg.istirahat1SetelahJam, 10) || 3;
-        var ist1Dur = parseInt(cfg.istirahat1Durasi, 10) || 15;
-        var ist2After = parseInt(cfg.istirahat2SetelahJam, 10) || 7;
-        var ist2Dur = parseInt(cfg.istirahat2Durasi, 10) || 25;
+        var isJumat = (dName === "Jumat");
 
-        var maxJamHari = 8;
-        if (state && Array.isArray(state.jadwalList)) {
-          state.jadwalList.forEach(function (j) {
-            if (j.hari === dName) {
-              var endJ = (parseInt(j.jamKeMulai, 10) || 1) + ((parseInt(j.jtm, 10) || 1) - 1);
-              if (endJ > maxJamHari) maxJamHari = endJ;
-            }
-          });
+        if (isJumat) {
+          var jCfg = (cfg.jumatSchedule && typeof cfg.jumatSchedule === "object") ? cfg.jumatSchedule : {};
+          var masukJ = normalizeTimeDotColon(jCfg.jamMasuk, "07:00");
+          var keagMulai = normalizeTimeDotColon(jCfg.kegiatanKeagamaanMulai, "07:15");
+          var keagSelesai = normalizeTimeDotColon(jCfg.kegiatanKeagamaanSelesai, "07:50");
+          var mulaiKbmJ = normalizeTimeDotColon(jCfg.jamMulai, "07:50");
+          var istJMulai = normalizeTimeDotColon(jCfg.istirahat1Mulai, "09:00");
+          var istJSelesai = normalizeTimeDotColon(jCfg.istirahat1Selesai, "09:30");
+          var pulangJ = normalizeTimeDotColon(jCfg.jamPulang, "11:00");
+
+          var keagStr = keagMulai + " - " + keagSelesai;
+          var istJStr = istJMulai + " - " + istJSelesai;
+
+          return {
+            isKbm: true,
+            isJumat: true,
+            dayName: dName,
+            masukStr: masukJ,
+            kegiatanKeagamaanStr: keagStr,
+            mulaiKbmStr: mulaiKbmJ,
+            istirahat1Str: istJStr,
+            istirahat1SelesaiStr: istJSelesai,
+            istirahat2Str: "-",
+            pulangStr: pulangJ,
+            events: [
+              {
+                id: "MASUK",
+                timeStr: masukJ,
+                title: "Waktu Masuk Sekolah",
+                desc: "Bel masuk sekolah hari Jumat (" + masukJ + " WIB)"
+              },
+              {
+                id: "KEGIATAN_KEAGAMAAN",
+                timeStr: keagMulai,
+                endStr: keagSelesai,
+                title: "Kegiatan Keagamaan",
+                desc: "Kegiatan Keagamaan hari Jumat (" + keagMulai + " – " + keagSelesai + " WIB)"
+              },
+              {
+                id: "MULAI_KBM",
+                timeStr: mulaiKbmJ,
+                title: "Waktu Mulai KBM",
+                desc: "Kegiatan Belajar Mengajar hari Jumat dimulai (" + mulaiKbmJ + " WIB)"
+              },
+              {
+                id: "ISTIRAHAT_1",
+                timeStr: istJMulai,
+                endStr: istJSelesai,
+                title: "Waktu Istirahat",
+                desc: "Waktu istirahat hari Jumat (" + istJMulai + " – " + istJSelesai + " WIB)"
+              },
+              {
+                id: "SELESAI_ISTIRAHAT_1",
+                timeStr: istJSelesai,
+                title: "Berakhir Istirahat",
+                desc: "Waktu istirahat hari Jumat berakhir (" + istJSelesai + " WIB)"
+              },
+              {
+                id: "PULANG",
+                timeStr: pulangJ,
+                title: "Waktu Pulang Sekolah",
+                desc: "Waktu pulang sekolah hari Jumat (" + pulangJ + " WIB)"
+              }
+            ]
+          };
         }
-        if (dName === "Jumat" && maxJamHari > 6) maxJamHari = 6;
 
-        var curMin = startMin;
-        var events = [];
-        var masukStr = minutesToHhmm(startMin);
-        var istirahat1Str = "-";
-        var istirahat2Str = "-";
-        var pulangStr = minutesToHhmm(startMin);
+        var masukStr = normalizeTimeDotColon(cfg.jamMasuk, "07:00");
+        var mulaiKbmStr = normalizeTimeDotColon(cfg.jamMulaiReguler, "07:15");
+        var ist1Mulai = normalizeTimeDotColon(cfg.istirahat1Mulai, "09:00");
+        var ist1Selesai = normalizeTimeDotColon(cfg.istirahat1Selesai, "09:30");
+        var ist2Mulai = normalizeTimeDotColon(cfg.istirahat2Mulai, "11:50");
+        var ist2Selesai = normalizeTimeDotColon(cfg.istirahat2Selesai, "12:40");
+        var pulangStr = normalizeTimeDotColon(cfg.jamPulangReguler, "13:40");
 
-        events.push({
-          id: "MASUK",
-          timeStr: masukStr,
-          title: "Waktu Masuk Pelajaran",
-          desc: "Bel masuk KBM & persiapan pembelajaran hari " + dName + " (" + masukStr + " WIB)"
-        });
-
-        for (var jp = 1; jp <= maxJamHari; jp++) {
-          var jpStart = curMin;
-          var jpEnd = jpStart + dur;
-          pulangStr = minutesToHhmm(jpEnd);
-          curMin = jpEnd;
-
-          if (jp === ist1After && ist1Dur > 0) {
-            var r1Start = curMin;
-            var r1End = r1Start + ist1Dur;
-            istirahat1Str = minutesToHhmm(r1Start) + " - " + minutesToHhmm(r1End);
-            events.push({
-              id: "ISTIRAHAT_1",
-              timeStr: minutesToHhmm(r1Start),
-              endStr: minutesToHhmm(r1End),
-              title: "Waktu Istirahat Ke-1",
-              desc: "Istirahat 1 (" + minutesToHhmm(r1Start) + " – " + minutesToHhmm(r1End) + " WIB, durasi " + ist1Dur + " menit)"
-            });
-            curMin = r1End;
-          }
-
-          if (jp === ist2After && ist2Dur > 0 && jp < maxJamHari) {
-            var r2Start = curMin;
-            var r2End = r2Start + ist2Dur;
-            istirahat2Str = minutesToHhmm(r2Start) + " - " + minutesToHhmm(r2End);
-            events.push({
-              id: "ISTIRAHAT_2",
-              timeStr: minutesToHhmm(r2Start),
-              endStr: minutesToHhmm(r2End),
-              title: "Waktu Istirahat Ke-2",
-              desc: "Istirahat 2 (" + minutesToHhmm(r2Start) + " – " + minutesToHhmm(r2End) + " WIB, durasi " + ist2Dur + " menit)"
-            });
-            curMin = r2End;
-          }
-        }
-
-        pulangStr = minutesToHhmm(curMin);
-        events.push({
-          id: "PULANG",
-          timeStr: pulangStr,
-          title: "Waktu Pulang Sekolah",
-          desc: "Akhir KBM hari " + dName + " & kepulangan siswa (" + pulangStr + " WIB)"
-        });
+        var istirahat1Str = ist1Mulai + " - " + ist1Selesai;
+        var istirahat2Str = ist2Mulai + " - " + ist2Selesai;
 
         return {
           isKbm: true,
+          isJumat: false,
           dayName: dName,
           masukStr: masukStr,
+          kegiatanKeagamaanStr: "-",
+          mulaiKbmStr: mulaiKbmStr,
           istirahat1Str: istirahat1Str,
+          istirahat1SelesaiStr: ist1Selesai,
           istirahat2Str: istirahat2Str,
           pulangStr: pulangStr,
-          events: events
+          events: [
+            {
+              id: "MASUK",
+              timeStr: masukStr,
+              title: "Waktu Masuk Sekolah",
+              desc: "Bel masuk sekolah hari " + dName + " (" + masukStr + " WIB)"
+            },
+            {
+              id: "MULAI_KBM",
+              timeStr: mulaiKbmStr,
+              title: "Waktu Mulai KBM",
+              desc: "Kegiatan Belajar Mengajar dimulai (" + mulaiKbmStr + " WIB)"
+            },
+            {
+              id: "ISTIRAHAT_1",
+              timeStr: ist1Mulai,
+              endStr: ist1Selesai,
+              title: "Waktu Istirahat Pertama",
+              desc: "Istirahat pertama (" + ist1Mulai + " – " + ist1Selesai + " WIB)"
+            },
+            {
+              id: "SELESAI_ISTIRAHAT_1",
+              timeStr: ist1Selesai,
+              title: "Berakhir Istirahat Pertama",
+              desc: "Waktu istirahat pertama berakhir (" + ist1Selesai + " WIB)"
+            },
+            {
+              id: "ISTIRAHAT_2_ISOMA",
+              timeStr: ist2Mulai,
+              endStr: ist2Selesai,
+              title: "Waktu Istirahat Kedua sekaligus ISOMA",
+              desc: "Istirahat kedua sekaligus ISOMA (" + ist2Mulai + " – " + ist2Selesai + " WIB)"
+            },
+            {
+              id: "PULANG",
+              timeStr: pulangStr,
+              title: "Waktu Pulang Sekolah",
+              desc: "Waktu pulang sekolah hari " + dName + " (" + pulangStr + " WIB)"
+            }
+          ]
         };
       }
 
@@ -1258,19 +1323,20 @@
         var tl = getDailyBellTimeline(dayName);
         var pw = (state && state.pengingatWaktu) ? state.pengingatWaktu : { enabled: true, soundEnabled: true, voiceEnabled: true };
 
+        var tlJumat = getDailyBellTimeline("Jumat");
         var html = '' +
           '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
             '<div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">' +
-              '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Masuk Pelajaran</p>' +
-              '<p class="text-sm font-black text-emerald-950 mt-0.5">' + esc(tl.masukStr) + ' WIB</p>' +
+              '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Masuk / Mulai KBM</p>' +
+              '<p class="text-xs font-black text-emerald-950 mt-0.5">' + esc(tl.masukStr) + ' / ' + esc(tl.mulaiKbmStr) + ' WIB</p>' +
             '</div>' +
             '<div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">' +
-              '<p class="text-[10px] font-extrabold uppercase text-amber-900">Istirahat 1</p>' +
-              '<p class="text-xs font-black text-amber-950 mt-1">' + esc(tl.istirahat1Str) + '</p>' +
+              '<p class="text-[10px] font-extrabold uppercase text-amber-900">' + (tl.isJumat ? 'Keagamaan' : 'Istirahat 1') + '</p>' +
+              '<p class="text-xs font-black text-amber-950 mt-1">' + esc(tl.isJumat ? tl.kegiatanKeagamaanStr : tl.istirahat1Str) + '</p>' +
             '</div>' +
             '<div class="p-2.5 rounded-2xl bg-sky-50 border border-sky-200">' +
-              '<p class="text-[10px] font-extrabold uppercase text-sky-900">Istirahat 2</p>' +
-              '<p class="text-xs font-black text-sky-950 mt-1">' + esc(tl.istirahat2Str) + '</p>' +
+              '<p class="text-[10px] font-extrabold uppercase text-sky-900">' + (tl.isJumat ? 'Istirahat' : 'Istirahat 2 / ISOMA') + '</p>' +
+              '<p class="text-xs font-black text-sky-950 mt-1">' + esc(tl.isJumat ? tl.istirahat1Str : tl.istirahat2Str) + '</p>' +
             '</div>' +
             '<div class="p-2.5 rounded-2xl bg-rose-50 border border-rose-200">' +
               '<p class="text-[10px] font-extrabold uppercase text-rose-900">Pulang Sekolah</p>' +
@@ -1306,7 +1372,13 @@
                   '</div>';
                 }).join("")
               : '<p class="text-xs text-slate-500">Tidak ada jadwal KBM reguler pada hari ' + esc(dayName) + '.</p>') +
-          '</div>';
+          '</div>' +
+          (!tl.isJumat
+            ? ('<div class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-1.5">' +
+                '<p class="text-[11px] font-black text-emerald-950 uppercase">🕌 Jadwal Khusus Hari Jumat</p>' +
+                '<p class="text-[11px] font-semibold text-emerald-900">Masuk: <b>07:00</b> • Kegiatan Keagamaan: <b>07:15–07:50</b> • Mulai KBM: <b>07:50</b> • Istirahat: <b>09:00–09:30</b> • Pulang: <b>11:00 WIB</b></p>' +
+              '</div>')
+            : '');
 
         openSubModal("Pengingat Waktu Masuk, Istirahat & Pulang", "Acuan Jam KBM MIN 4 Batang Hari • " + dayName, html);
       }
@@ -5038,12 +5110,28 @@
             lastTriggeredKey: ""
           },
           jamConfig: {
-            jamMulai: "07:30",
+            jamMasuk: "07:00",
+            jamMulaiReguler: "07:15",
+            jamMulai: "07:15",
+            istirahat1Mulai: "09:00",
+            istirahat1Selesai: "09:30",
+            istirahat2Mulai: "11:50",
+            istirahat2Selesai: "12:40",
+            jamPulangReguler: "13:40",
+            jumatSchedule: {
+              jamMasuk: "07:00",
+              kegiatanKeagamaanMulai: "07:15",
+              kegiatanKeagamaanSelesai: "07:50",
+              jamMulai: "07:50",
+              istirahat1Mulai: "09:00",
+              istirahat1Selesai: "09:30",
+              jamPulang: "11:00"
+            },
             durasiMenit: 35,
             istirahat1SetelahJam: 3,
-            istirahat1Durasi: 15,
+            istirahat1Durasi: 30,
             istirahat2SetelahJam: 7,
-            istirahat2Durasi: 25
+            istirahat2Durasi: 50
           },
           guruList: [
             {
@@ -11343,10 +11431,19 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
           if (!tlNow.isKbm) {
             bellSumEl.textContent = "Hari ini (" + tlNow.dayName + ") libur KBM rutin • Acuan Senin–Jumat aktif";
           } else {
-            bellSumEl.textContent = "Masuk: " + tlNow.masukStr +
-              " • Istirahat 1: " + tlNow.istirahat1Str +
-              (tlNow.istirahat2Str !== "-" ? (" • Istirahat 2: " + tlNow.istirahat2Str) : "") +
-              " • Pulang: " + tlNow.pulangStr + " WIB";
+            if (tlNow.isJumat) {
+              bellSumEl.textContent = "Jumat • Masuk: " + tlNow.masukStr +
+                " • Keagamaan: " + tlNow.kegiatanKeagamaanStr +
+                " • KBM: " + tlNow.mulaiKbmStr +
+                " • Istirahat: " + tlNow.istirahat1Str +
+                " • Pulang: " + tlNow.pulangStr + " WIB";
+            } else {
+              bellSumEl.textContent = tlNow.dayName + " • Masuk: " + tlNow.masukStr +
+                " • KBM: " + tlNow.mulaiKbmStr +
+                " • Istirahat 1: " + tlNow.istirahat1Str +
+                " • ISOMA: " + tlNow.istirahat2Str +
+                " • Pulang: " + tlNow.pulangStr + " WIB";
+            }
           }
         }
         var sel = document.getElementById("headerActivePtkSelect");
