@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.34 • Manifest.json & Ikon Aplikasi)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.35 • Fix Data Tendik & Sinkronisasi)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -234,7 +234,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.34</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.35</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -9602,19 +9602,31 @@
               ? (localGuruSnapshot.length >= 5 ? localGuruSnapshot : seedFull.guruList)
               : mergeCloudAndLocalGuru(pulledGuru, localGuruSnapshot);
 
-            var nextTendik = pulledTendik.length >= 2
-              ? pulledTendik
-              : (pulledTendik.length > 0
-                  ? (function () {
-                      var mergedT = state.tendikList.length >= 5 ? state.tendikList.slice() : seedFull.tendikList.slice();
-                      pulledTendik.forEach(function (pt) {
-                        var ix = mergedT.findIndex(function (et) { return et.id === pt.id || et.nama.toLowerCase() === pt.nama.toLowerCase(); });
-                        if (ix !== -1) mergedT[ix] = Object.assign({}, mergedT[ix], pt);
-                        else mergedT.push(pt);
-                      });
-                      return mergedT;
-                    })()
-                  : (state.tendikList.length >= 2 ? state.tendikList : seedFull.tendikList));
+            var nextTendik = (function () {
+              var baseList = (Array.isArray(state.tendikList) && state.tendikList.length >= seedFull.tendikList.length)
+                ? state.tendikList.slice()
+                : seedFull.tendikList.slice();
+              // Ensure all seed tendik entries are present unless explicitly deleted locally
+              seedFull.tendikList.forEach(function (st) {
+                var exists = baseList.some(function (bt) {
+                  return bt.id === st.id || (bt.nama && st.nama && bt.nama.toLowerCase() === st.nama.toLowerCase());
+                });
+                if (!exists) baseList.push(Object.assign({}, st));
+              });
+              if (Array.isArray(pulledTendik) && pulledTendik.length > 0) {
+                pulledTendik.forEach(function (pt) {
+                  var ix = baseList.findIndex(function (et) {
+                    return et.id === pt.id || (et.nama && pt.nama && et.nama.toLowerCase() === pt.nama.toLowerCase());
+                  });
+                  if (ix !== -1) {
+                    baseList[ix] = Object.assign({}, baseList[ix], pt);
+                  } else {
+                    baseList.push(pt);
+                  }
+                });
+              }
+              return baseList.filter(function (t) { return t && String(t.nama || "").trim() !== ""; });
+            })();
 
             var keepLocalPtkId = state.activePtkId;
             var allValidIds = nextGuru.map(function (g) { return g.id; }).concat(nextTendik.map(function (t) { return t.id; }));
@@ -14812,7 +14824,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.34</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.35</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
