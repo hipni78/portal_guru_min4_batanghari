@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.27 • Fix Nada Bel & Suara Pengingat Waktu)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.29 • Pembatasan Hak Akses Menu Sesuai Peran)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,7 +226,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.27</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.29</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -5016,6 +5016,7 @@
             gasUrl: DEFAULT_GAS_URL
           },
           kmaKelasTargetOverrides: {},
+          fullAccessPtkIds: [],
           pengingatWaktu: {
             enabled: true,
             soundEnabled: true,
@@ -9611,6 +9612,10 @@
               gasUrl: ((srcData.settings && srcData.settings.gasUrl) || (state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL)
             });
             var mergedJam = Object.assign({}, state.jamConfig, srcData.jamConfig || {});
+            var mergedFullAccessIds = Array.from(new Set(
+              (Array.isArray(state.fullAccessPtkIds) ? state.fullAccessPtkIds : [])
+                .concat(Array.isArray(srcData.fullAccessPtkIds) ? srcData.fullAccessPtkIds : [])
+            ));
 
             var keepMasterTs = Math.max(Number((state && state.lastMasterUpdatedAt) || 0), Number((srcData && srcData.lastMasterUpdatedAt) || 0));
             state = Object.assign({}, state, srcData, {
@@ -9618,6 +9623,7 @@
               activePtkId: resolvedActivePtkId,
               settings: mergedSettings,
               jamConfig: mergedJam,
+              fullAccessPtkIds: mergedFullAccessIds,
               guruList: nextGuru,
               tendikList: nextTendik,
               siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
@@ -10107,18 +10113,31 @@
         return "";
       }
 
+      function hasFullPtkAccess(ptkEntry) {
+        if (!ptkEntry) return false;
+        var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
+        if (!p || typeof p !== "object") return false;
+        if (p.aksesPenuh === true || p.fullAccess === true) return true;
+        var idStr = String(p.id || "").trim();
+        var nameStr = String(p.nama || "").trim().toLowerCase();
+        var list = (state && Array.isArray(state.fullAccessPtkIds)) ? state.fullAccessPtkIds : [];
+        if (idStr && list.indexOf(idStr) !== -1) return true;
+        if (nameStr && nameStr.indexOf("siti muslikah") !== -1) return true;
+        return false;
+      }
+
       function getTeacherRombelScope(ptkEntry, dateIso) {
         var entry = ptkEntry || findPtkById(state.activePtkId);
         var p = (entry && entry.data) ? entry.data : (entry || {});
         var roleKey = getRoleKeyOfPtk(entry);
-        var isAdminOrKamad = (roleKey === "WAKAKUR" || roleKey === "KEPALA");
+        var isAdminOrKamad = (roleKey === "WAKAKUR" || roleKey === "KEPALA" || hasFullPtkAccess(entry));
         if (isAdminOrKamad) {
           return {
             isRestricted: false,
             rombels: ROMBEL_LIST.slice(),
             daySessions: [],
             allSessions: (state.jadwalList || []).slice(),
-            label: "Semua 17 Rombel (Pimpinan / Admin)"
+            label: hasFullPtkAccess(entry) ? "Semua 17 Rombel (Akses Penuh PTK)" : "Semua 17 Rombel (Pimpinan / Admin)"
           };
         }
         var ptkId = String(p.id || "");
@@ -10239,24 +10258,18 @@
           "presensiSiswa",
           "pantauAbsen",
           "nilaiRdm",
-          "jurnalKbc",
-          "piketGuru",
-          "unduhanApp"
+          "jurnalKbc"
         ],
         GURU_PENGAMPU: [
           "presensiGuru",
           "jadwalKu",
           "presensiSiswa",
           "pantauAbsen",
-          "jurnalKbc",
-          "piketGuru"
+          "jurnalKbc"
         ],
         TENDIK: [
           "jadwalKu",
-          "presensiGuru",
-          "piketGuru",
-          "unduhanApp",
-          "dataMaster"
+          "presensiGuru"
         ],
         WAKAKUR: [
           "presensiGuru",
@@ -10296,14 +10309,31 @@
         ]
       };
 
+      var ADMIN_ONLY_MODALS = [
+        "jadwalSemua",
+        "editJadwal",
+        "pembagianTugas",
+        "cekBentrok",
+        "jamMengajar",
+        "dataMaster",
+        "cetakF4",
+        "piketGuru",
+        "unduhanApp",
+        "pengumumanWa"
+      ];
+
       function isMenuAllowedForRole(modalId, ptkEntry) {
         if (!modalId) return true;
-        var roleKey = getRoleKeyOfPtk(ptkEntry);
-        var p = (ptkEntry && ptkEntry.data) ? ptkEntry.data : (ptkEntry || {});
+        var entry = ptkEntry || findPtkById(state.activePtkId);
+        var roleKey = getRoleKeyOfPtk(entry);
+        var p = (entry && entry.data) ? entry.data : (entry || {});
         var isPimpinan = (roleKey === "WAKAKUR" || roleKey === "KEPALA");
-        var waliRombel = getWaliKelasOfActive(ptkEntry);
+        var waliRombel = getWaliKelasOfActive(entry);
         var isMengajar = isActiveGuruMengajar(p.id);
 
+        if (ADMIN_ONLY_MODALS.indexOf(modalId) !== -1 && !isPimpinan) {
+          return false;
+        }
         if (modalId === "jadwalKelas" && !isPimpinan && !waliRombel) return false;
         if (modalId === "jadwalKu" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
         if (modalId === "presensiGuru" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
@@ -10314,19 +10344,20 @@
 
       function refreshMainMenuCardsByRole() {
         var activeEntry = findPtkById(state.activePtkId);
-        var cards = document.querySelectorAll("[data-open-modal]");
-        for (var i = 0; i < cards.length; i++) {
-          var btn = cards[i];
-          var mId = btn.getAttribute("data-open-modal");
+        var nodes = document.querySelectorAll("[data-open-modal]");
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          var mId = el.getAttribute("data-open-modal");
           var allowed = isMenuAllowedForRole(mId, activeEntry);
-          if (btn.classList && btn.classList.contains("glossy-menu-card")) {
-            btn.classList.toggle("hidden", !allowed);
+          var isNavBtn = Boolean(el.closest && el.closest("nav"));
+          if ((el.classList && el.classList.contains("glossy-menu-card")) || isNavBtn) {
+            el.classList.toggle("hidden", !allowed);
+            el.style.display = allowed ? "" : "none";
           }
         }
       }
 
-
-      var WALI_KELAS_EKUIVALENSI_JTM = 6;
+var WALI_KELAS_EKUIVALENSI_JTM = 6;
 
       function calculateGuruJtm(guru) {
         var jadwalJtm = 0;
@@ -11453,6 +11484,7 @@
             homeListEl.innerHTML = kaldikBanner + html;
           }
         }
+              refreshMainMenuCardsByRole();
       }
 
       function renderSessionSiswaShortcut(j, tglIso, rec) {
@@ -11636,6 +11668,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
 
       window.openModal = openModal;
       function openModal(modalId) {
+        if (modalId && !isMenuAllowedForRole(modalId, findPtkById(state.activePtkId))) {
+          showToast('Menu "' + modalId + '" dibatasi untuk peran akun aktif Anda.', 'warn');
+          modalId = 'presensiGuru';
+        }
         syncAutoCurrentDateIfRolledOver(false);
         var activeEntry = findPtkById(state.activePtkId);
         if (!isMenuAllowedForRole(modalId, activeEntry)) {
@@ -12541,6 +12577,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         if (modalId === "cekBentrok") {
+          if (!isMenuAllowedForRole("cekBentrok", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           titleEl.textContent = "Cek Bentrok & Sinkro Profil Pengampu";
           subEl.textContent = "Audit Tabrakan Jadwal & Kesesuaian Profil Guru/Tendik • " + state.settings.namaMadrasah;
 
@@ -12675,6 +12723,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         if (modalId === "pembagianTugas") {
+          if (!isMenuAllowedForRole("pembagianTugas", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           titleEl.textContent = "Pembagian Tugas Mengajar Guru & Tendik";
           subEl.textContent = "Dasar Pembuatan Jadwal Pelajaran • Tersinkron Profil Guru, Tendik & JTM";
 
@@ -12783,6 +12843,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
                 if (modalId === "editJadwal") {
+          if (!isMenuAllowedForRole("editJadwal", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           var fDayEd = uiState.presensiDayFilter === "TODAY" ? "ALL" : (uiState.presensiDayFilter || "ALL");
           var fKlsEd = uiState.presensiKelas || "ALL";
           var fGuruEd = uiState.presensiGuruFilter || "ALL";
@@ -13453,6 +13525,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         if (modalId === "jamMengajar") {
+          if (!isMenuAllowedForRole("jamMengajar", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           titleEl.textContent = "Pengaturan Jam Mengajar & Jadwal KBM";
           subEl.textContent = "Kurikulum Madrasah KMA 450/2024 • Anti-Bentrok 17 Rombel";
 
@@ -13881,6 +13965,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         if (modalId === "dataMaster") {
+          if (!isMenuAllowedForRole("dataMaster", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           titleEl.textContent = "Data Master & Kepegawaian EMIS GTK";
           subEl.textContent = "Profil Guru, Profil Siswa, Impor Kolektif & Pengaturan Cloud/WA";
 
@@ -14164,6 +14260,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         if (modalId === "pengumumanWa") {
+          if (!isMenuAllowedForRole("pengumumanWa", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           titleEl.textContent = "Pengumuman Otomatis ke WA";
           subEl.textContent = "Isi Pesan Otomatis oleh AI dari Judul • " + state.settings.namaMadrasah;
 
@@ -14318,6 +14426,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         if (modalId === "cetakF4") {
+          if (!isMenuAllowedForRole("cetakF4", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           titleEl.textContent = "Cetak Laporan Resmi F4 (215mm × 330mm)";
           subEl.textContent = "Pilih Jenis Dokumen Laporan Resmi MIN 4 Batang Hari";
 
@@ -14353,6 +14473,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           '</div>';
           return;
         } else if (modalId === "piketGuru") {
+          if (!isMenuAllowedForRole("piketGuru", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           var pTgl = uiState.piketDate || getTodayISO();
           var pHari = getDayNameIndo(pTgl);
           var editHari = uiState.piketScheduleDay || (HARI_LIST.indexOf(pHari) !== -1 ? pHari : "Senin");
@@ -14571,6 +14703,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           return;
 
         } else if (modalId === "unduhanApp") {
+          if (!isMenuAllowedForRole("unduhanApp", findPtkById(state.activePtkId))) {
+            var _curPtk = findPtkById(state.activePtkId);
+            var _curRoleLabel = getRoleLabelIndo(getRoleKeyOfPtk(_curPtk));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabel + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtk && _curPtk.data && _curPtk.data.nama) || "PTK") + " (" + _curRoleLabel + ") tidak memiliki izin membuka menu ini.",
+              "presensiGuru"
+            );
+            return;
+          }
           var activePtkEntry = findPtkById(state.activePtkId);
           var roleKeyU = getRoleKeyOfPtk(activePtkEntry);
           var roleLabelU = getRoleLabelIndo(roleKeyU);
@@ -14616,7 +14760,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.27</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.29</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
