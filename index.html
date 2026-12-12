@@ -17376,37 +17376,42 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           renderModalContent("jurnalKbc");
           showToast("Jurnal Harian KBC (Alur 4D & Panca Cinta) tersimpan!", "success");
         } else if (form.id === "formBuatPengumumanWa") {
-          var judulPgm = (fd.get("judul") || "").trim();
-          var tglPgm = fd.get("tanggalTarget") || "2026-12-14";
-          var jamPgm = fd.get("jamKirim") || "07:30";
-          var klpPgm = fd.get("targetKelompok") || "GURU_MAPEL";
-          var rawPesanPgm = (fd.get("pesan") || "").trim();
-          if (!rawPesanPgm) {
-            rawPesanPgm = composeSmartWaAnnouncementBody(judulPgm, klpPgm, tglPgm, jamPgm);
-          }
-          var newPgmObj = {
-            id: "PGM-" + String(Date.now()).slice(-5),
-            judul: judulPgm,
-            tanggalTarget: tglPgm,
-            jamKirim: jamPgm,
-            targetKelompok: klpPgm,
-            otomatis: fd.get("otomatis") === "1",
-            pesan: rawPesanPgm,
-            sentDates: [],
-            createdAt: getTodayISO() + " " + getNowHHMM()
-          };
-          if (!Array.isArray(state.pengumumanList)) state.pengumumanList = [];
-          state.pengumumanList.unshift(newPgmObj);
-          saveState();
+          try {
+            var judulPgm = (fd.get("judul") || "").trim();
+            var tglPgm = fd.get("tanggalTarget") || "2026-12-14";
+            var jamPgm = fd.get("jamKirim") || "07:30";
+            var klpPgm = fd.get("targetKelompok") || "GURU_MAPEL";
+            var rawPesanPgm = (fd.get("pesan") || "").trim();
+            if (!rawPesanPgm) {
+              rawPesanPgm = composeSmartWaAnnouncementBody(judulPgm, klpPgm, tglPgm, jamPgm);
+            }
+            var newPgmObj = {
+              id: "PGM-" + String(Date.now()).slice(-5),
+              judul: judulPgm,
+              tanggalTarget: tglPgm,
+              jamKirim: jamPgm,
+              targetKelompok: klpPgm,
+              otomatis: fd.get("otomatis") === "1",
+              pesan: rawPesanPgm,
+              sentDates: [],
+              createdAt: getTodayISO() + " " + getNowHHMM()
+            };
+            if (!Array.isArray(state.pengumumanList)) state.pengumumanList = [];
+            state.pengumumanList.unshift(newPgmObj);
+            state.lastMasterUpdatedAt = Date.now();
+            saveState();
 
-          var submitter = ev && ev.submitter ? ev.submitter : null;
-          var sMode = submitter && submitter.value ? submitter.value : "SAVE_ONLY";
-          if (sMode === "SAVE_AND_SEND") {
-            dispatchPengumumanToWa(newPgmObj, { auto: false, silent: false });
-          } else {
-            showToast("Jadwal pengumuman otomatis WA tersimpan (" + newPgmObj.tanggalTarget + " pukul " + newPgmObj.jamKirim + ")!", "success");
+            var submitter = (e && e.submitter) ? e.submitter : (document.activeElement && form.contains(document.activeElement) ? document.activeElement : null);
+            var sMode = (submitter && submitter.value) ? submitter.value : "SAVE_ONLY";
+            if (sMode === "SAVE_AND_SEND") {
+              dispatchPengumumanToWa(newPgmObj, { auto: false, silent: false });
+            } else {
+              showToast("Jadwal pengumuman otomatis WA tersimpan (" + newPgmObj.tanggalTarget + " pukul " + newPgmObj.jamKirim + ")!", "success");
+            }
+            renderModalContent("pengumumanWa");
+          } catch (errPgm) {
+            showToast("Gagal memproses pengumuman WA: " + (errPgm && errPgm.message ? errPgm.message : "Error"), "error");
           }
-          renderModalContent("pengumumanWa");
         } else if (form.id === "formSettingsCloud") {
           state.settings.namaKepala = fd.get("namaKepala") || state.settings.namaKepala;
           state.settings.nipKepala = fd.get("nipKepala") || state.settings.nipKepala;
