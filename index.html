@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.5.6-DRAFT • Pengumuman WA RDM Guru Mapel / Guru Kelas)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.7.0 • Sinkronisasi Permanen Cloud & Profil)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,7 +226,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">DRAFT v14.5.6</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.7.0</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -348,6 +348,13 @@
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
           </div>
           <span class="font-extrabold text-slate-800">Edit Jadwal</span>
+        </button>
+
+        <button type="button" data-open-modal="cekBentrok" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-rose-500 to-amber-700 text-white flex items-center justify-center">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          </div>
+          <span class="font-extrabold text-slate-800">Cek Bentrok</span>
         </button>
 
         <button type="button" data-open-modal="presensiSiswa" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
@@ -4528,11 +4535,8 @@
                         "jenisGuru": "Guru Kelas",
                         "mapel": [
                                     "Bahasa Indonesia",
-                                    "Fiqih",
-                                    "SKI",
                                     "Pendidikan Pancasila",
                                     "BTQ",
-                                    "Akidah Akhlak",
                                     "Seni Budaya",
                                     "Matematika"
                         ],
@@ -8893,7 +8897,9 @@
               return;
             }
 
-            var recentlyEditedMaster = state && state.lastMasterUpdatedAt && ((Date.now() - Number(state.lastMasterUpdatedAt)) < 600000);
+            var localMasterTs = Number((state && state.lastMasterUpdatedAt) || 0);
+            var cloudMasterTs = Number((srcData && srcData.lastMasterUpdatedAt) || 0);
+            var recentlyEditedMaster = (!opts.forceReplaceFromCloud) && (localMasterTs > 0 && localMasterTs >= cloudMasterTs);
             var rawGuru = recentlyEditedMaster ? null : (Array.isArray(srcData.guruList) ? srcData.guruList : (Array.isArray(srcData.guru) ? srcData.guru : null));
             var rawTendik = recentlyEditedMaster ? null : (Array.isArray(srcData.tendikList) ? srcData.tendikList : (Array.isArray(srcData.tendik) ? srcData.tendik : null));
 
@@ -8929,9 +8935,11 @@
                     : (typeof cg.tugasTambahan === "string" && cg.tugasTambahan.trim()
                         ? cg.tugasTambahan.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
                         : null);
-                  if (locTs > 0) {
+                  var cgTs = Number(cg._editedAt || 0);
+                  if (!opts.forceReplaceFromCloud && (locTs > 0 || loc._mapelEdited) && locTs >= cgTs) {
                     return Object.assign({}, cg, loc, {
-                      _editedAt: locTs,
+                      _editedAt: locTs || Date.now(),
+                      _mapelEdited: Boolean(loc._mapelEdited),
                       jenisGuru: loc.jenisGuru || cg.jenisGuru || "Guru Mapel",
                       waliKelas: loc.waliKelas !== undefined ? loc.waliKelas : (cg.waliKelas || ""),
                       mapel: Array.isArray(loc.mapel) ? loc.mapel.slice() : (cg.mapel || []),
@@ -8990,16 +8998,21 @@
             var mergedJam = Object.assign({}, state.jamConfig, srcData.jamConfig || {});
 
             var keepMasterTs = Math.max(Number((state && state.lastMasterUpdatedAt) || 0), Number((srcData && srcData.lastMasterUpdatedAt) || 0));
+            var keepLocalMaster = (!opts.forceReplaceFromCloud) && (localMasterTs > 0 && localMasterTs >= cloudMasterTs);
             state = Object.assign({}, state, srcData, {
               lastMasterUpdatedAt: keepMasterTs || Date.now(),
               activePtkId: resolvedActivePtkId,
-              settings: mergedSettings,
-              jamConfig: mergedJam,
+              settings: keepLocalMaster ? Object.assign({}, srcData.settings || {}, state.settings) : mergedSettings,
+              jamConfig: keepLocalMaster ? Object.assign({}, srcData.jamConfig || {}, state.jamConfig) : mergedJam,
               guruList: nextGuru,
               tendikList: nextTendik,
-              siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
+              siswaList: keepLocalMaster
+                ? ((state.siswaList && state.siswaList.length >= 10) ? state.siswaList : ((Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : seedFull.siswaList))
+                : ((Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList)),
               jadwalRevision: "REV_05_OKT_2026_V13",
-              jadwalList: (srcData.jadwalRevision === "REV_05_OKT_2026_V13" && Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : (state.jadwalRevision === "REV_05_OKT_2026_V13" && state.jadwalList.length > 6 ? state.jadwalList : seedFull.jadwalList),
+              jadwalList: keepLocalMaster
+                ? ((state.jadwalList && state.jadwalList.length > 6) ? state.jadwalList : ((Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : seedFull.jadwalList))
+                : ((srcData.jadwalRevision === "REV_05_OKT_2026_V13" && Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : (state.jadwalRevision === "REV_05_OKT_2026_V13" && state.jadwalList.length > 6 ? state.jadwalList : seedFull.jadwalList)),
               absensiGuruPertemuan: (function () {
                 var cloudAbs = (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object")
                   ? Object.assign({}, srcData.absensiGuruPertemuan)
@@ -9175,14 +9188,18 @@
               if (!copy._editedAt && !copy.waliKelas && autoWaliMap[copy.id]) {
                 copy.waliKelas = autoWaliMap[copy.id];
               }
-              if (!Array.isArray(copy.mapel) || (!copy._editedAt && copy.mapel.length === 0)) {
-                var derived = [];
-                base.jadwalList.forEach(function (sj) {
-                  if (sj.pengampuId === copy.id && sj.mapel && derived.indexOf(sj.mapel) === -1) {
-                    derived.push(sj.mapel);
-                  }
-                });
-                copy.mapel = derived;
+              if (!Array.isArray(copy.mapel)) {
+                if (!copy._editedAt && !copy._mapelEdited) {
+                  var derived = [];
+                  base.jadwalList.forEach(function (sj) {
+                    if (sj.pengampuId === copy.id && sj.mapel && derived.indexOf(sj.mapel) === -1) {
+                      derived.push(sj.mapel);
+                    }
+                  });
+                  copy.mapel = derived;
+                } else {
+                  copy.mapel = [];
+                }
               }
               return copy;
             });
@@ -10926,6 +10943,140 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           return;
         }
 
+        if (modalId === "cekBentrok") {
+          titleEl.textContent = "Cek Bentrok & Sinkro Profil Pengampu";
+          subEl.textContent = "Audit Tabrakan Jadwal & Kesesuaian Profil Guru/Tendik • " + state.settings.namaMadrasah;
+
+          var conflicts = scanAllJadwalConflicts();
+          var guruClashCount = conflicts.filter(function (c) { return c.isGuruClash; }).length;
+          var kelasClashCount = conflicts.filter(function (c) { return c.isKelasClash; }).length;
+          var auditRes = syncProfilAndJadwalConsistency({ direction: "AUDIT_ONLY" });
+          var mismatchList = auditRes.mismatches || [];
+
+          var cbHtml = '' +
+            '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
+              '<div class="p-2.5 rounded-2xl ' + (conflicts.length > 0 ? 'bg-rose-50 border border-rose-200' : 'bg-emerald-50 border border-emerald-200') + '">' +
+                '<p class="text-[10px] font-extrabold uppercase ' + (conflicts.length > 0 ? 'text-rose-800' : 'text-emerald-800') + '">Jadwal Bentrok</p>' +
+                '<p class="text-sm sm:text-base font-black ' + (conflicts.length > 0 ? 'text-rose-950' : 'text-emerald-950') + '">' + conflicts.length + ' Kasus</p>' +
+              '</div>' +
+              '<div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">' +
+                '<p class="text-[10px] font-extrabold uppercase text-amber-800">Bentrok Guru / Kelas</p>' +
+                '<p class="text-sm sm:text-base font-black text-amber-950">' + guruClashCount + ' / ' + kelasClashCount + '</p>' +
+              '</div>' +
+              '<div class="p-2.5 rounded-2xl ' + (mismatchList.length > 0 ? 'bg-orange-50 border border-orange-200' : 'bg-teal-50 border border-teal-200') + '">' +
+                '<p class="text-[10px] font-extrabold uppercase ' + (mismatchList.length > 0 ? 'text-orange-800' : 'text-teal-800') + '">Profil vs Jadwal</p>' +
+                '<p class="text-sm sm:text-base font-black ' + (mismatchList.length > 0 ? 'text-orange-950' : 'text-teal-950') + '">' + (mismatchList.length === 0 ? 'Sinkron ✓' : mismatchList.length + ' Tidak Sinkro') + '</p>' +
+              '</div>' +
+              '<div class="p-2.5 rounded-2xl bg-sky-50 border border-sky-200">' +
+                '<p class="text-[10px] font-extrabold uppercase text-sky-800">Total Blok / PTK</p>' +
+                '<p class="text-sm sm:text-base font-black text-sky-950">' + (state.jadwalList || []).length + ' / ' + ((state.guruList || []).length + (state.tendikList || []).length) + '</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">' +
+              '<div class="text-xs font-semibold text-slate-700">Memeriksa <b>' + (state.jadwalList || []).length + ' blok jadwal</b> & kesesuaian mapel/status pada profil Guru & Tendik.</div>' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                '<button type="button" data-action="sync-profil-jadwal-now" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold">🔄 Sinkronkan Profil & Jadwal</button>' +
+                (conflicts.length > 0 ? '<button type="button" data-action="auto-fix-all-conflicts" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">⚡ Terapkan Solusi Bentrok</button>' : '') +
+                '<button type="button" data-open-modal="editJadwal" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">✏️ Edit Jadwal</button>' +
+              '</div>' +
+            '</div>';
+
+          if (conflicts.length === 0) {
+            cbHtml += '' +
+              '<div class="p-6 rounded-3xl bg-emerald-50/90 border border-emerald-200 text-center space-y-2">' +
+                '<div class="w-12 h-12 rounded-2xl bg-emerald-800 text-white font-black text-xl flex items-center justify-center mx-auto">✅</div>' +
+                '<h4 class="text-sm sm:text-base font-black text-emerald-950">Tidak Ada Jadwal Bentrok!</h4>' +
+                '<p class="text-xs font-semibold text-emerald-800 max-w-md mx-auto">Seluruh ' + (state.jadwalList || []).length + ' blok jadwal mengajar pada 17 rombel dan 30 PTK sudah tertata rapi tanpa tabrakan guru maupun kelas.</p>' +
+              '</div>';
+          } else {
+            cbHtml += '<div class="space-y-3">';
+            conflicts.forEach(function (cf, idx) {
+              var pA = findPtkById(cf.a.pengampuId).data;
+              var pB = findPtkById(cf.b.pengampuId).data;
+              cbHtml += '' +
+                '<div class="p-4 rounded-2xl border border-rose-200 bg-white shadow-xs space-y-3">' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 pb-2">' +
+                    '<div class="flex items-center gap-2">' +
+                      '<span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-900 text-[10px] font-black">#' + (idx + 1) + ' • ' + esc(cf.jenis) + '</span>' +
+                      '<span class="text-xs font-extrabold text-slate-800">' + esc(cf.hari) + '</span>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">' +
+                    '<div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">' +
+                      '<p class="text-[10px] font-extrabold uppercase text-slate-500">Jadwal 1 (Dipertahankan)</p>' +
+                      '<p class="font-black text-slate-900">Kelas ' + esc(cf.a.kelas) + ' • ' + esc(cf.a.mapel) + '</p>' +
+                      '<p class="font-semibold text-slate-700">Jam Ke-' + esc(cf.a.jamKeMulai) + ' (' + esc(cf.a.jamStr) + ') • ' + esc(cf.a.jtm) + ' JTM</p>' +
+                      '<p class="font-bold text-emerald-800 mt-0.5">Pengampu: ' + esc(pA.nama) + '</p>' +
+                    '</div>' +
+                    '<div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200">' +
+                      '<p class="text-[10px] font-extrabold uppercase text-rose-700">Jadwal 2 (Bentrok)</p>' +
+                      '<p class="font-black text-rose-950">Kelas ' + esc(cf.b.kelas) + ' • ' + esc(cf.b.mapel) + '</p>' +
+                      '<p class="font-semibold text-rose-900">Jam Ke-' + esc(cf.b.jamKeMulai) + ' (' + esc(cf.b.jamStr) + ') • ' + esc(cf.b.jtm) + ' JTM</p>' +
+                      '<p class="font-bold text-rose-800 mt-0.5">Pengampu: ' + esc(pB.nama) + '</p>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-2">' +
+                    '<p class="text-[11px] font-black text-emerald-950">💡 Rekomendasi Solusi (Klik untuk Terapkan Langsung):</p>' +
+                    '<div class="flex flex-wrap gap-1.5">' +
+                      (cf.solusi.length > 0
+                        ? cf.solusi.map(function (sol, sIdx) {
+                            return '<button type="button" data-apply-clash-sol="' + esc(cf.id) + '" data-sol-idx="' + sIdx + '" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold text-left">' +
+                              '✅ ' + esc(sol.label) +
+                            '</button>';
+                          }).join("")
+                        : '<span class="text-[11px] font-semibold text-slate-600">Edit manual jam atau pengampu jadwal ini:</span>') +
+                      '<button type="button" data-edit-jadwal-id="' + esc(cf.b.id) + '" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-slate-900 border border-slate-300 text-[11px] font-extrabold">✏️ Edit Manual</button>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>';
+            });
+            cbHtml += '</div>';
+          }
+
+          cbHtml += '<div class="pt-2 border-t border-slate-200 space-y-2.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<h4 class="text-xs sm:text-sm font-black text-slate-900">🔗 Audit Sinkronisasi Profil Guru & Tendik Pengampu vs Jadwal</h4>' +
+              '<span class="px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold ' + (mismatchList.length === 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-orange-100 text-orange-900') + '">' +
+                (mismatchList.length === 0 ? '100% Sinkron' : mismatchList.length + ' Ketidaksesuaian Ditemukan') +
+              '</span>' +
+            '</div>';
+
+          if (mismatchList.length === 0) {
+            cbHtml += '<div class="p-4 rounded-2xl bg-teal-50/80 border border-teal-200 text-xs font-semibold text-teal-950 flex items-center gap-2.5">' +
+              '<span class="text-base">✅</span>' +
+              '<span>Seluruh profil Guru, status Tendik Rangkap Mengajar, dan mata pelajaran diampunya sudah sinkron dengan Jadwal Pelajaran aktif.</span>' +
+            '</div>';
+          } else {
+            cbHtml += '<div class="space-y-2">';
+            mismatchList.forEach(function (mm, mIdx) {
+              var badgeLabel = mm.type === "MAPEL_TIDAK_COCOK"
+                ? "Mapel Jadwal Belum Ada di Profil"
+                : (mm.type === "TENDIK_BELUM_RANGKAP"
+                    ? "Tendik Mengajar Belum Dicentang Rangkap"
+                    : (mm.type === "PROFIL_TANPA_JADWAL" ? "Mapel Profil Belum Ada di Jadwal" : "Perlu Penyesuaian"));
+              cbHtml += '<div class="p-3 rounded-2xl bg-orange-50/70 border border-orange-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                '<div class="min-w-0 flex-1 space-y-0.5">' +
+                  '<span class="inline-block px-2 py-0.5 rounded-md bg-orange-200/80 text-orange-950 text-[10px] font-black">#' + (mIdx + 1) + ' • ' + esc(badgeLabel) + '</span>' +
+                  '<p class="font-semibold text-slate-800">' + esc(mm.detail) + '</p>' +
+                '</div>' +
+                '<div class="flex flex-wrap gap-1.5 shrink-0">' +
+                  (mm.jadwalId
+                    ? '<button type="button" data-sync-single-jadwal="' + esc(mm.jadwalId) + '" class="px-2.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold">🔄 Perbarui Profil Pengampu</button>' +
+                      '<button type="button" data-edit-jadwal-id="' + esc(mm.jadwalId) + '" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-slate-900 border border-slate-300 text-[11px] font-extrabold">✏️ Ubah Jadwal</button>'
+                    : (mm.ptkRole === "Tendik"
+                        ? '<button type="button" data-open-profil-tendik="' + esc(mm.ptkId) + '" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-slate-900 border border-slate-300 text-[11px] font-extrabold">✏️ Buka Profil Tendik</button>'
+                        : '<button type="button" data-open-profil-guru="' + esc(mm.ptkId) + '" class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-slate-900 border border-slate-300 text-[11px] font-extrabold">✏️ Buka Profil Guru</button>')) +
+                '</div>' +
+              '</div>';
+            });
+            cbHtml += '</div>';
+          }
+          cbHtml += '</div>';
+
+          bodyEl.innerHTML = cbHtml;
+          return;
+        }
+
         if (modalId === "editJadwal") {
           var fDayEd = uiState.presensiDayFilter === "TODAY" ? "ALL" : (uiState.presensiDayFilter || "ALL");
           var fKlsEd = uiState.presensiKelas || "ALL";
@@ -10957,7 +11108,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '<p class="text-[10px] font-semibold text-amber-900">Klik tombol <b>✏️ Edit</b> pada baris mana saja untuk mengubah guru pengampu, jam, kelas, atau menghapus blok jadwal</p>' +
               '</div>' +
               '<div class="flex flex-wrap items-center gap-1.5">' +
-                '<button type="button" data-action="add-jadwal-block" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">➕ Tambah Jadwal</button>' +
+                '<button type="button" data-action="add-jadwal-block" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">➕ Tambah Jadwal</button><button type="button" data-open-modal="cekBentrok" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">⚠️ Cek Bentrok</button>' +
                 '<button type="button" data-action="import-jadwal-bulk" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📥 Tempel / Impor</button>' +
                 '<button type="button" data-action="export-jadwal-json" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-extrabold">⬇ Ekspor JSON</button>' +
               '</div>' +
@@ -12673,7 +12824,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (!g) return;
 
         var activeMapelSet = Array.isArray(g.mapel) ? g.mapel.slice() : [];
-        if (!isNew && !g._editedAt && activeMapelSet.length === 0) {
+        if (!isNew && !g._editedAt && !g._mapelEdited && activeMapelSet.length === 0) {
           state.jadwalList.forEach(function (jd) {
             if (jd.pengampuId === g.id && jd.mapel && activeMapelSet.indexOf(jd.mapel) === -1) {
               activeMapelSet.push(jd.mapel);
@@ -13612,6 +13763,73 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       document.addEventListener("click", function (e) {
         var target = e.target;
 
+
+
+        var syncSingleJadBtn = target.closest("[data-sync-single-jadwal]");
+        if (syncSingleJadBtn) {
+          var sJadId = syncSingleJadBtn.getAttribute("data-sync-single-jadwal");
+          var jItem = (state.jadwalList || []).find(function (x) { return x.id === sJadId; });
+          if (jItem) {
+            var gObj = (state.guruList || []).find(function (g) { return g.id === jItem.pengampuId; });
+            var tObj = (state.tendikList || []).find(function (t) { return t.id === jItem.pengampuId; });
+            if (gObj) {
+              jItem.pengampuType = "guru";
+              if (!Array.isArray(gObj.mapel)) gObj.mapel = [];
+              if (jItem.mapel && gObj.mapel.indexOf(jItem.mapel) === -1) gObj.mapel.push(jItem.mapel);
+              gObj._editedAt = Date.now();
+            } else if (tObj) {
+              jItem.pengampuType = "tendik";
+              tObj.rangkapMengajar = true;
+              if (!Array.isArray(tObj.mapel)) tObj.mapel = [];
+              if (jItem.mapel && tObj.mapel.indexOf(jItem.mapel) === -1) tObj.mapel.push(jItem.mapel);
+              tObj._editedAt = Date.now();
+            }
+            state.lastMasterUpdatedAt = Date.now();
+            saveState();
+            renderDashboard();
+            refreshMainMenuCardsByRole();
+            renderModalContent("cekBentrok");
+            showToast("Profil pengampu berhasil disinkronkan dengan jadwal " + jItem.kelas + " (" + jItem.mapel + ")!", "success");
+          }
+          return;
+        }
+
+        var clashSolBtn = target.closest("[data-apply-clash-sol]");
+        if (clashSolBtn) {
+          var pairId = clashSolBtn.getAttribute("data-apply-clash-sol");
+          var sIdx = parseInt(clashSolBtn.getAttribute("data-sol-idx"), 10) || 0;
+          var allCf = scanAllJadwalConflicts();
+          var foundCf = allCf.find(function (c) { return c.id === pairId; });
+          if (foundCf && foundCf.solusi && foundCf.solusi[sIdx]) {
+            var sol = foundCf.solusi[sIdx];
+            if (sol.type === "DELETE_DUP") {
+              state.jadwalList = (state.jadwalList || []).filter(function (j) { return j.id !== sol.targetId; });
+            } else if (sol.type === "MOVE_SLOT") {
+              state.jadwalList = (state.jadwalList || []).map(function (j) {
+                if (j.id !== sol.targetId) return j;
+                return Object.assign({}, j, {
+                  hari: sol.hari,
+                  jamKeMulai: sol.jamKeMulai,
+                  jamStr: computeJamStrByDay(sol.hari, sol.jamKeMulai, j.jtm)
+                });
+              });
+            } else if (sol.type === "SWAP_GURU") {
+              state.jadwalList = (state.jadwalList || []).map(function (j) {
+                if (j.id !== sol.targetId) return j;
+                return Object.assign({}, j, {
+                  pengampuType: sol.pengampuType,
+                  pengampuId: sol.pengampuId
+                });
+              });
+            }
+            saveState();
+            renderDashboard();
+            renderModalContent("cekBentrok");
+            showToast("Solusi berhasil diterapkan: " + sol.label, "success");
+          }
+          return;
+        }
+
         var editJadBtn = target.closest("[data-edit-jadwal-id]");
         if (editJadBtn) {
           openEditJadwalSubModal(editJadBtn.getAttribute("data-edit-jadwal-id"));
@@ -13621,7 +13839,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (delJadBtn) {
           var delId = delJadBtn.getAttribute("data-delete-jadwal-id");
           state.jadwalList = (state.jadwalList || []).filter(function (x) { return x.id !== delId; });
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "push_state", detail: { type: "jadwal_delete", id: delId }, fullState: state }); } catch (eDj1) {}
           closeSubModal();
           renderModalContent("jadwalSemua");
           renderHomeToday();
@@ -13765,6 +13985,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           return;
         }
 
+        var directGuruBtn = target.closest("[data-open-profil-guru]");
+        if (directGuruBtn) {
+          var dgId = directGuruBtn.getAttribute("data-open-profil-guru");
+          if (typeof openProfilGuruModal === "function") openProfilGuruModal(dgId);
+          return;
+        }
+        var directTendikBtn = target.closest("[data-open-profil-tendik]");
+        if (directTendikBtn) {
+          var dtId = directTendikBtn.getAttribute("data-open-profil-tendik");
+          if (typeof openProfilTendikModal === "function") openProfilTendikModal(dtId);
+          return;
+        }
         var profilGuruBtn = target.closest("[data-open-profil-guru]");
         if (profilGuruBtn) {
           openProfilGuruModal(profilGuruBtn.getAttribute("data-open-profil-guru"));
@@ -13882,7 +14114,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (delJadwalBtn) {
           var jid = delJadwalBtn.getAttribute("data-delete-jadwal");
           state.jadwalList = state.jadwalList.filter(function (j) { return j.id !== jid; });
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "push_state", detail: { type: "jadwal_delete", id: jid }, fullState: state }); } catch (eDj2) {}
           renderDashboard();
           renderModalContent("jamMengajar");
           showToast("Jadwal KBM dihapus.", "warn");
@@ -14049,7 +14283,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             showToast(hasAny ? ("Sinkronisasi Cloud dikirim & diperbarui...") : "URL Google Apps Script belum valid.", hasAny ? "success" : "warn");
             if (hasAny) { setTimeout(function () { syncFromCloud({ silent: true }); }, 1200); }
           } else if (act === "pull-cloud") {
-            syncFromCloud({ silent: false });
+            syncFromCloud({ silent: false, forceReplaceFromCloud: true });
           } else if (act === "fill-rdm-14-des-template") {
             var fPgm = document.getElementById("formBuatPengumumanWa");
             if (fPgm) {
@@ -14561,6 +14795,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
           var updatedGuru = {
             _editedAt: Date.now(),
+            _mapelEdited: true,
             id: gId || ("GR-" + String(Date.now()).slice(-4)),
             nama: namaVal,
             nip: String((nipEl ? nipEl.value : fd.get("nip")) || "").trim() || "-",
@@ -14613,10 +14848,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           state.jadwalList.forEach(function (j) {
             j.jamStr = computeJamRange(j.jamKeMulai, j.jtm);
           });
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "push_state", detail: { type: "jam_config" }, fullState: state }); } catch (ePj) {}
           renderDashboard();
           renderModalContent("jamMengajar");
-          showToast("Konfigurasi waktu KBM KMA 450/2024 diperbarui!", "success");
+          showToast("Konfigurasi waktu KBM KMA 450/2024 diperbarui & dikirim ke Cloud!", "success");
         } else if (form.id === "formAddJadwal") {
           var hari = fd.get("hari");
           var kelas = fd.get("kelas");
@@ -14651,10 +14888,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             pengampuType: ptkObj.type,
             pengampuId: pengampuId
           });
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "push_state", detail: { type: "jadwal_add" }, fullState: state }); } catch (eAj) {}
           renderDashboard();
           renderModalContent("jamMengajar");
-          showToast("Jadwal mengajar baru berhasil ditambahkan!", "success");
+          showToast("Jadwal mengajar baru berhasil ditambahkan & dikirim ke Cloud!", "success");
         } else if (form.id === "formJurnalKbc") {
           var activePtk = findPtkById(state.activePtkId).data;
           var pilars = fd.getAll("pilar");
@@ -14713,44 +14952,67 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           state.settings.kaldikLiburMulai = (fd.get("kaldikLiburMulai") || "").trim();
           state.settings.kaldikLiburSelesai = (fd.get("kaldikLiburSelesai") || "").trim();
           state.settings.gasUrl = (fd.get("gasUrl") || DEFAULT_GAS_URL).trim();
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "push_state", detail: { type: "settings_update" }, fullState: state }); } catch (ePSet) {}
           renderDashboard();
-          showToast("Pengaturan Madrasah, Cloud & WA disimpan!", "success");
+          showToast("Pengaturan Madrasah, Cloud & WA disimpan & dikirim ke Cloud!", "success");
         } else if (form.id === "formSaveProfilGuru") {
           applySaveProfilGuruForm(form);
         } else if (form.id === "formSaveProfilTendik") {
-          var tId = fd.get("id");
+          var tId = String(fd.get("id") || "").trim();
           var isNewT = fd.get("isNew") === "1";
-          var selMapelT = fd.getAll("mapel");
-          var selTugasT = fd.getAll("tugasTambahan");
-          var isRangkap = fd.get("rangkapMengajar") === "1";
+          var namaT = String(fd.get("nama") || "").trim();
+          if (!namaT) {
+            showToast("Nama lengkap tendik wajib diisi.", "warn");
+            return;
+          }
+          var selMapelT = fd.getAll("mapel").filter(Boolean);
+          var selTugasT = fd.getAll("tugasTambahan").filter(Boolean);
+          var rangkapEl = form.querySelector('input[name="rangkapMengajar"]');
+          var isRangkap = Boolean(rangkapEl ? rangkapEl.checked : (fd.get("rangkapMengajar") === "1"));
+          if (!Array.isArray(state.tendikList)) state.tendikList = [];
+          var existingT = state.tendikList.find(function (x) {
+            return (tId && x.id === tId) || (x.nama && x.nama.toLowerCase() === namaT.toLowerCase());
+          });
+          var resolvedIdT = tId || (existingT && existingT.id) || ("TK-" + String(Date.now()).slice(-4));
+          var cleanWaT = (typeof normalizeWaNumber === "function")
+            ? normalizeWaNumber(fd.get("noWa") || "")
+            : String(fd.get("noWa") || "").replace(/[^0-9]/g, "");
+
           var updatedTendik = {
-            id: tId,
-            nama: fd.get("nama"),
-            nip: fd.get("nip") || "-",
-            statusPegawai: fd.get("statusPegawai") || "PPPK",
-            jabatan: fd.get("jabatan") || "Tendik",
+            id: resolvedIdT,
+            nama: namaT,
+            nip: String(fd.get("nip") || "-").trim() || "-",
+            statusPegawai: String(fd.get("statusPegawai") || "PPPK").trim() || "PPPK",
+            jabatan: String(fd.get("jabatan") || "Penata Layanan Operasional").trim() || "Penata Layanan Operasional",
             rangkapMengajar: isRangkap,
             mapel: isRangkap ? (selMapelT.length ? selMapelT : ["BTQ"]) : selMapelT,
             tugasTambahan: selTugasT,
-            noWa: fd.get("noWa") || "",
-            photo: ""
+            noWa: cleanWaT,
+            photo: (existingT && existingT.photo) ? existingT.photo : "",
+            _editedAt: Date.now()
           };
-          if (isNewT) {
+          if (existingT) {
+            Object.assign(existingT, updatedTendik);
+          } else if (isNewT) {
             state.tendikList.push(updatedTendik);
           } else {
-            var existingT = state.tendikList.find(function (x) { return x.id === tId; });
-            if (existingT) {
-              updatedTendik.photo = existingT.photo || "";
-              Object.assign(existingT, updatedTendik);
-            }
+            state.tendikList.push(updatedTendik);
           }
-          triggerSyncOnProfileSaved("tendik", updatedTendik);
+          state.lastMasterUpdatedAt = Date.now();
+          saveState();
+          try { triggerSyncOnProfileSaved("tendik", updatedTendik); } catch (eSyncT) {}
           closeSubModal();
           renderDashboard();
           refreshMainMenuCardsByRole();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
-          showToast("Profil Tendik disimpan & dikirim ke Cloud!", "success");
+          var tJadwalBlocks = (state.jadwalList || []).filter(function (j) { return j.pengampuId === resolvedIdT; });
+          if (!isRangkap && tJadwalBlocks.length > 0) {
+            showToast("Profil Tendik disimpan. Catatan: " + namaT + " masih tercatat mengampu " + tJadwalBlocks.length + " blok jadwal di kelas (cek menu Cek Bentrok / Sinkro Profil).", "warn");
+          } else {
+            showToast("Profil Tendik (" + namaT + ") berhasil disimpan & disinkronkan dengan jadwal!", "success");
+          }
         } else if (form.id === "formSaveProfilSiswa") {
           var sId = fd.get("id");
           var isNewS = fd.get("isNew") === "1";
@@ -15046,6 +15308,67 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (!btn) return;
         var act = btn.getAttribute("data-action");
 
+        if (act === "sync-profil-jadwal-now") {
+          var resSyncAll = syncProfilAndJadwalConsistency({ direction: "FROM_JADWAL" });
+          state.lastMasterUpdatedAt = Date.now();
+          saveState();
+          try { sendSilentGasPayload({ action: "push_state", detail: { type: "sync_profil_jadwal" }, fullState: state }); } catch (eSyncPj) {}
+          renderDashboard();
+          refreshMainMenuCardsByRole();
+          renderModalContent("cekBentrok");
+          showToast(
+            resSyncAll.fixLog.length > 0
+              ? (resSyncAll.fixLog.length + " penyesuaian profil Guru/Tendik & jadwal berhasil disinkronkan!")
+              : "Profil Guru, Tendik & Jadwal Pelajaran sudah sinkron!",
+            "success"
+          );
+          return;
+        }
+
+        if (act === "auto-fix-all-conflicts") {
+          var fixedCount = 0;
+          for (var guard = 0; guard < 50; guard++) {
+            var curConflicts = scanAllJadwalConflicts();
+            if (!curConflicts.length) break;
+            var didFix = false;
+            for (var ci = 0; ci < curConflicts.length; ci++) {
+              var cItem = curConflicts[ci];
+              if (cItem.solusi && cItem.solusi.length > 0) {
+                var s0 = cItem.solusi[0];
+                if (s0.type === "DELETE_DUP") {
+                  state.jadwalList = (state.jadwalList || []).filter(function (j) { return j.id !== s0.targetId; });
+                } else if (s0.type === "MOVE_SLOT") {
+                  state.jadwalList = (state.jadwalList || []).map(function (j) {
+                    if (j.id !== s0.targetId) return j;
+                    return Object.assign({}, j, {
+                      hari: s0.hari,
+                      jamKeMulai: s0.jamKeMulai,
+                      jamStr: computeJamStrByDay(s0.hari, s0.jamKeMulai, j.jtm)
+                    });
+                  });
+                } else if (s0.type === "SWAP_GURU") {
+                  state.jadwalList = (state.jadwalList || []).map(function (j) {
+                    if (j.id !== s0.targetId) return j;
+                    return Object.assign({}, j, {
+                      pengampuType: s0.pengampuType,
+                      pengampuId: s0.pengampuId
+                    });
+                  });
+                }
+                fixedCount++;
+                didFix = true;
+                break;
+              }
+            }
+            if (!didFix) break;
+          }
+          saveState();
+          renderDashboard();
+          renderModalContent("cekBentrok");
+          showToast(fixedCount > 0 ? (fixedCount + " jadwal bentrok berhasil diselesaikan otomatis!") : "Tidak ada solusi otomatis tersisa, silakan edit manual.", fixedCount > 0 ? "success" : "warn");
+          return;
+        }
+
         if (act === "add-jadwal-block") {
           openEditJadwalSubModal(null);
           return;
@@ -15159,6 +15482,284 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
         }
         return null;
+      }
+
+      function getMaxJamForDay(hari) {
+        if (hari === "Jumat") return 5;
+        if (hari === "Senin") return 8;
+        return 9;
+      }
+
+      function scanAllJadwalConflicts() {
+        var list = Array.isArray(state.jadwalList) ? state.jadwalList : [];
+        var conflicts = [];
+        var seenPairs = {};
+        for (var i = 0; i < list.length; i++) {
+          var a = list[i];
+          if (!a) continue;
+          var aStart = parseInt(a.jamKeMulai, 10) || 1;
+          var aEnd = aStart + (parseInt(a.jtm, 10) || 1) - 1;
+          for (var j = i + 1; j < list.length; j++) {
+            var b = list[j];
+            if (!b || a.hari !== b.hari) continue;
+            var bStart = parseInt(b.jamKeMulai, 10) || 1;
+            var bEnd = bStart + (parseInt(b.jtm, 10) || 1) - 1;
+            var overlap = Math.max(aStart, bStart) <= Math.min(aEnd, bEnd);
+            if (!overlap) continue;
+
+            var sameGuru = a.pengampuId && b.pengampuId && a.pengampuId === b.pengampuId;
+            var sameKelas = a.kelas && b.kelas && a.kelas === b.kelas;
+            if (sameGuru || sameKelas) {
+              var pairKey = a.id + "::" + b.id;
+              if (seenPairs[pairKey]) continue;
+              seenPairs[pairKey] = true;
+              var jenisBentrok = (sameGuru && sameKelas)
+                ? "Bentrok Ganda (Guru & Kelas Sama)"
+                : (sameGuru ? "Bentrok Guru Pengampu (1 Guru di 2 Kelas)" : "Bentrok Kelas / Rombel (2 Mapel Bersamaan)");
+              conflicts.push({
+                id: pairKey,
+                jenis: jenisBentrok,
+                isGuruClash: Boolean(sameGuru),
+                isKelasClash: Boolean(sameKelas),
+                hari: a.hari,
+                a: a,
+                b: b,
+                solusi: buildSolutionsForConflict(a, b, sameGuru, sameKelas)
+              });
+            }
+          }
+        }
+        return conflicts;
+      }
+
+      function isSlotFreeForGuruAndKelas(hari, jamKeMulai, jtm, pengampuId, kelas, ignoreId) {
+        var maxJ = getMaxJamForDay(hari);
+        var s = parseInt(jamKeMulai, 10) || 1;
+        var e = s + (parseInt(jtm, 10) || 1) - 1;
+        if (s < 1 || e > maxJ) return false;
+        var list = Array.isArray(state.jadwalList) ? state.jadwalList : [];
+        for (var i = 0; i < list.length; i++) {
+          var o = list[i];
+          if (!o || o.id === ignoreId || o.hari !== hari) continue;
+          var os = parseInt(o.jamKeMulai, 10) || 1;
+          var oe = os + (parseInt(o.jtm, 10) || 1) - 1;
+          if (Math.max(s, os) <= Math.min(e, oe)) {
+            if (o.pengampuId === pengampuId || o.kelas === kelas) return false;
+          }
+        }
+        return true;
+      }
+
+      function buildSolutionsForConflict(a, b, sameGuru, sameKelas) {
+        var sols = [];
+        var durB = parseInt(b.jtm, 10) || 1;
+        var daysToCheck = [b.hari].concat(HARI_LIST.slice(0, 5).filter(function (d) { return d !== b.hari; }));
+
+        // Solusi 1: Geser blok B ke jam kosong di hari yang sama atau hari lain (bebas bentrok guru & kelas)
+        for (var di = 0; di < daysToCheck.length; di++) {
+          var candDay = daysToCheck[di];
+          var maxJ = getMaxJamForDay(candDay);
+          for (var jm = 1; jm <= maxJ - durB + 1; jm++) {
+            if (candDay === b.hari && jm === (parseInt(b.jamKeMulai, 10) || 1)) continue;
+            if (isSlotFreeForGuruAndKelas(candDay, jm, durB, b.pengampuId, b.kelas, b.id)) {
+              var jamTxt = computeJamStrByDay(candDay, jm, durB);
+              sols.push({
+                type: "MOVE_SLOT",
+                targetId: b.id,
+                hari: candDay,
+                jamKeMulai: jm,
+                jtm: durB,
+                label: (candDay === b.hari ? "Geser ke Jam Ke-" + jm : "Pindah ke " + candDay + " Jam Ke-" + jm) + " (" + jamTxt + ")",
+                desc: "Pindahkan " + b.mapel + " Kelas " + b.kelas + " ke slot kosong tanpa bentrok"
+              });
+              break;
+            }
+          }
+          if (sols.length >= 2) break;
+        }
+
+        // Solusi 2: Jika bentrok guru, cari guru pengampu alternatif yang mengajar mapel sama & sedang kosong pada jam B
+        if (sameGuru) {
+          var bStart = parseInt(b.jamKeMulai, 10) || 1;
+          var allPtk = getAllPtk();
+          for (var pi = 0; pi < allPtk.length; pi++) {
+            var p = allPtk[pi];
+            if (!p || !p.data || p.data.id === b.pengampuId) continue;
+            var mapels = Array.isArray(p.data.mapel) ? p.data.mapel : [];
+            if (mapels.indexOf(b.mapel) !== -1) {
+              if (isSlotFreeForGuruAndKelas(b.hari, bStart, durB, p.data.id, b.kelas, b.id)) {
+                sols.push({
+                  type: "SWAP_GURU",
+                  targetId: b.id,
+                  pengampuType: p.type,
+                  pengampuId: p.data.id,
+                  label: "Alihkan Pengampu ke " + p.data.nama,
+                  desc: "Mengampu " + b.mapel + " & kosong di " + b.hari + " Jam Ke-" + bStart
+                });
+                break;
+              }
+            }
+          }
+        }
+
+        // Solusi 3: Hapus blok duplikat jika mata pelajaran, kelas, dan hari identik
+        if (a.mapel === b.mapel && a.kelas === b.kelas && a.hari === b.hari) {
+          sols.push({
+            type: "DELETE_DUP",
+            targetId: b.id,
+            label: "Hapus Blok Duplikat (" + b.mapel + " " + b.kelas + ")",
+            desc: "Blok jadwal ganda pada kelas, mapel, dan waktu yang sama"
+          });
+        }
+
+        return sols;
+      }
+
+      function syncProfilAndJadwalConsistency(options) {
+        var opts = options || {};
+        var dir = opts.direction || "BOTH"; // "BOTH" | "FROM_JADWAL" | "FROM_PROFIL"
+        var fixLog = [];
+        var guruMap = {};
+        var tendikMap = {};
+        (state.guruList || []).forEach(function (g) { if (g && g.id) guruMap[g.id] = g; });
+        (state.tendikList || []).forEach(function (t) { if (t && t.id) tendikMap[t.id] = t; });
+
+        // A. Ensure every jadwal item has matching pengampuType ("guru" vs "tendik") & valid pengampuId
+        (state.jadwalList || []).forEach(function (j) {
+          if (!j) return;
+          if (guruMap[j.pengampuId]) {
+            if (j.pengampuType !== "guru") {
+              j.pengampuType = "guru";
+              fixLog.push("Jenis pengampu " + j.kelas + " (" + j.mapel + ") disinkronkan ke Guru");
+            }
+          } else if (tendikMap[j.pengampuId]) {
+            if (j.pengampuType !== "tendik") {
+              j.pengampuType = "tendik";
+              fixLog.push("Jenis pengampu " + j.kelas + " (" + j.mapel + ") disinkronkan ke Tendik");
+            }
+          }
+        });
+
+        // B. Sync Mapel & Status Rangkap Mengajar from active Jadwal into Guru & Tendik profiles
+        if (dir === "BOTH" || dir === "FROM_JADWAL") {
+          (state.jadwalList || []).forEach(function (j) {
+            if (!j || !j.pengampuId || !j.mapel) return;
+            var g = guruMap[j.pengampuId];
+            if (g) {
+              if (!Array.isArray(g.mapel)) g.mapel = [];
+              if (g._mapelEdited && !opts.forceOverwriteProfile) {
+                return;
+              }
+              if (g.mapel.indexOf(j.mapel) === -1) {
+                g.mapel.push(j.mapel);
+                fixLog.push("Mapel '" + j.mapel + "' ditambahkan ke profil " + g.nama);
+              }
+            }
+            var t = tendikMap[j.pengampuId];
+            if (t) {
+              if (!Array.isArray(t.mapel)) t.mapel = [];
+              if (t.mapel.indexOf(j.mapel) === -1) {
+                t.mapel.push(j.mapel);
+                fixLog.push("Mapel '" + j.mapel + "' ditambahkan ke profil Tendik " + t.nama);
+              }
+              if (!t.rangkapMengajar) {
+                t.rangkapMengajar = true;
+                fixLog.push("Status 'Tendik Rangkap Mengajar' diaktifkan untuk " + t.nama);
+              }
+            }
+          });
+        }
+
+        // C. Audit mismatches between Guru/Tendik profiles and Jadwal
+        var mismatches = [];
+        var jadwalByPtk = {};
+        (state.jadwalList || []).forEach(function (j) {
+          if (!j || !j.pengampuId) return;
+          if (!jadwalByPtk[j.pengampuId]) jadwalByPtk[j.pengampuId] = [];
+          jadwalByPtk[j.pengampuId].push(j);
+        });
+
+        (state.jadwalList || []).forEach(function (j) {
+          if (!j) return;
+          var g = guruMap[j.pengampuId];
+          var t = tendikMap[j.pengampuId];
+          if (!g && !t) {
+            mismatches.push({
+              type: "PENGAMPU_TIDAK_DITEMUKAN",
+              jadwalId: j.id,
+              ptkId: j.pengampuId,
+              ptkNama: j.pengampuId,
+              ptkRole: "Tidak Dikenal",
+              detail: "Jadwal " + j.hari + " Jam Ke-" + j.jamKeMulai + " Kelas " + j.kelas + " (" + j.mapel + ") memakai ID pengampu yang tidak ada di Data Master."
+            });
+            return;
+          }
+          var pObj = g || t;
+          var pRole = g ? "Guru" : "Tendik";
+          var pMapel = Array.isArray(pObj.mapel) ? pObj.mapel : [];
+          if (pMapel.indexOf(j.mapel) === -1) {
+            mismatches.push({
+              type: "MAPEL_TIDAK_COCOK",
+              jadwalId: j.id,
+              ptkId: pObj.id,
+              ptkNama: pObj.nama,
+              ptkRole: pRole,
+              mapel: j.mapel,
+              kelas: j.kelas,
+              hari: j.hari,
+              jamKe: j.jamKeMulai,
+              detail: pRole + " " + pObj.nama + " mengampu '" + j.mapel + "' di Kelas " + j.kelas + " (" + j.hari + " Jam Ke-" + j.jamKeMulai + "), tetapi mapel tersebut belum tercentang di Profil " + pRole + "."
+            });
+          }
+          if (t && !t.rangkapMengajar) {
+            mismatches.push({
+              type: "TENDIK_BELUM_RANGKAP",
+              jadwalId: j.id,
+              ptkId: t.id,
+              ptkNama: t.nama,
+              ptkRole: "Tendik",
+              mapel: j.mapel,
+              kelas: j.kelas,
+              detail: "Tendik " + t.nama + " memiliki jadwal mengajar di Kelas " + j.kelas + " (" + j.mapel + "), tetapi centang 'Tendik Rangkap Mengajar di Kelas' di profil belum aktif."
+            });
+          }
+        });
+
+        // Check Guru Mapel / Tendik Rangkap whose profile mapel has 0 teaching blocks in Jadwal
+        (state.guruList || []).forEach(function (g) {
+          if (!g) return;
+          var jList = jadwalByPtk[g.id] || [];
+          var jMapels = {};
+          jList.forEach(function (x) { jMapels[x.mapel] = true; });
+          (g.mapel || []).forEach(function (mName) {
+            if (!jMapels[mName]) {
+              mismatches.push({
+                type: "PROFIL_TANPA_JADWAL",
+                ptkId: g.id,
+                ptkNama: g.nama,
+                ptkRole: "Guru",
+                mapel: mName,
+                detail: "Profil " + g.nama + " mencantumkan mapel '" + mName + "', namun belum memiliki jam mengajar '" + mName + "' di Jadwal Pelajaran."
+              });
+            }
+          });
+        });
+
+        (state.tendikList || []).forEach(function (t) {
+          if (!t) return;
+          var jList = jadwalByPtk[t.id] || [];
+          if (t.rangkapMengajar && jList.length === 0) {
+            mismatches.push({
+              type: "RANGKAP_TANPA_JADWAL",
+              ptkId: t.id,
+              ptkNama: t.nama,
+              ptkRole: "Tendik",
+              detail: "Profil Tendik " + t.nama + " berstatus 'Rangkap Mengajar', tetapi belum memiliki jadwal mengajar di kelas manapun."
+            });
+          }
+        });
+
+        return { fixLog: fixLog, mismatches: mismatches };
       }
 
       function resolvePtkByNameOrId(rawToken) {
@@ -15382,11 +15983,15 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               return x.id === jId ? Object.assign({}, x, cand) : x;
             });
           }
+          var syncResEj = syncProfilAndJadwalConsistency({ direction: "FROM_JADWAL" });
+          state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "push_state", detail: { type: "jadwal_update", id: jId }, fullState: state }); } catch (ePushJ) {}
           closeSubModal();
-          renderModalContent("jadwalSemua");
+          if (uiState.activeModal) renderModalContent(uiState.activeModal);
+          renderDashboard();
           renderHomeToday();
-          showToast("Jadwal berhasil disimpan!", "success");
+          showToast("Jadwal & profil pengampu berhasil disinkronkan!" + (syncResEj.fixLog.length ? " (" + syncResEj.fixLog[0] + ")" : ""), "success");
         }
       });
 
