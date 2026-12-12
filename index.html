@@ -9641,7 +9641,9 @@
             var localSetTs = Number((state && (state.settingsUpdatedAt || state.lastMasterUpdatedAt)) || 0);
             var cloudSetTs = Number((srcData && (srcData.settingsUpdatedAt || srcData.lastMasterUpdatedAt)) || 0);
             var resolvedPinMerge = "4040";
-            if (localPinRaw && localPinRaw !== "4040" && (!cloudPinRaw || cloudPinRaw === "4040" || localSetTs >= cloudSetTs)) {
+            if (cloudPinRaw && cloudPinRaw !== "4040" && (!localPinRaw || localPinRaw === "4040" || cloudSetTs >= localSetTs)) {
+              resolvedPinMerge = cloudPinRaw;
+            } else if (localPinRaw && localPinRaw !== "4040") {
               resolvedPinMerge = localPinRaw;
             } else if (cloudPinRaw) {
               resolvedPinMerge = cloudPinRaw;
@@ -11175,11 +11177,15 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         }
 
         try {
+          var pinNow = getRestrictedSwitchPin();
+          var targetAction = (act === "presensi_guru" || act === "alert_belum_absen" || act === "tes_wa") ? "push_state" : (act === "sync_full_state" ? "push_state" : act);
           var fullPayload = Object.assign({}, payloadObj, {
-            action: (act === "presensi_guru" || act === "alert_belum_absen" || act === "tes_wa") ? "push_state" : (act === "sync_full_state" ? "push_state" : act),
+            action: targetAction,
             waKepala: waKepala,
             waWaka: waWaka,
             waGuru: waGuru,
+            restrictedSwitchPin: pinNow,
+            settingsUpdatedAt: Number(state.settingsUpdatedAt || state.lastMasterUpdatedAt || Date.now()),
             state: state,
             fullState: state
           });
@@ -11191,6 +11197,21 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
             headers: { "Content-Type": "text/plain;charset=utf-8" },
             body: JSON.stringify(fullPayload)
           }).catch(function () {});
+
+          if (targetAction === "push_state" || payloadObj && payloadObj.detail && payloadObj.detail.type === "settings_pin") {
+            var sepPush = gasUrl.indexOf("?") === -1 ? "?" : "&";
+            var qsPush = new URLSearchParams();
+            qsPush.set("action", "push_state");
+            qsPush.set("restrictedSwitchPin", pinNow);
+            qsPush.set("settingsUpdatedAt", String(fullPayload.settingsUpdatedAt));
+            qsPush.set("_ts", String(Date.now()));
+            fetch(gasUrl + sepPush + qsPush.toString(), {
+              method: "GET",
+              mode: "no-cors",
+              keepalive: true,
+              cache: "no-store"
+            }).catch(function () {});
+          }
         } catch (ePost) {}
 
         return true;
