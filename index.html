@@ -14594,8 +14594,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               "</div>" +
 
               "<div class=\"grid grid-cols-1 sm:grid-cols-2 gap-2\">" +
-                "<button type=\"submit\" name=\"submitMode\" value=\"SAVE_ONLY\" class=\"py-2.5 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold\">💾 Simpan Pengumuman</button>" +
-                "<button type=\"submit\" name=\"submitMode\" value=\"SAVE_AND_SEND\" class=\"py-2.5 px-3 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-extrabold\">🚀 Kirim WA Sekarang</button>" +
+                "<button type=\"submit\" name=\"submitMode\" value=\"SAVE_ONLY\" onclick=\"this.form && (this.form.dataset.lastSubmitMode='SAVE_ONLY')\" class=\"py-2.5 px-3 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold\">💾 Simpan Pengumuman</button>" +
+                "<button type=\"submit\" name=\"submitMode\" value=\"SAVE_AND_SEND\" onclick=\"this.form && (this.form.dataset.lastSubmitMode='SAVE_AND_SEND')\" class=\"py-2.5 px-3 rounded-xl bg-green-700 hover:bg-green-800 text-white text-xs font-extrabold\">🚀 Kirim WA Sekarang</button>" +
               "</div>" +
             "</form>" +
 
@@ -17377,6 +17377,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           showToast("Jurnal Harian KBC (Alur 4D & Panca Cinta) tersimpan!", "success");
         } else if (form.id === "formBuatPengumumanWa") {
           try {
+            var submitter = (e && e.submitter) ? e.submitter : (document.activeElement && form.contains(document.activeElement) ? document.activeElement : null);
+            var sMode = (submitter && submitter.value) ? submitter.value : ((form.dataset && form.dataset.lastSubmitMode) || "SAVE_ONLY");
             var judulPgm = (fd.get("judul") || "").trim();
             var tglPgm = fd.get("tanggalTarget") || "2026-12-14";
             var jamPgm = fd.get("jamKirim") || "07:30";
@@ -17401,8 +17403,6 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             state.lastMasterUpdatedAt = Date.now();
             saveState();
 
-            var submitter = (e && e.submitter) ? e.submitter : (document.activeElement && form.contains(document.activeElement) ? document.activeElement : null);
-            var sMode = (submitter && submitter.value) ? submitter.value : "SAVE_ONLY";
             if (sMode === "SAVE_AND_SEND") {
               dispatchPengumumanToWa(newPgmObj, { auto: false, silent: false });
             } else {
