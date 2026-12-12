@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.35 • Fix Data Tendik & Sinkronisasi)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.38-STABIL • Rilis Stabil & Aman)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -234,7 +234,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.35</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.38-STABIL</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -10102,6 +10102,23 @@
         return { type: "guru", data: state.guruList[0] };
       }
 
+      function isKepalaOrWakakurEntry(ptkEntry) {
+        if (typeof isKepalaOrWakakur === "function" && isKepalaOrWakakur(ptkEntry)) return true;
+        var p = (ptkEntry && ptkEntry.data) ? ptkEntry.data : ptkEntry;
+        if (!p || typeof p !== "object") return false;
+        var idStr = String(p.id || "").trim();
+        if (idStr === "KM-01") return true;
+        var namaL = String(p.nama || "").toLowerCase();
+        if (namaL.indexOf("ramlina") !== -1 || namaL.indexOf("hipni") !== -1) return true;
+        var tugasArr = Array.isArray(p.tugasTambahan) ? p.tugasTambahan : [];
+        return tugasArr.some(function (t) {
+          var tl = String(t || "").toLowerCase();
+          return tl.indexOf("kepala madrasah") !== -1 || tl.indexOf("wakakur") !== -1 || tl.indexOf("waka kurikulum") !== -1;
+        });
+      }
+      function getRestrictedSwitchPin() {
+        return (state && state.settings && String(state.settings.restrictedSwitchPin || "").trim()) || "4040";
+      }
       function isKepalaOrWakakur(ptkEntry) {
         if (!ptkEntry) return false;
         var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
@@ -11308,10 +11325,14 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
             var kmItem = allPtkItems.splice(kamadIdx, 1)[0];
             allPtkItems.unshift(kmItem);
           }
+          var curActiveEntry = findPtkById(state.activePtkId);
+          var curIsPrivileged = isKepalaOrWakakurEntry(curActiveEntry);
           var opts = "";
           allPtkItems.forEach(function (item) {
             var p = item.data;
-            opts += '<option value="' + esc(p.id) + '"' + (p.id === state.activePtkId ? " selected" : "") + '>' + esc(p.nama) + '</option>';
+            var isPrivTarget = isKepalaOrWakakurEntry(item);
+            var lockPrefix = (!curIsPrivileged && isPrivTarget && p.id !== state.activePtkId) ? "🔒 " : "";
+            opts += '<option value="' + esc(p.id) + '"' + (p.id === state.activePtkId ? " selected" : "") + '>' + lockPrefix + esc(p.nama) + '</option>';
           });
           sel.innerHTML = opts;
         }
@@ -14287,7 +14308,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '<input type="text" name="gasUrl" value="' + esc(st.gasUrl) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-[11px] font-mono" />' +
               '</div>' +
               '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">Simpan Pengaturan Madrasah, Cloud & WA</button>' +
-            '</form>' +
+            '<div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-200"><label class="block text-[11px] font-extrabold text-amber-950 mb-1">🔒 Kode PIN Kunci Akun Kepala & Waka Kurikulum</label><input type="text" name="restrictedSwitchPin" value="' + esc(getRestrictedSwitchPin()) + '" placeholder="4040" class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-extrabold" /><p class="text-[10px] font-semibold text-amber-800 mt-1">Dipakai saat guru berpindah ke akun Kepala Madrasah / Wakakur (bawaan: 4040).</p></div>' +
             '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">' +
               '<button type="button" data-action="test-wa-now" class="py-2.5 px-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">🧪 Tes Kirim WA</button>' +
               '<button type="button" data-action="push-cloud" class="py-2.5 px-2 rounded-xl bg-sky-700 text-white text-xs font-extrabold">⬆ Kirim ke Cloud</button>' +
@@ -14824,7 +14845,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.35</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.38-STABIL</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
@@ -16845,7 +16866,19 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       document.addEventListener("change", function (e) {
         var t = e.target;
         if (t.id === "headerActivePtkSelect") {
-          state.activePtkId = t.value;
+          var prevId = state.activePtkId;
+          var prevEntry = findPtkById(prevId);
+          var nextId = t.value;
+          var nextEntry = findPtkById(nextId);
+          if (!isKepalaOrWakakurEntry(prevEntry) && isKepalaOrWakakurEntry(nextEntry) && nextId !== prevId) {
+            t.value = prevId;
+            var inputPin = window.prompt("Akun Kepala Madrasah / Waka Kurikulum dikunci sementara. Masukkan PIN Akses (bawaan: 4040):");
+            if (inputPin !== getRestrictedSwitchPin()) {
+              showToast("Akses ke akun Kepala / Waka Kurikulum ditolak (PIN salah atau dibatalkan).", "warn");
+              return;
+            }
+          }
+          state.activePtkId = nextId;
           saveState();
           renderDashboard();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
@@ -17251,6 +17284,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           state.settings.kaldikLiburMulai = (fd.get("kaldikLiburMulai") || "").trim();
           state.settings.kaldikLiburSelesai = (fd.get("kaldikLiburSelesai") || "").trim();
           state.settings.gasUrl = (fd.get("gasUrl") || DEFAULT_GAS_URL).trim();
+          var pinVal = String(fd.get("restrictedSwitchPin") || "").trim();
+          state.settings.restrictedSwitchPin = pinVal || "4040";
           saveState();
           renderDashboard();
           showToast("Pengaturan Madrasah, Cloud & WA disimpan!", "success");
