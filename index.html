@@ -14600,7 +14600,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             "</form>" +
 
             "<div class=\"space-y-2\">" +
-              "<p class=\"text-xs font-black text-slate-800\">📌 Daftar Pengumuman Tersimpan (" + pgmList.length + ")</p>" +
+              "<div class=\"flex flex-wrap items-center justify-between gap-2\">" +"<p class=\"text-xs font-black text-slate-800\">📌 Daftar Pengumuman Tersimpan (" + pgmList.length + ")</p>" +(pgmList.length > 0? ("<div class=\"flex items-center gap-1.5\">" +"<button type=\"button\" data-dedup-pgm-wa=\"1\" class=\"px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-[10px] font-extrabold border border-amber-300\">🧹 Bersihkan Duplikat</button>" +"<button type=\"button\" data-clear-all-pgm-wa=\"1\" class=\"px-2.5 py-1 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 text-[10px] font-extrabold border border-rose-300\">🗑 Hapus Semua</button>" +"</div>"): "") +"</div>" +
               pgmList.map(function (it) {
                 var stBadge = it.otomatis
                   ? "<span class=\"px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold\">Otomatis • " + esc(it.tanggalTarget || "-") + " " + esc(it.jamKirim || "") + "</span>"
@@ -14619,6 +14619,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     "<div class=\"flex flex-col gap-1.5 shrink-0\">" +
                       "<button type=\"button\" data-send-pgm-now=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-[11px] font-extrabold\">📤 Kirim Sekarang</button>" +
                       "<button type=\"button\" data-copy-pgm-wa=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-extrabold\">📋 Salin Teks WA</button>" +
+                      "<button type=\"button\" data-delete-pgm-wa=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-extrabold\">🗑 Hapus</button>" +
                     "</div>" +
                   "</div>" +
                 "</div>";
@@ -16241,6 +16242,45 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             }
             showToast("Teks pengumuman WA disalin ke clipboard!", "success");
           }
+          return;
+        }
+
+        var delPgmBtn = target.closest("[data-delete-pgm-wa]");
+        if (delPgmBtn) {
+          var pgmIdDel = delPgmBtn.getAttribute("data-delete-pgm-wa");
+          state.pengumumanList = (state.pengumumanList || []).filter(function (x) { return x.id !== pgmIdDel; });
+          state.lastMasterUpdatedAt = Date.now();
+          saveState();
+          renderModalContent("pengumumanWa");
+          showToast("Pengumuman tersimpan berhasil dihapus!", "success");
+          return;
+        }
+
+        var dedupPgmBtn = target.closest("[data-dedup-pgm-wa]");
+        if (dedupPgmBtn) {
+          var seenKeys = {};
+          var beforeCnt = (state.pengumumanList || []).length;
+          state.pengumumanList = (state.pengumumanList || []).filter(function (x) {
+            var k = [String(x.judul || "").trim(), String(x.targetKelompok || ""), String(x.tanggalTarget || ""), String(x.jamKirim || ""), String(x.pesan || "").trim()].join("||");
+            if (seenKeys[k]) return false;
+            seenKeys[k] = true;
+            return true;
+          });
+          var removedCnt = beforeCnt - state.pengumumanList.length;
+          state.lastMasterUpdatedAt = Date.now();
+          saveState();
+          renderModalContent("pengumumanWa");
+          showToast(removedCnt > 0 ? (removedCnt + " pengumuman duplikat dibersihkan!") : "Tidak ada pengumuman duplikat.", "success");
+          return;
+        }
+
+        var clearAllPgmBtn = target.closest("[data-clear-all-pgm-wa]");
+        if (clearAllPgmBtn) {
+          state.pengumumanList = [];
+          state.lastMasterUpdatedAt = Date.now();
+          saveState();
+          renderModalContent("pengumumanWa");
+          showToast("Semua pengumuman tersimpan telah dihapus!", "success");
           return;
         }
 
