@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.29 • Pembatasan Hak Akses Menu Sesuai Peran)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.32 • Fix Tugas Tambahan Kepala Perpustakaan & Kartu Menu)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,7 +226,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.29</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.32</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -1113,7 +1113,13 @@
         return "data:audio/wav;base64," + btoa(binStr);
       }
 
-      var CHIME_WAV_DATA_URI = buildChimeWavDataUri();
+      var CHIME_WAV_DATA_URI = null;
+      function getChimeWavDataUri() {
+        if (!CHIME_WAV_DATA_URI) {
+          try { CHIME_WAV_DATA_URI = buildChimeWavDataUri(); } catch (eW) { CHIME_WAV_DATA_URI = ''; }
+        }
+        return CHIME_WAV_DATA_URI;
+      }
 
       function playReminderChimeAndVoice(spokenText) {
         if (!state || !state.pengingatWaktu) return;
@@ -1121,7 +1127,7 @@
 
         if (state.pengingatWaktu.soundEnabled !== false) {
           try {
-            var audioEl = new Audio(CHIME_WAV_DATA_URI);
+            var audioEl = new Audio(getChimeWavDataUri());
             audioEl.volume = 0.9;
             var pAud = audioEl.play();
             if (pAud && typeof pAud.then === "function") {
@@ -10080,22 +10086,28 @@
         if (!ptkEntry) return false;
         var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
         if (!p || typeof p !== "object") return false;
-        var joined = (
-          ((p.tugasTambahan || []).join(" ")) + " " +
+        var idStr = String(p.id || "").trim();
+        if (idStr === "KM-01") return true;
+        var tugasArr = Array.isArray(p.tugasTambahan) ? p.tugasTambahan : [];
+        var hasKamadTugas = tugasArr.some(function (t) {
+          return String(t || "").toLowerCase().indexOf("kepala madrasah") !== -1;
+        });
+        var hasWakaTugas = tugasArr.some(function (t) {
+          var tl = String(t || "").toLowerCase();
+          return tl.indexOf("wakakur") !== -1 || tl.indexOf("waka kurikulum") !== -1;
+        });
+        if (hasKamadTugas || hasWakaTugas) return true;
+        var roleFields = (
           (p.jabatan || "") + " " +
           (p.jenisGuru || "") + " " +
           (p.nama || "")
         ).toLowerCase();
         return (
-          joined.indexOf("wakakur") !== -1 ||
-          joined.indexOf("waka kurikulum") !== -1 ||
-          joined.indexOf("kepala madrasah") !== -1 ||
-          joined.indexOf("kepala") !== -1 ||
-          joined.indexOf("admin") !== -1 ||
-          joined.indexOf("operator") !== -1
+          roleFields.indexOf("wakakur") !== -1 ||
+          roleFields.indexOf("waka kurikulum") !== -1 ||
+          roleFields.indexOf("kepala madrasah") !== -1
         );
       }
-
       function getWaliKelasOfActive(ptkEntry) {
         if (!ptkEntry) return "";
         var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
@@ -10113,6 +10125,22 @@
         return "";
       }
 
+      function getMenuPermissionForActivePtk(modalId, ptkEntry) {
+        if (!modalId) return { allowed: true };
+        var entry = ptkEntry || findPtkById(state.activePtkId);
+        var roleKey = getRoleKeyOfPtk(entry);
+        var isFullAdmin = (roleKey === "WAKAKUR" || roleKey === "KEPALA" || hasFullPtkAccess(entry));
+        if (typeof ADMIN_ONLY_MODALS !== "undefined" && ADMIN_ONLY_MODALS.indexOf(modalId) !== -1 && !isFullAdmin) {
+          return {
+            allowed: false,
+            title: "Akses Menu Dibatasi",
+            desc: "Akun aktif Anda tidak memiliki izin membuka menu ini.",
+            suggestedModal: "presensiGuru"
+          };
+        }
+        return { allowed: isMenuAllowedForRole(modalId, entry) };
+      }
+
       function hasFullPtkAccess(ptkEntry) {
         if (!ptkEntry) return false;
         var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
@@ -10122,7 +10150,7 @@
         var nameStr = String(p.nama || "").trim().toLowerCase();
         var list = (state && Array.isArray(state.fullAccessPtkIds)) ? state.fullAccessPtkIds : [];
         if (idStr && list.indexOf(idStr) !== -1) return true;
-        if (nameStr && nameStr.indexOf("siti muslikah") !== -1) return true;
+        
         return false;
       }
 
@@ -10203,26 +10231,34 @@
         if (!ptkEntry) return "GURU";
         var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
         if (!p || typeof p !== "object") return "GURU";
-        var idStr = String(p.id || "");
-        var joined = (
-          ((p.tugasTambahan || []).join(" ")) + " " +
+        var idStr = String(p.id || "").trim();
+        var tugasArr = Array.isArray(p.tugasTambahan) ? p.tugasTambahan : [];
+        var tugasLower = tugasArr.join(" ").toLowerCase();
+        var baseFields = (
           (p.jabatan || "") + " " +
           (p.jenisGuru || "") + " " +
           (p.nama || "")
         ).toLowerCase();
 
-        if (joined.indexOf("kepala madrasah") !== -1 || joined.indexOf("kepala") !== -1) {
+        if (
+          idStr === "KM-01" ||
+          tugasLower.indexOf("kepala madrasah") !== -1 ||
+          baseFields.indexOf("kepala madrasah") !== -1 ||
+          baseFields.indexOf("kepala") !== -1
+        ) {
           return "KEPALA";
         }
         if (
-          joined.indexOf("wakakur") !== -1 ||
-          joined.indexOf("waka kurikulum") !== -1 ||
-          joined.indexOf("admin") !== -1 ||
-          joined.indexOf("operator") !== -1
+          tugasLower.indexOf("wakakur") !== -1 ||
+          tugasLower.indexOf("waka kurikulum") !== -1 ||
+          baseFields.indexOf("wakakur") !== -1 ||
+          baseFields.indexOf("waka kurikulum") !== -1 ||
+          baseFields.indexOf("admin") !== -1 ||
+          baseFields.indexOf("operator") !== -1
         ) {
           return "WAKAKUR";
         }
-        if (joined.indexOf("pengampu") !== -1 || joined.indexOf("pengganti") !== -1) {
+        if ((tugasLower + " " + baseFields).indexOf("pengampu") !== -1 || (tugasLower + " " + baseFields).indexOf("pengganti") !== -1) {
           return "GURU_PENGAMPU";
         }
         var todayIso = getTodayISO();
@@ -10241,7 +10277,6 @@
         }
         return "GURU";
       }
-
       function getRoleLabelIndo(roleKey) {
         if (roleKey === "KEPALA") return "Kepala Madrasah";
         if (roleKey === "WAKAKUR") return "Waka Kurikulum";
@@ -10344,11 +10379,20 @@
 
       function refreshMainMenuCardsByRole() {
         var activeEntry = findPtkById(state.activePtkId);
+        var roleKey = getRoleKeyOfPtk(activeEntry);
+        var isFullAdmin = (roleKey === "WAKAKUR" || roleKey === "KEPALA" || hasFullPtkAccess(activeEntry));
+        var adminList = (typeof ADMIN_ONLY_MODALS !== "undefined") ? ADMIN_ONLY_MODALS : [
+          "jadwalSemua", "editJadwal", "pembagianTugas", "cekBentrok",
+          "jamMengajar", "dataMaster", "cetakF4", "piketGuru", "unduhanApp", "pengumumanWa"
+        ];
         var nodes = document.querySelectorAll("[data-open-modal]");
         for (var i = 0; i < nodes.length; i++) {
           var el = nodes[i];
           var mId = el.getAttribute("data-open-modal");
           var allowed = isMenuAllowedForRole(mId, activeEntry);
+          if (!isFullAdmin && adminList.indexOf(mId) !== -1) {
+            allowed = false;
+          }
           var isNavBtn = Boolean(el.closest && el.closest("nav"));
           if ((el.classList && el.classList.contains("glossy-menu-card")) || isNavBtn) {
             el.classList.toggle("hidden", !allowed);
@@ -14760,7 +14804,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.29</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.32</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
@@ -17527,6 +17571,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         try { syncFromCloud({ silent: true }); } catch (ePullInit) {}
       }, 600);
       setInterval(function () {
+        try { if (typeof refreshMainMenuCardsByRole === 'function') refreshMainMenuCardsByRole(); } catch (eRmc) {}
+
         try { runScheduledWaAnnouncements(); } catch (ePgmTick) {}
       }, 60000);
 
@@ -18603,14 +18649,29 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (typeof renderHomeToday === "function") {
           renderHomeToday();
         }
+        if (typeof refreshMainMenuCardsByRole === "function") {
+          refreshMainMenuCardsByRole();
+          setTimeout(refreshMainMenuCardsByRole, 120);
+        }
       } catch (errInit) {
         console.error("Init fallback error:", errInit);
       }
     }
+    function safeBootPortalApp() {
+      try {
+        bootPortalApp();
+      } catch (errBoot) {
+        console.error("Portal boot error:", errBoot);
+        var host = document.getElementById("toastHost");
+        if (host) {
+          host.innerHTML = '<div class="pointer-events-auto bg-rose-950 text-white text-xs font-bold px-3.5 py-2.5 rounded-2xl shadow-lg border border-rose-500/60">Pemuatan portal mengalami kendala di browser HP. Coba muat ulang halaman atau buka lewat tautan web terbaru.</div>';
+        }
+      }
+    }
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", bootPortalApp);
+      document.addEventListener("DOMContentLoaded", safeBootPortalApp);
     } else {
-      bootPortalApp();
+      safeBootPortalApp();
     }
   </script>
 </body>
