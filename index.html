@@ -9634,8 +9634,23 @@
               ? keepLocalPtkId
               : (srcData.activePtkId && allValidIds.indexOf(srcData.activePtkId) !== -1 ? srcData.activePtkId : "GR-08");
 
+            var localPinRaw = (state && state.settings && String(state.settings.restrictedSwitchPin || "").trim())
+              || (state && String(state.restrictedSwitchPin || "").trim()) || "";
+            var cloudPinRaw = (srcData && srcData.settings && String(srcData.settings.restrictedSwitchPin || "").trim())
+              || (srcData && String(srcData.restrictedSwitchPin || "").trim()) || "";
+            var localSetTs = Number((state && (state.settingsUpdatedAt || state.lastMasterUpdatedAt)) || 0);
+            var cloudSetTs = Number((srcData && (srcData.settingsUpdatedAt || srcData.lastMasterUpdatedAt)) || 0);
+            var resolvedPinMerge = "4040";
+            if (localPinRaw && localPinRaw !== "4040" && (!cloudPinRaw || cloudPinRaw === "4040" || localSetTs >= cloudSetTs)) {
+              resolvedPinMerge = localPinRaw;
+            } else if (cloudPinRaw) {
+              resolvedPinMerge = cloudPinRaw;
+            } else if (localPinRaw) {
+              resolvedPinMerge = localPinRaw;
+            }
             var mergedSettings = Object.assign({}, state.settings, srcData.settings || {}, {
-              gasUrl: ((srcData.settings && srcData.settings.gasUrl) || (state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL)
+              gasUrl: ((srcData.settings && srcData.settings.gasUrl) || (state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL),
+              restrictedSwitchPin: resolvedPinMerge
             });
             var mergedJam = Object.assign({}, state.jamConfig, srcData.jamConfig || {});
             var mergedFullAccessIds = Array.from(new Set(
@@ -9644,8 +9659,11 @@
             ));
 
             var keepMasterTs = Math.max(Number((state && state.lastMasterUpdatedAt) || 0), Number((srcData && srcData.lastMasterUpdatedAt) || 0));
+            var keepSetTs = Math.max(localSetTs, cloudSetTs);
             state = Object.assign({}, state, srcData, {
               lastMasterUpdatedAt: keepMasterTs || Date.now(),
+              settingsUpdatedAt: keepSetTs || Date.now(),
+              restrictedSwitchPin: resolvedPinMerge,
               activePtkId: resolvedActivePtkId,
               settings: mergedSettings,
               jamConfig: mergedJam,
@@ -17285,10 +17303,23 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           state.settings.kaldikLiburSelesai = (fd.get("kaldikLiburSelesai") || "").trim();
           state.settings.gasUrl = (fd.get("gasUrl") || DEFAULT_GAS_URL).trim();
           var pinVal = String(fd.get("restrictedSwitchPin") || "").trim();
-          state.settings.restrictedSwitchPin = pinVal || "4040";
+          var resolvedPin = pinVal || "4040";
+          state.settings.restrictedSwitchPin = resolvedPin;
+          state.restrictedSwitchPin = resolvedPin;
+          state.settingsUpdatedAt = Date.now();
+          state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.settingsUpdatedAt);
           saveState();
+          try {
+            if (typeof sendSilentGasPayload === "function") {
+              sendSilentGasPayload({
+                action: "push_state",
+                detail: { type: "settings_pin", restrictedSwitchPin: resolvedPin },
+                fullState: state
+              });
+            }
+          } catch (ePushPin) {}
           renderDashboard();
-          showToast("Pengaturan Madrasah, Cloud & WA disimpan!", "success");
+          showToast("Pengaturan Madrasah & PIN (" + resolvedPin + ") disimpan & dikirim ke Cloud!", "success");
         } else if (form.id === "formSaveProfilGuru") {
           applySaveProfilGuruForm(form);
         } else if (form.id === "formSaveProfilTendik") {
