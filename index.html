@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.5.3-DRAFT • Fix Sync Master Timestamp & Wali Kelas)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.5.6-DRAFT • Pengumuman WA RDM Guru Mapel / Guru Kelas)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -226,7 +226,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">DRAFT v14.5.3</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">DRAFT v14.5.6</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -341,6 +341,13 @@
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
           </div>
           <span class="font-extrabold text-slate-800">Jadwal Keseluruhan</span>
+        </button>
+
+        <button type="button" data-open-modal="editJadwal" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-amber-500 to-emerald-800 text-white flex items-center justify-center">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+          </div>
+          <span class="font-extrabold text-slate-800">Edit Jadwal</span>
         </button>
 
         <button type="button" data-open-modal="presensiSiswa" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
@@ -8769,15 +8776,15 @@
           jurnalKbc: [],
           pengumumanList: [
             {
-              id: "PGM-RDM-141226",
-              judul: "Batas Akhir Penyelesaian Input Nilai RDM Semester Ganjil",
+              id: "PGM-RDM-MAPEL-141226",
+              judul: "Segera Selesaikan Input Nilai RDM (Khusus Guru Mata Pelajaran)",
               tanggalTarget: "2026-12-14",
               jamKirim: "07:30",
               otomatis: true,
-              targetKelompok: "SEMUA_GURU",
-              pesan: "Assalamu'alaikum Wr. Wb. Yth. Bapak/Ibu Guru MIN 4 Batang Hari, diingatkan penyelesaian input nilai pada Aplikasi RDM (Sumatif, SAS, Katrol & Deskripsi) paling lambat hari Senin, 14 Desember 2026 agar proses rekap & pencetakan rapor tepat waktu. Terima kasih.",
+              targetKelompok: "GURU_MAPEL",
+              pesan: "Assalamu'alaikum Wr. Wb.\nYth. Bapak/Ibu *Guru Mata Pelajaran* MIN 4 Batang Hari,\nMohon untuk *segera menyelesaikan input nilai pada Aplikasi RDM* (Nilai Harian/Sumatif, SAS, Katrol, dan Deskripsi Capaian Kompetensi) serta melakukan *Kirim Nilai* agar Wali Kelas dapat segera memproses rekap nilai & pencetakan rapor Semester Ganjil TP 2026/2027 paling lambat hari *Senin, 14 Desember 2026*.\nTerima kasih atas kerja samanya.",
               sentDates: [],
-              createdAt: "2026-12-11 17:00"
+              createdAt: "2026-12-12 06:40"
             }
           ],
           alertLog: {},
@@ -9228,7 +9235,13 @@
             base.rdmKatrol = parsed.rdmKatrol || {};
             base.jurnalKbc = Array.isArray(parsed.jurnalKbc) ? parsed.jurnalKbc : [];
             if (Array.isArray(parsed.pengumumanList) && parsed.pengumumanList.length) {
-              base.pengumumanList = parsed.pengumumanList;
+              base.pengumumanList = parsed.pengumumanList.map(function (pIt) {
+                var cp = Object.assign({}, pIt);
+                if (cp.targetKelompok !== "GURU_KELAS" && cp.targetKelompok !== "GURU_MAPEL") {
+                  cp.targetKelompok = "GURU_MAPEL";
+                }
+                return cp;
+              });
             }
             base.alertLog = parsed.alertLog || {};
             base.syncQueue = Array.isArray(parsed.syncQueue) ? parsed.syncQueue : [];
@@ -9381,8 +9394,20 @@
       }
 
       function getWaliKelasOfActive(ptkEntry) {
-        if (!ptkEntry || ptkEntry.type !== "guru" || !ptkEntry.data) return "";
-        return String(ptkEntry.data.waliKelas || "").trim();
+        if (!ptkEntry) return "";
+        var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
+        if (!p || typeof p !== "object") return "";
+        if (p.jabatan && !p.jenisGuru && !p.waliKelas) return "";
+        var w = String(p.waliKelas || "").trim();
+        if (w) return w;
+        if (!p._editedAt) {
+          var defSt = buildDefaultState();
+          var defG = (defSt.guruList || []).find(function (dg) {
+            return (p.id && dg.id === p.id) || (p.nama && dg.nama && dg.nama.toLowerCase() === String(p.nama).toLowerCase());
+          });
+          if (defG && defG.waliKelas) return String(defG.waliKelas).trim();
+        }
+        return "";
       }
 
       function isActiveGuruMengajar(ptkId) {
@@ -9723,13 +9748,13 @@
       }
 
       function getTargetGuruWaList(targetKelompok) {
-        var mode = targetKelompok || "SEMUA_GURU";
+        var mode = (targetKelompok === "GURU_KELAS") ? "GURU_KELAS" : "GURU_MAPEL";
         var list = (state.guruList || []).filter(function (g) {
           if (!g || !g.nama) return false;
-          if (mode === "BELUM_LENGKAP_WA") return !normalizeWaNumber(g.noWa);
-          if (mode === "GURU_KELAS") return g.jenisGuru === "Guru Kelas" || Boolean(g.waliKelas);
-          if (mode === "GURU_MAPEL") return g.jenisGuru === "Guru Mapel";
-          return true;
+          if (targetKelompok === "BELUM_LENGKAP_WA") return !normalizeWaNumber(g.noWa);
+          var isWali = g.jenisGuru === "Guru Kelas" || Boolean(String(g.waliKelas || "").trim());
+          if (mode === "GURU_KELAS") return isWali;
+          return !isWali;
         });
         return list.map(function (g) {
           return {
@@ -10823,14 +10848,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (modalId === "jadwalKelas") {
           var waliRombel = getWaliKelasOfActive(activePtk);
           if (!waliRombel) {
-            titleEl.textContent = "Jadwal Kelas";
-            subEl.textContent = "Khusus Wali Kelas • " + activePtk.nama;
-            bodyEl.innerHTML = renderAccessDeniedCard(
-              "Jadwal Kelas Hanya Tampil pada Akun Wali Kelas",
-              "Akun " + activePtk.nama + " belum terdaftar sebagai Wali Kelas rombel tertentu. Silakan atur Wali Kelas pada Profil Guru / Data Master atau gunakan Jadwal Mengajar Ku.",
-              "jadwalKu"
-            );
-            return;
+            waliRombel = uiState.presensiKelas && uiState.presensiKelas !== "ALL" ? uiState.presensiKelas : "1A";
           }
 
           var fDayKls = uiState.presensiDayFilter === "TODAY" ? "ALL" : (uiState.presensiDayFilter || "ALL");
@@ -10885,6 +10903,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     '<th class="p-2.5">Mata Pelajaran</th>' +
                     '<th class="p-2.5">Guru / Pengampu</th>' +
                     '<th class="p-2.5 text-center">JTM</th>' +
+                    '<th class="p-2.5 text-center">Aksi</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody class="divide-y divide-slate-200">';
@@ -10899,10 +10918,117 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
               '<td class="p-2.5 font-semibold text-slate-700">' + esc(pg.nama) + '</td>' +
               '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
+              '<td class="p-2.5 text-center whitespace-nowrap"><button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 text-[10px] font-extrabold">✏️ Edit</button></td>' +
             '</tr>';
           });
           klsHtml += '</tbody></table></div>';
           bodyEl.innerHTML = klsHtml;
+          return;
+        }
+
+        if (modalId === "editJadwal") {
+          var fDayEd = uiState.presensiDayFilter === "TODAY" ? "ALL" : (uiState.presensiDayFilter || "ALL");
+          var fKlsEd = uiState.presensiKelas || "ALL";
+          var fGuruEd = uiState.presensiGuruFilter || "ALL";
+          titleEl.textContent = "Edit & Kelola Jadwal Mengajar";
+          subEl.textContent = "Ubah Pengampu, Kelas, Mapel, Hari, Jam Ke & JTM • " + state.settings.namaMadrasah;
+
+          var edItems = (state.jadwalList || []).filter(function (j) {
+            if (fKlsEd !== "ALL" && j.kelas !== fKlsEd) return false;
+            if (fDayEd !== "ALL" && j.hari !== fDayEd) return false;
+            if (fGuruEd !== "ALL" && j.pengampuId !== fGuruEd) return false;
+            return true;
+          });
+          var dOrdEd = { "Senin": 1, "Selasa": 2, "Rabu": 3, "Kamis": 4, "Jumat": 5, "Sabtu": 6 };
+          edItems = edItems.slice().sort(function (a, b) {
+            if ((dOrdEd[a.hari] || 9) !== (dOrdEd[b.hari] || 9)) return (dOrdEd[a.hari] || 9) - (dOrdEd[b.hari] || 9);
+            if ((parseInt(a.jamKeMulai, 10) || 0) !== (parseInt(b.jamKeMulai, 10) || 0)) return (parseInt(a.jamKeMulai, 10) || 0) - (parseInt(b.jamKeMulai, 10) || 0);
+            return String(a.kelas).localeCompare(String(b.kelas));
+          });
+
+          var totalEdJtm = 0;
+          edItems.forEach(function (j) { totalEdJtm += (parseInt(j.jtm, 10) || 0); });
+          var allPtkEd = getAllPtk();
+
+          var edHtml = '' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 p-3 rounded-2xl border border-amber-200">' +
+              '<div>' +
+                '<p class="text-xs font-black text-amber-950">Editor Jadwal Mengajar (17 Rombel)</p>' +
+                '<p class="text-[10px] font-semibold text-amber-900">Klik tombol <b>✏️ Edit</b> pada baris mana saja untuk mengubah guru pengampu, jam, kelas, atau menghapus blok jadwal</p>' +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" data-action="add-jadwal-block" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">➕ Tambah Jadwal</button>' +
+                '<button type="button" data-action="import-jadwal-bulk" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📥 Tempel / Impor</button>' +
+                '<button type="button" data-action="export-jadwal-json" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-extrabold">⬇ Ekspor JSON</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Filter Hari</label>' +
+                '<select id="selectPresensiDayFilter" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">' +
+                  '<option value="ALL"' + (fDayEd === "ALL" ? " selected" : "") + '>Semua Hari (Senin - Jumat)</option>' +
+                  HARI_LIST.slice(0, 5).map(function (h) {
+                    return '<option value="' + h + '"' + (fDayEd === h ? " selected" : "") + '>' + h + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Filter Kelas</label>' +
+                '<select id="selectPresensiKelas" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">' +
+                  '<option value="ALL"' + (fKlsEd === "ALL" ? " selected" : "") + '>Semua Kelas (1A - 6B)</option>' +
+                  ROMBEL_LIST.map(function (r) {
+                    return '<option value="' + r + '"' + (fKlsEd === r ? " selected" : "") + '>Kelas ' + r + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              '<div>' +
+                '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Filter Guru / PTK</label>' +
+                '<select id="selectPresensiGuruFilter" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold">' +
+                  '<option value="ALL"' + (fGuruEd === "ALL" ? " selected" : "") + '>Semua Guru / PTK</option>' +
+                  allPtkEd.map(function (pt) {
+                    return '<option value="' + esc(pt.data.id) + '"' + (fGuruEd === pt.data.id ? " selected" : "") + '>' + esc(pt.data.nama) + '</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex items-center justify-between text-[11px] font-bold text-slate-600 px-1">' +
+              '<span>Menampilkan <b>' + edItems.length + '</b> blok jadwal</span>' +
+              '<span>Total: <b class="text-emerald-800">' + totalEdJtm + ' JTM</b></span>' +
+            '</div>' +
+            '<div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">' +
+              '<table class="w-full text-left border-collapse text-xs">' +
+                '<thead class="bg-emerald-950 text-white">' +
+                  '<tr>' +
+                    '<th class="p-2.5 text-center w-10">No</th>' +
+                    '<th class="p-2.5">Hari</th>' +
+                    '<th class="p-2.5">Jam Ke & Pukul</th>' +
+                    '<th class="p-2.5 text-center">Kelas</th>' +
+                    '<th class="p-2.5">Mata Pelajaran</th>' +
+                    '<th class="p-2.5">Guru / Pengampu</th>' +
+                    '<th class="p-2.5 text-center">JTM</th>' +
+                    '<th class="p-2.5 text-center">Aksi</th>' +
+                  '</tr>' +
+                '</thead>' +
+                '<tbody class="divide-y divide-slate-200">';
+
+          edItems.forEach(function (j, idx) {
+            var pObj = findPtkById(j.pengampuId).data;
+            edHtml += '<tr class="hover:bg-amber-50/50">' +
+              '<td class="p-2.5 text-center font-bold text-slate-500">' + (idx + 1) + '</td>' +
+              '<td class="p-2.5 font-extrabold text-emerald-950">' + esc(j.hari) + '</td>' +
+              '<td class="p-2.5 font-semibold text-slate-700">Jam ' + esc(j.jamKeMulai) + ' (' + esc(j.jamStr) + ')</td>' +
+              '<td class="p-2.5 text-center font-black text-slate-900">' + esc(j.kelas) + '</td>' +
+              '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
+              '<td class="p-2.5 font-semibold text-slate-700">' + esc(pObj.nama) + '</td>' +
+              '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
+              '<td class="p-2.5 text-center whitespace-nowrap">' +
+                '<button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[10px] font-extrabold mr-1">✏️ Edit</button>' +
+                '<button type="button" data-delete-jadwal-id="' + esc(j.id) + '" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-extrabold">🗑️</button>' +
+              '</td>' +
+            '</tr>';
+          });
+          edHtml += '</tbody></table></div>';
+          bodyEl.innerHTML = edHtml;
           return;
         }
 
@@ -10991,6 +11117,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     '<th class="p-2.5">Mata Pelajaran</th>' +
                     '<th class="p-2.5">Guru / Pengampu</th>' +
                     '<th class="p-2.5 text-center">JTM</th>' +
+                    '<th class="p-2.5 text-center">Aksi</th>' +
                   '</tr>' +
                 '</thead>' +
                 '<tbody class="divide-y divide-slate-200">';
@@ -11005,6 +11132,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
               '<td class="p-2.5 font-semibold text-slate-700">' + esc(pObj.nama) + '</td>' +
               '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
+              '<td class="p-2.5 text-center whitespace-nowrap">' +
+                '<button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[10px] font-extrabold mr-1">✏️ Edit</button>' +
+                '<button type="button" data-delete-jadwal-id="' + esc(j.id) + '" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-extrabold">🗑️</button>' +
+              '</td>' +
             '</tr>';
           });
           allHtml += '</tbody></table></div>';
@@ -12077,30 +12208,33 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           titleEl.textContent = "Pengumuman Otomatis ke WA Guru";
           subEl.textContent = "Broadcast & Jadwal Otomatis Aplikasi RDM • " + state.settings.namaMadrasah;
 
-          var allGuruRecip = getTargetGuruWaList("SEMUA_GURU");
-          var readyGuruCount = allGuruRecip.filter(function (r) { return r.hasWa; }).length;
-          var missingGuruList = allGuruRecip.filter(function (r) { return !r.hasWa; });
+          var mapelRecip = getTargetGuruWaList("GURU_MAPEL");
+          var kelasRecip = getTargetGuruWaList("GURU_KELAS");
+          var readyMapelCount = mapelRecip.filter(function (r) { return r.hasWa; }).length;
+          var readyKelasCount = kelasRecip.filter(function (r) { return r.hasWa; }).length;
+          var missingGuruList = mapelRecip.concat(kelasRecip).filter(function (r) { return !r.hasWa; });
           var pgmList = Array.isArray(state.pengumumanList) ? state.pengumumanList : [];
           var histList = Array.isArray(state.pengumumanHistory) ? state.pengumumanHistory : [];
 
           var samplePgm = pgmList[0] || {
-            judul: "Penyelesaian Input Nilai pada Aplikasi RDM",
+            judul: "Segera Selesaikan Input Nilai RDM (Khusus Guru Mata Pelajaran)",
             tanggalTarget: "2026-12-14",
             jamKirim: "07:30",
-            targetKelompok: "SEMUA_GURU",
+            targetKelompok: "GURU_MAPEL",
             otomatis: true,
-            pesan: "Assalamu'alaikum Wr. Wb. Yth. Bapak/Ibu Guru MIN 4 Batang Hari, diingatkan penyelesaian input nilai pada Aplikasi RDM paling lambat hari Senin, 14 Desember 2026. Terima kasih."
+            pesan: "Assalamu'alaikum Wr. Wb.\nYth. Bapak/Ibu *Guru Mata Pelajaran* MIN 4 Batang Hari,\nMohon untuk *segera menyelesaikan input nilai pada Aplikasi RDM* (Nilai Harian/Sumatif, SAS, Katrol, dan Deskripsi Capaian Kompetensi) serta melakukan *Kirim Nilai* agar Wali Kelas dapat segera memproses rekap nilai & pencetakan rapor Semester Ganjil TP 2026/2027 paling lambat hari *Senin, 14 Desember 2026*.\nTerima kasih atas kerja samanya."
           };
+          var activeKelompok = (samplePgm.targetKelompok === "GURU_KELAS") ? "GURU_KELAS" : "GURU_MAPEL";
 
           var pgHtml = '' +
             '<div class="grid grid-cols-3 gap-2 text-center">' +
-              '<div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">' +
-                '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Total Guru</p>' +
-                '<p class="text-sm font-black text-emerald-950">' + allGuruRecip.length + ' Orang</p>' +
+              '<div class="p-2.5 rounded-2xl bg-teal-50 border border-teal-200">' +
+                '<p class="text-[10px] font-extrabold uppercase text-teal-800">Guru Mapel</p>' +
+                '<p class="text-sm font-black text-teal-950">' + readyMapelCount + '/' + mapelRecip.length + ' WA Siap</p>' +
               '</div>' +
-              '<div class="p-2.5 rounded-2xl bg-green-50 border border-green-200">' +
-                '<p class="text-[10px] font-extrabold uppercase text-green-800">No. WA Siap</p>' +
-                '<p class="text-sm font-black text-green-950">' + readyGuruCount + ' Guru</p>' +
+              '<div class="p-2.5 rounded-2xl bg-sky-50 border border-sky-200">' +
+                '<p class="text-[10px] font-extrabold uppercase text-sky-800">Guru Kelas</p>' +
+                '<p class="text-sm font-black text-sky-950">' + readyKelasCount + '/' + kelasRecip.length + ' WA Siap</p>' +
               '</div>' +
               '<div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">' +
                 '<p class="text-[10px] font-extrabold uppercase text-amber-900">Tanpa No. WA</p>' +
@@ -12112,9 +12246,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div>' +
                   '<h4 class="text-xs sm:text-sm font-black text-emerald-950">📢 Buat / Jadwalkan Pengumuman Otomatis WA Guru</h4>' +
-                  '<p class="text-[11px] text-emerald-900/80 font-semibold">Terkirim otomatis melalui Google Apps Script / WA Gateway saat memasuki tanggal & jam jadwal</p>' +
+                  '<p class="text-[11px] text-emerald-900/80 font-semibold">Pilih target khusus <b>Guru Mata Pelajaran</b> atau <b>Guru Kelas</b> • Terkirim otomatis sesuai jadwal</p>' +
                 '</div>' +
-                '<button type="button" data-action="fill-rdm-14-des-template" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📋 Template RDM 14 Des 2026</button>' +
+                '<div class="flex flex-wrap gap-1.5">' +
+                  '<button type="button" data-action="fill-rdm-14-des-template" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📋 Template Guru Mapel</button>' +
+                  '<button type="button" data-action="fill-rdm-guru-kelas-template" class="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-extrabold">📋 Template Guru Kelas</button>' +
+                '</div>' +
               '</div>' +
 
               '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
@@ -12123,11 +12260,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   '<input type="text" name="judul" required value="' + esc(samplePgm.judul) + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
                 '</div>' +
                 '<div>' +
-                  '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Kelompok Penerima</label>' +
-                  '<select name="targetKelompok" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold">' +
-                    '<option value="SEMUA_GURU"' + (samplePgm.targetKelompok === "SEMUA_GURU" ? " selected" : "") + '>Semua Guru (' + allGuruRecip.length + ')</option>' +
-                    '<option value="GURU_KELAS"' + (samplePgm.targetKelompok === "GURU_KELAS" ? " selected" : "") + '>Guru Kelas / Wali Kelas</option>' +
-                    '<option value="GURU_MAPEL"' + (samplePgm.targetKelompok === "GURU_MAPEL" ? " selected" : "") + '>Guru Mata Pelajaran</option>' +
+                  '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Kelompok Penerima (Khusus)</label>' +
+                  '<select name="targetKelompok" id="selectTargetKelompokWa" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold">' +
+                    '<option value="GURU_MAPEL"' + (activeKelompok === "GURU_MAPEL" ? " selected" : "") + '>Guru Mata Pelajaran (' + readyMapelCount + ' Guru)</option>' +
+                    '<option value="GURU_KELAS"' + (activeKelompok === "GURU_KELAS" ? " selected" : "") + '>Guru Kelas / Wali Kelas (' + readyKelasCount + ' Guru)</option>' +
                   '</select>' +
                 '</div>' +
                 '<div>' +
@@ -12175,7 +12311,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     '<div class="min-w-0 flex-1">' +
                       '<div class="flex flex-wrap items-center gap-1.5 mb-1">' +
                         statusBadge +
-                        '<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-900 text-[10px] font-extrabold">Target: ' + esc(it.targetKelompok || "SEMUA_GURU") + '</span>' +
+                        '<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-900 text-[10px] font-extrabold">Target: ' + esc(it.targetKelompok === "GURU_KELAS" ? "Guru Kelas / Wali Kelas" : "Guru Mata Pelajaran") + '</span>' +
                       '</div>' +
                       '<p class="text-xs sm:text-sm font-black text-slate-900">' + esc(it.judul) + '</p>' +
                       '<p class="text-[11px] text-slate-600 mt-1 whitespace-pre-line">' + esc(it.pesan) + '</p>' +
@@ -13917,14 +14053,28 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           } else if (act === "fill-rdm-14-des-template") {
             var fPgm = document.getElementById("formBuatPengumumanWa");
             if (fPgm) {
-              if (fPgm.elements["judul"]) fPgm.elements["judul"].value = "Penyelesaian Input Nilai pada Aplikasi RDM (14 Desember 2026)";
+              if (fPgm.elements["targetKelompok"]) fPgm.elements["targetKelompok"].value = "GURU_MAPEL";
+              if (fPgm.elements["judul"]) fPgm.elements["judul"].value = "Segera Selesaikan Input Nilai RDM (Khusus Guru Mata Pelajaran)";
               if (fPgm.elements["tanggalTarget"]) fPgm.elements["tanggalTarget"].value = "2026-12-14";
               if (fPgm.elements["jamKirim"]) fPgm.elements["jamKirim"].value = "07:30";
               if (fPgm.elements["otomatis"]) fPgm.elements["otomatis"].checked = true;
               if (fPgm.elements["pesan"]) {
-                fPgm.elements["pesan"].value = "Assalamu'alaikum Wr. Wb.\nYth. Bapak/Ibu Guru MIN 4 Batang Hari,\nDisampaikan bahwa penyelesaian input nilai pada Aplikasi RDM Semester Ganjil TP 2026/2027 paling lambat pada hari *Senin, 14 Desember 2026*. Mohon seluruh nilai sumatif, SAS, katrol, dan deskripsi telah dilengkapi sebelum batas waktu tersebut.\nTerima kasih atas kerja samanya.";
+                fPgm.elements["pesan"].value = "Assalamu'alaikum Wr. Wb.\nYth. Bapak/Ibu *Guru Mata Pelajaran* MIN 4 Batang Hari,\nMohon untuk *segera menyelesaikan input nilai pada Aplikasi RDM* (Nilai Harian/Sumatif, SAS, Katrol, dan Deskripsi Capaian Kompetensi) serta melakukan *Kirim Nilai* agar Wali Kelas dapat segera memproses rekap nilai & pencetakan rapor Semester Ganjil TP 2026/2027 paling lambat hari *Senin, 14 Desember 2026*.\nTerima kasih atas kerja samanya.";
               }
-              showToast("Template pengumuman penyelesaian RDM 14 Desember 2026 dimuat!", "info");
+              showToast("Template pengumuman RDM khusus Guru Mata Pelajaran dimuat!", "info");
+            }
+          } else if (act === "fill-rdm-guru-kelas-template") {
+            var fPgmKls = document.getElementById("formBuatPengumumanWa");
+            if (fPgmKls) {
+              if (fPgmKls.elements["targetKelompok"]) fPgmKls.elements["targetKelompok"].value = "GURU_KELAS";
+              if (fPgmKls.elements["judul"]) fPgmKls.elements["judul"].value = "Penyelesaian Input Nilai & Finalisasi Rapor RDM (Khusus Guru Kelas)";
+              if (fPgmKls.elements["tanggalTarget"]) fPgmKls.elements["tanggalTarget"].value = "2026-12-14";
+              if (fPgmKls.elements["jamKirim"]) fPgmKls.elements["jamKirim"].value = "07:30";
+              if (fPgmKls.elements["otomatis"]) fPgmKls.elements["otomatis"].checked = true;
+              if (fPgmKls.elements["pesan"]) {
+                fPgmKls.elements["pesan"].value = "Assalamu'alaikum Wr. Wb.\nYth. Bapak/Ibu *Guru Kelas / Wali Kelas* MIN 4 Batang Hari,\nMohon untuk segera menyelesaikan input nilai mata pelajaran kelas serta memverifikasi kelengkapan nilai mapel, absensi, catatan wali kelas, dan deskripsi pada Aplikasi RDM Semester Ganjil TP 2026/2027 paling lambat hari *Senin, 14 Desember 2026*.\nTerima kasih atas kerja samanya.";
+              }
+              showToast("Template pengumuman RDM khusus Guru Kelas dimuat!", "info");
             }
           } else if (act === "run-auto-wa-check") {
             var trig = runScheduledWaAnnouncements();
