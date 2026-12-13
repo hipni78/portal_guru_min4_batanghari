@@ -16451,6 +16451,9 @@ function openF4Preview(reportType) {
             if (!j) return false;
             if (selKelas !== "ALL" && j.kelas !== selKelas) return false;
             if (selGuruId !== "ALL" && j.pengampuId !== selGuruId) return false;
+            if (selKelas !== "ALL" && selGuruId === "ALL" && activeType === "jadwalGuruKelas") {
+              return true;
+            }
             if (activeType === "jadwalGuruMapel") {
               if (j.pengampuType === "guru") {
                 var gObj = guruLookup[j.pengampuId];
@@ -16474,7 +16477,7 @@ function openF4Preview(reportType) {
           title = activeType === "jadwalGuruMapel"
             ? ("JADWAL PELAJARAN GURU MATA PELAJARAN" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
             : (activeType === "jadwalGuruKelas"
-              ? ("JADWAL PELAJARAN GURU KELAS / WALI KELAS" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
+              ? ((selKelas !== "ALL" && !guruObj ? "JADWAL PELAJARAN KELAS " : "JADWAL PELAJARAN GURU KELAS / WALI KELAS") + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
               : ("JADWAL PROSES BELAJAR MENGAJAR FULL DAY (1A - 6B)" + (selKelas !== "ALL" ? (" — KELAS " + esc(selKelas)) : "")));
 
           if (activeType === "jadwalKeseluruhan") {
