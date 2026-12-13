@@ -9779,8 +9779,23 @@
               guruList: nextGuru,
               tendikList: nextTendik,
               siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
-              jadwalRevision: "REV_12_DES_2026_V14_7_1",
-              jadwalList: (srcData.jadwalRevision === "REV_12_DES_2026_V14_7_1" && Array.isArray(srcData.jadwalList) && srcData.jadwalList.length > 6) ? srcData.jadwalList : (state.jadwalRevision === "REV_12_DES_2026_V14_7_1" && state.jadwalList.length > 6 ? state.jadwalList : seedFull.jadwalList),
+              jadwalRevision: (srcData.jadwalRevision || state.jadwalRevision || "REV_12_DES_2026_V14_7_1"),
+              jadwalList: (function () {
+                var cloudJadwal = Array.isArray(srcData.jadwalList)
+                  ? srcData.jadwalList.filter(function (j) { return j && HARI_LIST.indexOf(String(j.hari || "").trim()) !== -1; })
+                  : [];
+                var localJadwal = Array.isArray(state.jadwalList)
+                  ? state.jadwalList.filter(function (j) { return j && HARI_LIST.indexOf(String(j.hari || "").trim()) !== -1; })
+                  : [];
+                var locJTs = Number((state && state.jadwalUpdatedAt) || 0);
+                var cldJTs = Number((srcData && srcData.jadwalUpdatedAt) || 0);
+                if (recentlyEditedMaster && locJTs > cldJTs && localJadwal.length > 0) {
+                  return localJadwal;
+                }
+                if (cloudJadwal.length > 0) return cloudJadwal;
+                if (localJadwal.length > 0) return localJadwal;
+                return seedFull.jadwalList;
+              })(),
               absensiGuruPertemuan: (function () {
                 var rawSrcAbs = (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object")
                   ? srcData.absensiGuruPertemuan
@@ -10007,8 +10022,11 @@
               }
             });
             if (Array.isArray(parsed.siswaList) && parsed.siswaList.length) base.siswaList = parsed.siswaList;
-            if (parsed.jadwalRevision === "REV_12_DES_2026_V14_7_1" && Array.isArray(parsed.jadwalList) && parsed.jadwalList.length > 6) {
+            if (Array.isArray(parsed.jadwalList) && parsed.jadwalList.length > 0) {
               base.jadwalList = parsed.jadwalList;
+            }
+            if (parsed.jadwalUpdatedAt) {
+              base.jadwalUpdatedAt = Number(parsed.jadwalUpdatedAt) || 0;
             }
             if (Array.isArray(base.jadwalList)) {
               base.jadwalList = base.jadwalList.filter(function (j) {
@@ -17658,6 +17676,8 @@ function openF4Preview(reportType) {
         if (delJadwalBtn) {
           var jid = delJadwalBtn.getAttribute("data-delete-jadwal");
           state.jadwalList = state.jadwalList.filter(function (j) { return j.id !== jid; });
+          state.jadwalUpdatedAt = Date.now();
+          state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
           saveState();
           renderDashboard();
           renderModalContent("jamMengajar");
@@ -20152,7 +20172,7 @@ function openF4Preview(reportType) {
             return;
           }
           if (isNew) {
-            state.jadwalList.push(cand);
+            state.jadwalList.push(cand); state.jadwalUpdatedAt = Date.now(); state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
           } else {
             state.jadwalList = (state.jadwalList || []).map(function (x) {
               return x.id === jId ? Object.assign({}, x, cand) : x;
