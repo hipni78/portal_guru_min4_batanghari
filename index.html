@@ -9493,6 +9493,7 @@
             "Sabtu": []
           },
           penggantiJadwal: {},
+          catatanPiketHarian: {},
           absensiGuruPertemuan: {},
           absensiSiswa: {},
           nilaiRdm: {},
@@ -10027,6 +10028,9 @@
             }
             base.penggantiJadwal = (parsed.penggantiJadwal && typeof parsed.penggantiJadwal === "object")
               ? parsed.penggantiJadwal
+              : {};
+            base.catatanPiketHarian = (parsed.catatanPiketHarian && typeof parsed.catatanPiketHarian === "object")
+              ? parsed.catatanPiketHarian
               : {};
             base.absensiGuruPertemuan = (function () {
               var rawA = (parsed.absensiGuruPertemuan && typeof parsed.absensiGuruPertemuan === "object") ? parsed.absensiGuruPertemuan : {};
@@ -15115,6 +15119,64 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
 
           pHtml += '</div></div>' +
 
+                        '<div class="p-3.5 rounded-2xl bg-white border border-emerald-200/90 shadow-xs space-y-3">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div>' +
+                  '<h4 class="text-xs sm:text-sm font-black text-emerald-950">📝 Formulir Catatan Harian Guru Piket & PLO (' + esc(pTgl) + ')</h4>' +
+                  '<p class="text-[11px] font-semibold text-slate-500">Catat kondisi kedatangan, ketertiban, siswa terlambat/izin pulang awal, temuan sarpras/KBM, dan tindak lanjut hari ini</p>' +
+                '</div>' +
+                '<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold">Hari: ' + esc(pHari) + '</span>' +
+              '</div>' +
+              (function () {
+                var curCat = (state.catatanPiketHarian && state.catatanPiketHarian[pTgl]) || {};
+                var defPetugas = []
+                  .concat(sudirmanPagiToday || [])
+                  .concat(fortunaPagiToday || [])
+                  .concat(sudirmanSoreToday || [])
+                  .map(function (pid) { return findPtkById(pid).data.nama; })
+                  .filter(Boolean)
+                  .join(", ");
+                var valPetugas = curCat.petugasPiketNama || defPetugas;
+                var valKetertiban = curCat.ketertibanKedatangan || "";
+                var valSiswaIzin = curCat.siswaTerlambatIzin || "";
+                var valKbmSarpras = curCat.pemantauanKbmSarpras || "";
+                var valTindakLanjut = curCat.tindakLanjut || "";
+                return '' +
+                  '<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">' +
+                    '<div>' +
+                      '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">1. Nama Guru Piket / PLO Bertugas</label>' +
+                      '<input type="text" id="inputPiketFormPetugas" value="' + esc(valPetugas) + '" placeholder="Contoh: Nama Guru Piket & PLO..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold" />' +
+                    '</div>' +
+                    '<div>' +
+                      '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">2. Kondisi Kedatangan & Ketertiban Lingkungan</label>' +
+                      '<input type="text" id="inputPiketFormKetertiban" value="' + esc(valKetertiban) + '" placeholder="Contoh: Apel/kedatangan tertib, gerbang & lingkungan aman..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold" />' +
+                    '</div>' +
+                    '<div>' +
+                      '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">3. Siswa Terlambat / Izin Keluar / Pulang Awal</label>' +
+                      '<input type="text" id="inputPiketFormSiswa" value="' + esc(valSiswaIzin) + '" placeholder="Contoh: Nihil / Nama siswa, kelas, jam & alasan..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold" />' +
+                    '</div>' +
+                    '<div>' +
+                      '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">4. Pemantauan KBM, Kelas Kosong & Sarpras / PLO</label>' +
+                      '<input type="text" id="inputPiketFormKbmSarpras" value="' + esc(valKbmSarpras) + '" placeholder="Contoh: KBM berjalan lancar, ruang kelas & sarpras siap..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold" />' +
+                    '</div>' +
+                  '</div>' +
+                  '<div>' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">5. Tindak Lanjut / Catatan Khusus untuk Kamad & Waka Kurikulum</label>' +
+                    '<textarea id="inputPiketFormTindakLanjut" rows="2" placeholder="Tuliskan tindak lanjut, koordinasi wali kelas/orang tua, atau catatan penting hari ini..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold"></textarea>' +
+                    '<script>(function(){var el=document.getElementById("inputPiketFormTindakLanjut");if(el)el.value=' + JSON.stringify(valTindakLanjut) + ';})();<\/script>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
+                    '<span class="text-[11px] font-semibold text-slate-500">' + (curCat.updatedAt ? ("Terakhir disimpan: " + esc(curCat.updatedAt)) : "Belum ada catatan harian tersimpan untuk tanggal ini") + '</span>' +
+                    '<div class="flex items-center gap-1.5">' +
+                      (state.catatanPiketHarian && state.catatanPiketHarian[pTgl]
+                        ? '<button type="button" data-action="hapus-catatan-piket" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold">🗑 Hapus</button>'
+                        : '') +
+                      '<button type="button" data-action="simpan-catatan-piket" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold shadow">💾 Simpan Catatan Piket</button>' +
+                    '</div>' +
+                  '</div>';
+              })() +
+            '</div>' +
+
             '<div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2.5">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<h4 class="text-xs sm:text-sm font-black text-slate-800">🗓️ Pengaturan Petugas Piket (Hari ' + esc(editHari) + ')</h4>' +
@@ -16840,13 +16902,16 @@ function openF4Preview(reportType) {
           subTableHtml += '</tbody></table>';
 
           var totalPetugasPiket = (sPagiIds.length || 0) + (fPagiIds.length || 0) + (sSoreIds.length || 0);
+          var recCatF4 = (state.catatanPiketHarian && state.catatanPiketHarian[fPiketTgl]) || null;
           var lampiranRows = [
             {
               keg: "Penyambutan, Pengawasan Kedatangan & Ketertiban Lingkungan Madrasah",
               area: "Madrasah Jl. Jend. Sudirman & Madrasah Lrg. Fortuna",
-              ket: totalPetugasPiket > 0
-                ? ("Terjadwal " + totalPetugasPiket + " petugas piket pada hari " + fPiketHari)
-                : ("Tidak ada petugas piket terjadwal pada hari " + fPiketHari)
+              ket: (recCatF4 && recCatF4.ketertibanKedatangan)
+                ? recCatF4.ketertibanKedatangan
+                : (totalPetugasPiket > 0
+                  ? ("Terjadwal " + totalPetugasPiket + " petugas piket pada hari " + fPiketHari)
+                  : ("Tidak ada petugas piket terjadwal pada hari " + fPiketHari))
             },
             {
               keg: "Penanganan Guru Berhalangan (Sakit / Izin / Tugas) & Penugasan Guru Pengganti",
@@ -16856,9 +16921,25 @@ function openF4Preview(reportType) {
                 : ("Tidak ada catatan penggantian guru pada " + fPiketTgl)
             },
             {
-              keg: "Pemantauan Kehadiran Guru/Siswa, Izin Keluar/Pulang Awal & KBM Sore/PLO",
+              keg: "Siswa Terlambat / Izin Keluar / Pulang Awal",
+              area: "Pos Piket & Ruang Kelas (1A–6B)",
+              ket: (recCatF4 && recCatF4.siswaTerlambatIzin)
+                ? recCatF4.siswaTerlambatIzin
+                : "Belum ada catatan khusus siswa terlambat/izin pulang awal"
+            },
+            {
+              keg: "Pemantauan KBM, Kelas Kosong, Sarpras & KBM Sore/PLO",
               area: "Madrasah Sudirman Pagi/Sore & Madrasah Fortuna",
-              ket: "Dicatat melalui modul Piket & Pengganti serta Pantau Absen"
+              ket: (recCatF4 && recCatF4.pemantauanKbmSarpras)
+                ? recCatF4.pemantauanKbmSarpras
+                : "Dicatat melalui modul Piket & Pengganti serta Pantau Absen"
+            },
+            {
+              keg: "Tindak Lanjut & Catatan Khusus Pimpinan",
+              area: "Kepala Madrasah & Waka Kurikulum",
+              ket: (recCatF4 && recCatF4.tindakLanjut)
+                ? recCatF4.tindakLanjut
+                : "Menunggu isian formulir harian guru piket"
             }
           ];
 
@@ -17949,6 +18030,53 @@ function openF4Preview(reportType) {
             uiState.siswaDate = dtVal;
 
             enqueueSyncEvent("pengganti_guru", state.penggantiJadwal[subKey], true);
+          } else if (act === "simpan-catatan-piket") {
+            var pDateElC = document.getElementById("inputPiketDate");
+            var dtCat = (pDateElC && pDateElC.value) || uiState.piketDate || getTodayISO();
+            var elPet = document.getElementById("inputPiketFormPetugas");
+            var elKet = document.getElementById("inputPiketFormKetertiban");
+            var elSis = document.getElementById("inputPiketFormSiswa");
+            var elKbm = document.getElementById("inputPiketFormKbmSarpras");
+            var elTdk = document.getElementById("inputPiketFormTindakLanjut");
+
+            var petVal = elPet ? String(elPet.value || "").trim() : "";
+            var ketVal = elKet ? String(elKet.value || "").trim() : "";
+            var sisVal = elSis ? String(elSis.value || "").trim() : "";
+            var kbmVal = elKbm ? String(elKbm.value || "").trim() : "";
+            var tdkVal = elTdk ? String(elTdk.value || "").trim() : "";
+
+            if (!petVal && !ketVal && !sisVal && !kbmVal && !tdkVal) {
+              showToast("Isi minimal satu kolom catatan harian guru piket terlebih dahulu.", "error");
+              return;
+            }
+
+            if (!state.catatanPiketHarian || typeof state.catatanPiketHarian !== "object") {
+              state.catatanPiketHarian = {};
+            }
+            var nowStamp = dtCat + " " + getNowHHMM() + " WIB";
+            state.catatanPiketHarian[dtCat] = {
+              tanggal: dtCat,
+              hari: getDayNameIndo(dtCat),
+              petugasPiketNama: petVal,
+              ketertibanKedatangan: ketVal,
+              siswaTerlambatIzin: sisVal,
+              pemantauanKbmSarpras: kbmVal,
+              tindakLanjut: tdkVal,
+              updatedAt: nowStamp
+            };
+            uiState.piketDate = dtCat;
+            saveState();
+            renderModalContent("piketGuru");
+            showToast("Catatan harian guru piket tanggal " + dtCat + " tersimpan.", "success");
+          } else if (act === "hapus-catatan-piket") {
+            var pDateElH = document.getElementById("inputPiketDate");
+            var dtHapus = (pDateElH && pDateElH.value) || uiState.piketDate || getTodayISO();
+            if (state.catatanPiketHarian && state.catatanPiketHarian[dtHapus]) {
+              delete state.catatanPiketHarian[dtHapus];
+              saveState();
+              renderModalContent("piketGuru");
+              showToast("Catatan harian guru piket tanggal " + dtHapus + " dihapus.", "success");
+            }
             saveState();
             renderDashboard();
             renderModalContent("piketGuru");
