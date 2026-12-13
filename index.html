@@ -13440,7 +13440,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             var isAutoFitMat = uiState.jadwalMatrixAutoFit !== false;
             allHtml += '<div class="p-2.5 sm:p-3 rounded-2xl border border-slate-300 bg-white shadow-sm space-y-2">' +
               '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">' +
-                '<p class="text-[11px] font-bold text-slate-600">💡 Klik kotak <b>MAPEL-KODE</b> untuk edit • Cubit 2 jari atau pakai tombol Zoom:</p>' +
+                '<p class="text-[11px] font-bold text-slate-600">💡 Klik kotak <b>MAPEL-KODE</b> untuk edit • Klik blok kosong (<b>+</b>) untuk tambah mapel • Cubit 2 jari atau pakai tombol Zoom:</p>' +
                 '<div class="inline-flex items-center gap-1 bg-emerald-950 text-white rounded-xl p-1 shrink-0">' +
                   '<button type="button" data-action="zoom-matrix-fit" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ' + (isAutoFitMat ? 'bg-amber-400 text-emerald-950' : 'bg-emerald-800 hover:bg-emerald-700 text-amber-200') + '">🔍 Fit Keseluruhan</button>' +
                   '<button type="button" data-action="zoom-matrix-out" title="Perkecil Zoom" class="w-7 h-7 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center">−</button>' +
@@ -15975,20 +15975,113 @@ function buildJadwalKeseluruhanMatrixHtml(options) {
         var activityBg = isPrint ? "background:#f8fafc; color:#000;" : "background:#f1f5f9; color:#0f172a;";
         var fontSz = isPrint ? "font-size:6.6pt; line-height:1.15;" : "font-size:10px; line-height:1.2;";
 
+        // Detect cell-level clashes on active schedule (`state.jadwalList`)
+        var cellItemsMap = {}; // "hari|kelas|slot" -> array of jadwal items
+        var guruSlotRombels = {}; // "hari|pengampuId|slot" -> map of kelas -> array of items
+        var conflictCells = {}; // "hari|kelas|slot" -> { reasons: [], items: [] }
+        var matrixClashSummaries = [];
+
+        (state.jadwalList || []).forEach(function (j) {
+          if (!j || !j.hari || !j.kelas) return;
+          var startSlot = parseInt(j.jamKeMulai, 10) || 1;
+          var span = Math.max(1, parseInt(j.jtm, 10) || 1);
+          for (var s = startSlot; s < startSlot + span; s++) {
+            var ck = j.hari + "|" + j.kelas + "|" + s;
+            if (!cellItemsMap[ck]) cellItemsMap[ck] = [];
+            cellItemsMap[ck].push(j);
+
+            if (j.pengampuId) {
+              var gk = j.hari + "|" + j.pengampuId + "|" + s;
+              if (!guruSlotRombels[gk]) guruSlotRombels[gk] = {};
+              if (!guruSlotRombels[gk][j.kelas]) guruSlotRombels[gk][j.kelas] = [];
+              guruSlotRombels[gk][j.kelas].push(j);
+            }
+          }
+        });
+
+        Object.keys(cellItemsMap).forEach(function (ck) {
+          var arr = cellItemsMap[ck];
+          if (arr.length > 1) {
+            var parts = ck.split("|");
+            var hN = parts[0], kC = parts[1], slN = parts[2];
+            if (!conflictCells[ck]) conflictCells[ck] = { reasons: [], items: arr };
+            var mpList = arr.map(function (x) { return x.mapel; }).join(" & ");
+            var rText = "Kelas " + kC + " (" + hN + " Jam " + slN + ") punya " + arr.length + " mapel bersamaan: " + mpList;
+            if (conflictCells[ck].reasons.indexOf(rText) === -1) conflictCells[ck].reasons.push(rText);
+            matrixClashSummaries.push({
+              hari: hN,
+              slot: parseInt(slN, 10) || 1,
+              text: rText,
+              jadwalId: arr[0].id
+            });
+          }
+        });
+
+        Object.keys(guruSlotRombels).forEach(function (gk) {
+          var kMap = guruSlotRombels[gk];
+          var kList = Object.keys(kMap);
+          if (kList.length > 1) {
+            var parts = gk.split("|");
+            var hN = parts[0], pId = parts[1], slN = parts[2];
+            var pInfoG = byPtkId[pId] || { code: pId, nama: pId };
+            var descRombel = kList.map(function (kC) {
+              var mps = (kMap[kC] || []).map(function (x) { return x.mapel; }).join("/");
+              return kC + " (" + mps + ")";
+            }).join(" vs ");
+            var rTextG = pInfoG.nama + " [" + pInfoG.code + "] bentrok di " + hN + " Jam " + slN + ": " + descRombel;
+            kList.forEach(function (kC) {
+              var ck = hN + "|" + kC + "|" + slN;
+              var cItems = kMap[kC] || [];
+              if (!conflictCells[ck]) conflictCells[ck] = { reasons: [], items: cItems };
+              if (conflictCells[ck].reasons.indexOf(rTextG) === -1) conflictCells[ck].reasons.push(rTextG);
+            });
+            var firstItemG = (kMap[kList[0]] && kMap[kList[0]][0]) ? kMap[kList[0]][0].id : "";
+            matrixClashSummaries.push({
+              hari: hN,
+              slot: parseInt(slN, 10) || 1,
+              text: rTextG,
+              jadwalId: firstItemG
+            });
+          }
+        });
+
+        // Deduplicate summary lines for cleaner display
+        var uniqueClashLines = [];
+        var seenClashTxt = {};
+        matrixClashSummaries.forEach(function (cs) {
+          if (filterHari !== "ALL" && cs.hari !== filterHari) return;
+          if (!seenClashTxt[cs.text]) {
+            seenClashTxt[cs.text] = true;
+            uniqueClashLines.push(cs);
+          }
+        });
+
         function renderCellForSlot(hariName, kelasCode, slotNum) {
           var item = gridData[hariName] && gridData[hariName][kelasCode] && gridData[hariName][kelasCode][slotNum];
+          var ck = hariName + "|" + kelasCode + "|" + slotNum;
+          var clashInfo = conflictCells[ck] || null;
           if (!item) {
-            return '<td style="' + cellBorder + ' padding:2px 2px; text-align:center; background:#ffffff;">&nbsp;</td>';
+            if (isPrint) {
+              return '<td style="' + cellBorder + ' padding:1.5px 1px; text-align:center; background:#ffffff;">&nbsp;</td>';
+            }
+            var addTitle = esc("Tambah Mapel di " + hariName + " • Kelas " + kelasCode + " • Jam Ke-" + slotNum);
+            return '<td title="' + addTitle + '" data-add-jadwal-hari="' + esc(hariName) + '" data-add-jadwal-kelas="' + esc(kelasCode) + '" data-add-jadwal-jam="' + esc(slotNum) + '" style="cursor:pointer; ' + cellBorder + ' padding:2px 2px; text-align:center; background:#ffffff; color:#94a3b8; font-weight:700;">+</td>';
           }
           var pInfo = byPtkId[item.pengampuId] || { code: "-", nama: item.pengampuId || "-", bg: "#f1f5f9", fg: "#0f172a" };
           var mCode = getMapelShortCodeMatrix(item.mapel);
           var label = mCode + "-" + pInfo.code;
-          var titleAttr = esc(hariName + " Jam " + slotNum + " • " + kelasCode + " • " + item.mapel + " (" + pInfo.nama + ")");
-          var editAttr = isPrint ? "" : (' data-edit-jadwal-id="' + esc(item.id) + '" style="cursor:pointer; ' + cellBorder + ' padding:2px 2px; text-align:center; font-weight:800; background:' + pInfo.bg + '; color:' + pInfo.fg + '; white-space:nowrap;"');
-          if (isPrint) {
-            return '<td style="' + cellBorder + ' padding:1.5px 1px; text-align:center; font-weight:bold; background:' + pInfo.bg + '; color:' + pInfo.fg + '; white-space:nowrap;">' + esc(label) + '</td>';
+          var titleRaw = hariName + " Jam " + slotNum + " • " + kelasCode + " • " + item.mapel + " (" + pInfo.nama + ")";
+          if (clashInfo) {
+            titleRaw += " — ⚠ BENTROK: " + clashInfo.reasons.join(" | ");
           }
-          return '<td title="' + titleAttr + '"' + editAttr + '>' + esc(label) + '</td>';
+          var titleAttr = esc(titleRaw);
+          var clashBorder = clashInfo ? "outline:2px solid #dc2626; box-shadow:inset 0 0 0 1px #dc2626;" : "";
+          var clashBadge = clashInfo ? '<span style="display:inline-block; margin-left:1px; padding:0 2px; border-radius:3px; background:#dc2626; color:#ffffff; font-size:8px; font-weight:900;">!</span>' : "";
+          var editAttr = isPrint ? "" : (' data-edit-jadwal-id="' + esc(item.id) + '" style="cursor:pointer; ' + cellBorder + clashBorder + ' padding:2px 2px; text-align:center; font-weight:800; background:' + (clashInfo ? '#fee2e2' : pInfo.bg) + '; color:' + (clashInfo ? '#7f1d1d' : pInfo.fg) + '; white-space:nowrap;"');
+          if (isPrint) {
+            return '<td style="' + cellBorder + clashBorder + ' padding:1.5px 1px; text-align:center; font-weight:bold; background:' + (clashInfo ? '#fee2e2' : pInfo.bg) + '; color:' + (clashInfo ? '#7f1d1d' : pInfo.fg) + '; white-space:nowrap;">' + esc(label) + (clashInfo ? '!' : '') + '</td>';
+          }
+          return '<td title="' + titleAttr + '"' + editAttr + '>' + esc(label) + clashBadge + '</td>';
         }
 
         // Build all schedule rows first so we can interleave the right-side KETERANGAN (KODE | NAMA GURU) legend column seamlessly
@@ -16083,10 +16176,36 @@ function buildJadwalKeseluruhanMatrixHtml(options) {
             '<div>TAHUN PELAJARAN ' + esc(tpStr) + '</div>' +
           '</div>';
 
+        var clashBannerHtml = "";
+        if (!isPrint) {
+          if (uniqueClashLines.length > 0) {
+            clashBannerHtml = '' +
+              '<div style="margin-bottom:8px; padding:8px 10px; border-radius:12px; border:1px solid #fca5a5; background:#fef2f2; color:#7f1d1d; font-size:11px; line-height:1.35;">' +
+                '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;">' +
+                  '<span style="font-weight:900; color:#991b1b;">⚠ INFO BENTROK JADWAL: Terdeteksi ' + uniqueClashLines.length + ' titik bentrok pada matriks</span>' +
+                  '<button type="button" data-open-modal="cekBentrok" style="cursor:pointer; padding:3px 8px; border-radius:8px; border:1px solid #dc2626; background:#dc2626; color:#ffffff; font-size:10px; font-weight:800;">🔍 Analisis & Solusi Bentrok</button>' +
+                '</div>' +
+                '<ul style="margin:0; padding-left:16px;">' +
+                  uniqueClashLines.slice(0, 8).map(function (cLine) {
+                    var clickEdit = cLine.jadwalId ? (' data-edit-jadwal-id="' + esc(cLine.jadwalId) + '" style="cursor:pointer; text-decoration:underline; font-weight:700;" title="Klik untuk edit jadwal terkait"') : '';
+                    return '<li style="margin-bottom:2px;"><span' + clickEdit + '>' + esc(cLine.text) + '</span></li>';
+                  }).join("") +
+                  (uniqueClashLines.length > 8 ? ('<li style="font-style:italic;">+ ' + (uniqueClashLines.length - 8) + ' bentrok lainnya (buka menu Cek Bentrok untuk detail lengkap).</li>') : '') +
+                '</ul>' +
+              '</div>';
+          } else {
+            clashBannerHtml = '' +
+              '<div style="margin-bottom:8px; padding:6px 10px; border-radius:10px; border:1px solid #a7f3d0; background:#ecfdf5; color:#065f46; font-size:11px; font-weight:700; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px;">' +
+                '<span>✅ Info Bentrok Jadwal: Aman — Tidak ada bentrok guru maupun kelas pada jadwal aktif.</span>' +
+                '<button type="button" data-open-modal="cekBentrok" style="cursor:pointer; padding:2px 8px; border-radius:8px; border:1px solid #059669; background:#ffffff; color:#065f46; font-size:10px; font-weight:800;">Cek Bentrok</button>' +
+              '</div>';
+          }
+        }
+
         var tableHtml = (isPrint
           ? (titleBlock + '<div style="overflow-x:auto; width:100%;">')
           : ('<div id="jadwalMatrixViewport" style="overflow:auto; width:100%; position:relative; touch-action:pan-x pan-y;">' +
-             '<div id="jadwalMatrixZoomInner" style="width:max-content;">' + titleBlock)) +
+             '<div id="jadwalMatrixZoomInner" style="width:max-content;">' + titleBlock + clashBannerHtml)) +
           '<table style="width:100%; border-collapse:collapse; ' + fontSz + '">' +
             '<thead>' +
               '<tr>' +
@@ -16788,6 +16907,15 @@ function openF4Preview(reportType) {
           return;
         }
 
+        var addJadCell = target.closest ? target.closest("[data-add-jadwal-hari]") : null;
+        if (addJadCell) {
+          openEditJadwalSubModal(null, {
+            hari: addJadCell.getAttribute("data-add-jadwal-hari") || "Senin",
+            kelas: addJadCell.getAttribute("data-add-jadwal-kelas") || "1A",
+            jamKeMulai: parseInt(addJadCell.getAttribute("data-add-jadwal-jam"), 10) || 1
+          });
+          return;
+        }
         var editJadBtn = target.closest("[data-edit-jadwal-id]");
         if (editJadBtn) {
           openEditJadwalSubModal(editJadBtn.getAttribute("data-edit-jadwal-id"));
@@ -19370,17 +19498,22 @@ function openF4Preview(reportType) {
         return { parsed: parsed, errors: errors };
       }
 
-      function openEditJadwalSubModal(jadwalId) {
+      function openEditJadwalSubModal(jadwalId, presetObj) {
         var item = (state.jadwalList || []).find(function (j) { return j.id === jadwalId; });
         var isNew = !item;
+        var pre = (presetObj && typeof presetObj === "object") ? presetObj : {};
+        var defHari = pre.hari || "Senin";
+        var defJam = parseInt(pre.jamKeMulai, 10) || 1;
+        var defJtm = 2;
+        var defKelas = pre.kelas || "1A";
         var rec = item || {
           id: "J-" + String(Date.now()).slice(-6),
-          hari: "Senin",
-          jamKeMulai: 1,
-          jtm: 2,
-          jamStr: "07:50 - 09:00",
-          kelas: "1A",
-          mapel: "Fiqih",
+          hari: defHari,
+          jamKeMulai: defJam,
+          jtm: defJtm,
+          jamStr: computeJamStrByDay(defHari, defJam, defJtm),
+          kelas: defKelas,
+          mapel: "",
           pengampuType: "guru",
           pengampuId: state.activePtkId || "GR-08",
           kokuJtm: 0
