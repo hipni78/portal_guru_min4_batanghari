@@ -9873,6 +9873,10 @@
         cekKmaAllRombel: false,
         pengingatWaktuOpen: false,
         pantauGuruFilter: "ALL",
+        pantauKelasFilterGuru: "ALL",
+        pantauStatusFilter: "ALL",
+        pantauSearch: "",
+        pantauViewMode: "KARTU",
         rdmKelas: "6A",
         rdmMapel: "Fiqih",
         rdmSubTab: "REKAP",
@@ -13728,48 +13732,195 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             ? ("Disesuaikan Jam Tatap Muka • " + pScope.label)
             : ("Monitoring Real-Time KBM • Toleransi Terlambat " + state.settings.toleransiMenit + " Menit");
 
-          var daySchedules = state.jadwalList.filter(function (j) { return j.hari === pDay; });
+          var daySchedules = state.jadwalList.filter(function (j) { return j.hari === pDay; }).slice().sort(function (a, b) {
+            var kCmp = String(a.kelas || "").localeCompare(String(b.kelas || ""));
+            if (kCmp !== 0) return kCmp;
+            return (parseInt(a.jamKeMulai, 10) || 0) - (parseInt(b.jamKeMulai, 10) || 0);
+          });
 
-          var pHtml = '<div class="flex flex-wrap items-center justify-between gap-2">' +
-            '<div class="flex gap-1.5">' +
-              (pScope.isRestricted
-                ? '<span class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-800 text-white">👥 Kehadiran Siswa Tatap Muka (' + pScope.rombels.length + ' Rombel)</span>'
-                : ('<button type="button" data-pantau-tab="guru" class="px-3.5 py-2 rounded-xl text-xs font-extrabold ' + (uiState.pantauTab === "guru" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Pantau Guru (' + daySchedules.length + ')</button>' +
-                   '<button type="button" data-pantau-tab="siswa" class="px-3.5 py-2 rounded-xl text-xs font-extrabold ' + (uiState.pantauTab === "siswa" ? "bg-emerald-800 text-white" : "bg-slate-100 text-slate-700") + '">Rekap 17 Rombel</button>')) +
+          var totGuruSesi = daySchedules.length;
+          var cntGHadir = 0, cntGTugas = 0, cntGIzin = 0, cntGSakit = 0, cntGTerlambat = 0, cntGToleransi = 0, cntGBelumMulai = 0;
+          var totJtmHariIni = 0, totJtmTerlaksana = 0;
+          daySchedules.forEach(function (j) {
+            var jtmN = parseInt(j.jtm, 10) || 1;
+            totJtmHariIni += jtmN;
+            var rec = getValidGuruAbsRecord(pDate + "_" + j.id);
+            if (rec) {
+              if (rec.status === "Hadir") { cntGHadir++; totJtmTerlaksana += jtmN; }
+              else if (rec.status === "Tugas") { cntGTugas++; totJtmTerlaksana += jtmN; }
+              else if (rec.status === "Izin") cntGIzin++;
+              else if (rec.status === "Sakit") cntGSakit++;
+            } else {
+              var tm = getScheduleTimingStatus(j, pDate);
+              if (tm.isLate) cntGTerlambat++;
+              else if (tm.phase === "TOLERANSI") cntGToleransi++;
+              else cntGBelumMulai++;
+            }
+          });
+          var cntGTercatat = cntGHadir + cntGTugas + cntGIzin + cntGSakit;
+          var pctGuruTercatat = totGuruSesi > 0 ? Math.round((cntGTercatat / totGuruSesi) * 100) : 0;
+
+          var daySMap = state.absensiSiswa[pDate] || {};
+          var pantauRombels = pScope.rombels;
+          var scopedStudentsAll = state.siswaList.filter(function (s) { return pantauRombels.indexOf(s.kelas) !== -1; });
+          var totSiswaScope = scopedStudentsAll.length;
+          var cntSHadir = 0, cntSSakit = 0, cntSIzin = 0, cntSAlpa = 0;
+          scopedStudentsAll.forEach(function (st) {
+            var v = daySMap[st.id] || "H";
+            if (v === "H") cntSHadir++;
+            else if (v === "S") cntSSakit++;
+            else if (v === "I") cntSIzin++;
+            else if (v === "A") cntSAlpa++;
+          });
+          var pctSiswaHadir = totSiswaScope > 0 ? Math.round((cntSHadir / totSiswaScope) * 100) : 0;
+
+          var pHtml = '<div class="rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white p-4 shadow-md border border-emerald-700/60 space-y-3.5">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-black uppercase tracking-wider text-emerald-200">' +
+                    '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live Monitoring' +
+                  '</span>' +
+                  '<span class="text-[11px] font-bold text-amber-300">' + esc(pDay) + ', ' + esc(pDate) + '</span>' +
+                '</div>' +
+                '<h4 class="text-sm sm:text-base font-black tracking-tight mt-1">Dasbor Pemantauan KBM & Presensi Harian</h4>' +
+              '</div>' +
+              '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<input type="date" id="inputPantauDate" value="' + esc(pDate) + '" class="rounded-xl bg-white text-slate-900 border border-emerald-300 px-2.5 py-1.5 text-xs font-extrabold shadow-xs" />' +
+                '<button type="button" data-action="sync-cloud" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold shadow-xs">☁ Sync</button>' +
+                '<button type="button" data-print-f4="pantauAbsen" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold border border-white/25">🖨 Cetak F4</button>' +
+              '</div>' +
             '</div>' +
-            '<div class="flex items-center gap-1.5">' +
-              '<input type="date" id="inputPantauDate" value="' + esc(pDate) + '" class="rounded-xl border border-slate-300 px-2.5 py-1.5 text-xs font-bold" />' +
-              '<button type="button" data-print-f4="pantauAbsen" class="px-3 py-1.5 rounded-xl bg-sky-100 text-sky-900 text-xs font-extrabold border border-sky-200">🖨 F4</button>' +
+
+            '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
+              '<div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-2.5">' +
+                '<p class="text-[10px] font-bold uppercase text-emerald-200">Progres Presensi Guru</p>' +
+                '<div class="flex items-baseline justify-between mt-0.5">' +
+                  '<p class="text-base sm:text-lg font-black text-white">' + cntGTercatat + '<span class="text-xs font-bold text-emerald-200">/' + totGuruSesi + '</span></p>' +
+                  '<span class="text-xs font-black text-amber-300">' + pctGuruTercatat + '%</span>' +
+                '</div>' +
+                '<div class="w-full h-1.5 bg-emerald-950/80 rounded-full overflow-hidden mt-1.5">' +
+                  '<div class="h-full bg-amber-400 rounded-full" style="width:' + pctGuruTercatat + '%"></div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-2.5">' +
+                '<p class="text-[10px] font-bold uppercase text-emerald-200">Realisasi JTM Hari Ini</p>' +
+                '<p class="text-base sm:text-lg font-black text-white mt-0.5">' + totJtmTerlaksana + '<span class="text-xs font-bold text-emerald-200">/' + totJtmHariIni + ' JTM</span></p>' +
+                '<p class="text-[10px] text-emerald-100/90 mt-0.5">Hadir: <b>' + cntGHadir + '</b> • Tugas: <b>' + cntGTugas + '</b></p>' +
+              '</div>' +
+              '<div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-2.5">' +
+                '<p class="text-[10px] font-bold uppercase text-emerald-200">Perlu Perhatian Guru</p>' +
+                '<p class="text-base sm:text-lg font-black ' + (cntGTerlambat > 0 ? 'text-rose-300' : 'text-emerald-200') + ' mt-0.5">' + cntGTerlambat + ' <span class="text-xs font-bold">Terlambat</span></p>' +
+                '<p class="text-[10px] text-emerald-100/90 mt-0.5">Izin/Sakit: <b>' + (cntGIzin + cntGSakit) + '</b> • Toleransi: <b>' + cntGToleransi + '</b></p>' +
+              '</div>' +
+              '<div class="rounded-2xl bg-white/10 backdrop-blur-xs border border-white/15 p-2.5">' +
+                '<p class="text-[10px] font-bold uppercase text-emerald-200">Kehadiran Siswa (' + pantauRombels.length + ' Rbl)</p>' +
+                '<div class="flex items-baseline justify-between mt-0.5">' +
+                  '<p class="text-base sm:text-lg font-black text-white">' + cntSHadir + '<span class="text-xs font-bold text-emerald-200">/' + totSiswaScope + '</span></p>' +
+                  '<span class="text-xs font-black text-emerald-300">' + pctSiswaHadir + '%</span>' +
+                '</div>' +
+                '<p class="text-[10px] text-emerald-100/90 mt-0.5">S:<b>' + cntSSakit + '</b> • I:<b>' + cntSIzin + '</b> • A:<b>' + cntSAlpa + '</b></p>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/15">' +
+              '<div class="flex gap-1.5">' +
+                (pScope.isRestricted
+                  ? '<span class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-400 text-emerald-950">👥 Kehadiran Siswa Tatap Muka (' + pScope.rombels.length + ' Rombel)</span>'
+                  : ('<button type="button" data-pantau-tab="guru" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ' + (uiState.pantauTab === "guru" ? "bg-amber-400 text-emerald-950 shadow-xs" : "bg-white/10 hover:bg-white/20 text-white") + '">👨‍🏫 Pantau Guru (' + daySchedules.length + ' Sesi)</button>' +
+                     '<button type="button" data-pantau-tab="siswa" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ' + (uiState.pantauTab === "siswa" ? "bg-amber-400 text-emerald-950 shadow-xs" : "bg-white/10 hover:bg-white/20 text-white") + '">🎓 Rekap 17 Rombel (' + totSiswaScope + ' Siswa)</button>')) +
+              '</div>' +
+              (uiState.pantauTab === "guru" && !pScope.isRestricted
+                ? ('<div class="inline-flex rounded-xl bg-emerald-950/80 p-0.5 border border-emerald-700/70">' +
+                    '<button type="button" data-pantau-view="KARTU" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ' + ((uiState.pantauViewMode || "KARTU") === "KARTU" ? "bg-emerald-600 text-white" : "text-emerald-200") + '">🗂 Kartu Rinci</button>' +
+                    '<button type="button" data-pantau-view="RINGKAS_GURU" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ' + (uiState.pantauViewMode === "RINGKAS_GURU" ? "bg-emerald-600 text-white" : "text-emerald-200") + '">📊 Rekap Per Guru</button>' +
+                  '</div>')
+                : '') +
             '</div>' +
           '</div>';
 
           if (uiState.pantauTab === "guru") {
             var selPGuru = uiState.pantauGuruFilter || "ALL";
+            var selPKelasG = uiState.pantauKelasFilterGuru || "ALL";
+            var selPStatus = uiState.pantauStatusFilter || "ALL";
+            var searchQ = String(uiState.pantauSearch || "").trim().toLowerCase();
             var allPtkList = getAllPtk();
 
-            pHtml += '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200">' +
-              '<select id="selectPantauGuru" class="flex-1 min-w-[180px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-800">' +
-                '<option value="ALL"' + (selPGuru === "ALL" ? " selected" : "") + '>👨‍🏫 Semua Guru & Tendik (Jadwal Hari Ini)</option>' +
-                allPtkList.map(function (item) {
-                  var p = item.data;
-                  var jCount = state.jadwalList.filter(function (j) { return j.pengampuId === p.id && j.hari === pDay; }).length;
-                  return '<option value="' + esc(p.id) + '"' + (selPGuru === p.id ? " selected" : "") + '>' + esc(p.nama) + ' (' + jCount + ' Sesi)</option>';
+            var statusPills = [
+              { id: "ALL", label: "Semua (" + totGuruSesi + ")", cls: "bg-slate-800 text-white" },
+              { id: "HADIR", label: "✓ Hadir (" + cntGHadir + ")", cls: "bg-emerald-700 text-white" },
+              { id: "TUGAS", label: "📋 Tugas (" + cntGTugas + ")", cls: "bg-sky-700 text-white" },
+              { id: "IZIN_SAKIT", label: "📄 Izin/Sakit (" + (cntGIzin + cntGSakit) + ")", cls: "bg-amber-600 text-white" },
+              { id: "TERLAMBAT", label: "⚠️ Terlambat (" + cntGTerlambat + ")", cls: "bg-rose-700 text-white" },
+              { id: "BELUM", label: "⏳ Menunggu (" + (cntGToleransi + cntGBelumMulai) + ")", cls: "bg-slate-600 text-white" }
+            ];
+
+            pHtml += '<div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2.5">' +
+              '<div class="flex flex-wrap gap-1.5">' +
+                statusPills.map(function (sp) {
+                  var active = selPStatus === sp.id;
+                  return '<button type="button" data-pantau-status="' + sp.id + '" class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition ' +
+                    (active ? (sp.cls + ' border-transparent shadow-xs') : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200') + '">' +
+                    sp.label + '</button>';
                 }).join("") +
-              '</select>' +
-              (selPGuru !== "ALL"
-                ? '<button type="button" data-pantau-guru="ALL" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold">← Semua Guru</button>'
-                : '<span class="text-[11px] font-bold text-emerald-800 px-1">Ketuk guru untuk rincian</span>') +
+              '</div>' +
+              '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">' +
+                '<div class="sm:col-span-4">' +
+                  '<input type="text" id="inputPantauSearch" value="' + esc(uiState.pantauSearch || "") + '" placeholder="🔍 Cari nama guru, mapel, kelas, materi..." ' +
+                    'class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800" />' +
+                '</div>' +
+                '<div class="sm:col-span-5">' +
+                  '<select id="selectPantauGuru" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-800">' +
+                    '<option value="ALL"' + (selPGuru === "ALL" ? " selected" : "") + '>👨‍🏫 Semua Guru & Tendik (' + daySchedules.length + ' Sesi)</option>' +
+                    allPtkList.map(function (item) {
+                      var p = item.data;
+                      var jCount = daySchedules.filter(function (j) { return j.pengampuId === p.id; }).length;
+                      return '<option value="' + esc(p.id) + '"' + (selPGuru === p.id ? " selected" : "") + '>' + esc(p.nama) + ' (' + jCount + ' Sesi)</option>';
+                    }).join("") +
+                  '</select>' +
+                '</div>' +
+                '<div class="sm:col-span-3 flex gap-1.5">' +
+                  '<select id="selectPantauKelasGuru" class="flex-1 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-extrabold text-slate-800">' +
+                    '<option value="ALL"' + (selPKelasG === "ALL" ? " selected" : "") + '>🏫 Semua Kelas</option>' +
+                    ROMBEL_LIST.map(function (r) {
+                      return '<option value="' + r + '"' + (selPKelasG === r ? " selected" : "") + '>Kelas ' + r + '</option>';
+                    }).join("") +
+                  '</select>' +
+                  ((selPGuru !== "ALL" || selPKelasG !== "ALL" || selPStatus !== "ALL" || searchQ)
+                    ? '<button type="button" data-action="reset-pantau-filter" title="Reset Filter" class="px-2.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 text-xs font-extrabold border border-rose-200">↺</button>'
+                    : '') +
+                '</div>' +
+              '</div>' +
             '</div>';
 
-            var filteredSchedules = selPGuru === "ALL"
-              ? daySchedules
-              : daySchedules.filter(function (j) { return j.pengampuId === selPGuru; });
+            var filteredSchedules = daySchedules.filter(function (j) {
+              if (selPGuru !== "ALL" && j.pengampuId !== selPGuru) return false;
+              if (selPKelasG !== "ALL" && j.kelas !== selPKelasG) return false;
+              var rec = getValidGuruAbsRecord(pDate + "_" + j.id);
+              var tm = rec ? null : getScheduleTimingStatus(j, pDate);
+              if (selPStatus === "HADIR" && (!rec || rec.status !== "Hadir")) return false;
+              if (selPStatus === "TUGAS" && (!rec || rec.status !== "Tugas")) return false;
+              if (selPStatus === "IZIN_SAKIT" && (!rec || (rec.status !== "Izin" && rec.status !== "Sakit"))) return false;
+              if (selPStatus === "TERLAMBAT" && (rec || !tm || !tm.isLate)) return false;
+              if (selPStatus === "BELUM" && (rec || (tm && tm.isLate))) return false;
+              if (searchQ) {
+                var ptkSearch = findPtkById(j.pengampuId).data;
+                var hay = [
+                  ptkSearch.nama, ptkSearch.nip, j.mapel, j.kelas, j.jamStr,
+                  rec && rec.status, rec && rec.materi, rec && rec.catatan
+                ].join(" ").toLowerCase();
+                if (hay.indexOf(searchQ) === -1) return false;
+              }
+              return true;
+            });
 
             if (selPGuru !== "ALL") {
               var targetPtkObj = findPtkById(selPGuru);
               var tPtk = targetPtkObj.data;
-              var gHadir = 0, gTugas = 0, gIzin = 0, gSakit = 0, gBelum = 0;
-              filteredSchedules.forEach(function (j) {
+              var gHadir = 0, gTugas = 0, gIzin = 0, gSakit = 0, gBelum = 0, gJtmSum = 0;
+              var guruDayAll = daySchedules.filter(function (j) { return j.pengampuId === selPGuru; });
+              guruDayAll.forEach(function (j) {
+                gJtmSum += (parseInt(j.jtm, 10) || 1);
                 var rec = getValidGuruAbsRecord(pDate + "_" + j.id);
                 if (!rec) gBelum++;
                 else if (rec.status === "Hadir") gHadir++;
@@ -13778,84 +13929,205 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 else if (rec.status === "Sakit") gSakit++;
               });
 
-              pHtml += '<div class="p-3.5 rounded-2xl bg-emerald-950 text-white flex items-center gap-3">' +
-                '<div class="w-14 h-14 rounded-full bg-emerald-800 border-2 border-amber-400 text-amber-300 font-black text-base flex items-center justify-center shrink-0 overflow-hidden">' +
-                  (tPtk.photo ? '<img src="' + esc(tPtk.photo) + '" alt="' + esc(tPtk.nama) + '" class="w-full h-full object-cover" />' : getInitials(tPtk.nama)) +
-                '</div>' +
-                '<div class="min-w-0 flex-1">' +
-                  '<p class="text-xs sm:text-sm font-black truncate">' + esc(tPtk.nama) + '</p>' +
-                  '<p class="text-[10px] text-emerald-200 truncate">NIP. ' + esc(tPtk.nip || "-") + ' • ' + esc(pDay) + ', ' + esc(pDate) + '</p>' +
-                  '<div class="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-extrabold">' +
-                    '<span class="px-2 py-0.5 rounded bg-emerald-700">Hadir: ' + gHadir + '</span>' +
-                    '<span class="px-2 py-0.5 rounded bg-sky-700">Tugas: ' + gTugas + '</span>' +
-                    '<span class="px-2 py-0.5 rounded bg-amber-600">Izin: ' + gIzin + '</span>' +
-                    '<span class="px-2 py-0.5 rounded bg-rose-700">Sakit: ' + gSakit + '</span>' +
-                    '<span class="px-2 py-0.5 rounded bg-slate-700">Belum: ' + gBelum + '</span>' +
+              pHtml += '<div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-950 to-emerald-900 text-white flex flex-wrap items-center justify-between gap-3 border border-emerald-700">' +
+                '<div class="flex items-center gap-3 min-w-0 flex-1">' +
+                  '<div class="w-14 h-14 rounded-full bg-emerald-800 border-2 border-amber-400 text-amber-300 font-black text-base flex items-center justify-center shrink-0 overflow-hidden shadow-sm">' +
+                    (tPtk.photo ? '<img src="' + esc(tPtk.photo) + '" alt="' + esc(tPtk.nama) + '" class="w-full h-full object-cover" />' : getInitials(tPtk.nama)) +
                   '</div>' +
+                  '<div class="min-w-0 flex-1">' +
+                    '<p class="text-sm font-black truncate">' + esc(tPtk.nama) + '</p>' +
+                    '<p class="text-[11px] text-emerald-200 truncate">NIP. ' + esc(tPtk.nip || "-") + ' • ' + esc(tPtk.jenisGuru || "Guru") + ' • Total ' + gJtmSum + ' JTM Hari Ini</p>' +
+                    '<div class="flex flex-wrap gap-1.5 mt-1.5 text-[10px] font-extrabold">' +
+                      '<span class="px-2 py-0.5 rounded-lg bg-emerald-700">✓ Hadir: ' + gHadir + '</span>' +
+                      '<span class="px-2 py-0.5 rounded-lg bg-sky-700">📋 Tugas: ' + gTugas + '</span>' +
+                      '<span class="px-2 py-0.5 rounded-lg bg-amber-600">📄 Izin: ' + gIzin + '</span>' +
+                      '<span class="px-2 py-0.5 rounded-lg bg-rose-700">🤒 Sakit: ' + gSakit + '</span>' +
+                      '<span class="px-2 py-0.5 rounded-lg bg-slate-700">⏳ Belum: ' + gBelum + '</span>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5 shrink-0">' +
+                  '<button type="button" ' + (targetPtkObj.type === "guru" ? 'data-open-profil-guru="' + esc(tPtk.id) + '"' : 'data-open-profil-tendik="' + esc(tPtk.id) + '"') + ' class="px-3 py-1.5 rounded-xl bg-amber-400 text-emerald-950 text-xs font-extrabold">👤 Profil Lengkap</button>' +
+                  '<button type="button" data-pantau-guru="ALL" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-extrabold">← Semua Guru</button>' +
                 '</div>' +
               '</div>';
             }
 
-            pHtml += '<div class="space-y-2.5">';
-            if (!filteredSchedules.length) {
-              pHtml += '<div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-semibold text-slate-500">Tidak ada jadwal KBM pada hari ' + esc(pDay) + (selPGuru !== "ALL" ? " untuk PTK terpilih" : "") + '.</div>';
-            } else {
+            if (uiState.pantauViewMode === "RINGKAS_GURU" && selPGuru === "ALL") {
+              var guruMap = {};
               filteredSchedules.forEach(function (j) {
-                var ptkObj = findPtkById(j.pengampuId);
-                var ptk = ptkObj.data;
-                var rec = getValidGuruAbsRecord(pDate + "_" + j.id);
-
-                var statusBadge = "";
-                var cardTint = "border-slate-200 bg-white";
-                if (rec) {
-                  if (rec.status === "Hadir") {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold shrink-0">✓ Hadir' + formatRecTimeSuffix(rec) + '</span>';
-                  } else if (rec.status === "Tugas") {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 border border-sky-300 text-[11px] font-extrabold shrink-0">📋 Tugas' + formatRecTimeSuffix(rec) + '</span>';
-                    cardTint = "border-sky-300 bg-sky-50/30";
-                  } else if (rec.status === "Izin") {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold shrink-0">📄 Izin' + formatRecTimeSuffix(rec) + '</span>';
-                    cardTint = "border-amber-300 bg-amber-50/30";
-                  } else {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold shrink-0">🤒 Sakit' + formatRecTimeSuffix(rec) + '</span>';
-                    cardTint = "border-rose-300 bg-rose-50/30";
-                  }
-                } else {
-                  var pTiming = getScheduleTimingStatus(j, pDate);
-                  if (pTiming.isLate) {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold shrink-0">⚠️ Terlambat / Belum Absen (&gt;' + esc(pTiming.deadlineStr) + ')</span>';
-                    cardTint = "border-rose-300 bg-rose-50/40";
-                  } else if (pTiming.phase === "TOLERANSI") {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold shrink-0">⏰ Masa Toleransi (s.d ' + esc(pTiming.deadlineStr) + ')</span>';
-                    cardTint = "border-amber-300 bg-amber-50/30";
-                  } else {
-                    statusBadge = '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold shrink-0">⏳ Belum Mulai (' + esc(j.jamStr) + ')</span>';
-                    cardTint = "border-slate-200 bg-white";
-                  }
-                }
-
-                pHtml += '<div class="p-3.5 rounded-2xl border ' + cardTint + ' flex items-center justify-between gap-3 shadow-xs">' +
-                  '<button type="button" data-pantau-guru="' + esc(ptk.id) + '" class="flex items-center gap-3 min-w-0 text-left flex-1">' +
-                    '<div class="w-12 h-12 rounded-full bg-emerald-900 text-amber-300 border-2 border-amber-400 font-black text-xs flex items-center justify-center shrink-0 overflow-hidden shadow-xs">' +
-                      (ptk.photo ? '<img src="' + esc(ptk.photo) + '" alt="' + esc(ptk.nama) + '" class="w-full h-full object-cover" />' : getInitials(ptk.nama)) +
-                    '</div>' +
-                    '<div class="min-w-0 flex-1">' +
-                      '<p class="text-[11px] font-bold text-slate-500">Jam ' + esc(j.jamStr) + ' • Kelas ' + esc(j.kelas) + ' (' + esc(j.jtm) + ' JTM)</p>' +
-                      '<p class="text-xs font-black text-slate-900 truncate">' + esc(ptk.nama) + '</p>' +
-                      '<p class="text-xs font-bold text-emerald-800 truncate">' + esc(j.mapel) + (rec && rec.materi && rec.materi !== "-" ? ' • <span class="font-medium text-slate-600">' + esc(rec.materi) + '</span>' : '') + '</p>' +
-                    '</div>' +
-                  '</button>' +
-                  '<div class="flex flex-col items-end gap-1 shrink-0">' +
-                    statusBadge +
-                    '<button type="button" ' + (ptkObj.type === "guru" ? 'data-open-profil-guru="' + esc(ptk.id) + '"' : 'data-open-profil-tendik="' + esc(ptk.id) + '"') + ' class="text-[10px] font-extrabold text-emerald-800 hover:underline">👤 Profil / Foto</button>' +
-                  '</div>' +
-                '</div>';
+                if (!guruMap[j.pengampuId]) guruMap[j.pengampuId] = [];
+                guruMap[j.pengampuId].push(j);
               });
+              var guruIds = Object.keys(guruMap);
+              if (!guruIds.length) {
+                pHtml += '<div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-semibold text-slate-500">Tidak ada data jadwal guru yang cocok dengan filter saat ini.</div>';
+              } else {
+                pHtml += '<div class="grid grid-cols-1 md:grid-cols-2 gap-3">';
+                guruIds.forEach(function (gId) {
+                  var pObj = findPtkById(gId);
+                  var ptk = pObj.data;
+                  var sesList = guruMap[gId];
+                  var rH = 0, rT = 0, rI = 0, rS = 0, rLate = 0, rPend = 0, sumJtm = 0;
+                  sesList.forEach(function (sItem) {
+                    sumJtm += (parseInt(sItem.jtm, 10) || 1);
+                    var rc = getValidGuruAbsRecord(pDate + "_" + sItem.id);
+                    if (rc) {
+                      if (rc.status === "Hadir") rH++;
+                      else if (rc.status === "Tugas") rT++;
+                      else if (rc.status === "Izin") rI++;
+                      else rS++;
+                    } else {
+                      var tm = getScheduleTimingStatus(sItem, pDate);
+                      if (tm.isLate) rLate++;
+                      else rPend++;
+                    }
+                  });
+                  var doneSes = rH + rT + rI + rS;
+                  var pctSes = sesList.length > 0 ? Math.round((doneSes / sesList.length) * 100) : 0;
+                  pHtml += '<div class="p-3.5 rounded-2xl border border-slate-200 bg-white hover:border-emerald-400 shadow-xs space-y-2.5 transition">' +
+                    '<div class="flex items-center justify-between gap-2.5">' +
+                      '<button type="button" data-pantau-guru="' + esc(ptk.id) + '" class="flex items-center gap-2.5 min-w-0 flex-1 text-left">' +
+                        '<div class="w-11 h-11 rounded-full bg-emerald-900 text-amber-300 border-2 border-amber-400 font-black text-xs flex items-center justify-center shrink-0 overflow-hidden">' +
+                          (ptk.photo ? '<img src="' + esc(ptk.photo) + '" alt="' + esc(ptk.nama) + '" class="w-full h-full object-cover" />' : getInitials(ptk.nama)) +
+                        '</div>' +
+                        '<div class="min-w-0 flex-1">' +
+                          '<p class="text-xs font-black text-slate-900 truncate">' + esc(ptk.nama) + '</p>' +
+                          '<p class="text-[10px] font-semibold text-slate-500 truncate">' + sesList.length + ' Pertemuan • ' + sumJtm + ' JTM • Selesai ' + doneSes + '/' + sesList.length + ' (' + pctSes + '%)</p>' +
+                        '</div>' +
+                      '</button>' +
+                      '<button type="button" data-pantau-guru="' + esc(ptk.id) + '" class="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-extrabold shrink-0">Rincian →</button>' +
+                    '</div>' +
+                    '<div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">' +
+                      '<div class="h-full bg-emerald-600 rounded-full" style="width:' + pctSes + '%"></div>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-1 text-[10px] font-extrabold">' +
+                      '<span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900">Hadir: ' + rH + '</span>' +
+                      '<span class="px-2 py-0.5 rounded-md bg-sky-100 text-sky-900">Tugas: ' + rT + '</span>' +
+                      '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900">Izin/Sakit: ' + (rI + rS) + '</span>' +
+                      (rLate > 0 ? '<span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900">⚠️ Terlambat: ' + rLate + '</span>' : '') +
+                      (rPend > 0 ? '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">⏳ Menunggu: ' + rPend + '</span>' : '') +
+                    '</div>' +
+                    '<div class="pt-1.5 border-t border-slate-100 flex flex-wrap gap-1">' +
+                      sesList.map(function (sItem) {
+                        var rc = getValidGuruAbsRecord(pDate + "_" + sItem.id);
+                        var chipCls = rc
+                          ? (rc.status === "Hadir" ? "bg-emerald-50 text-emerald-900 border-emerald-200" : "bg-amber-50 text-amber-900 border-amber-200")
+                          : "bg-slate-50 text-slate-600 border-slate-200";
+                        return '<span class="px-2 py-0.5 rounded-lg border text-[10px] font-bold ' + chipCls + '">Jam ' + esc(sItem.jamKeMulai) + ' • ' + esc(sItem.kelas) + ' (' + esc(sItem.mapel) + ')</span>';
+                      }).join("") +
+                    '</div>' +
+                  '</div>';
+                });
+                pHtml += '</div>';
+              }
+            } else {
+              pHtml += '<div class="space-y-2.5">';
+              if (!filteredSchedules.length) {
+                pHtml += '<div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs font-semibold text-slate-500">Tidak ada jadwal KBM pada hari ' + esc(pDay) + ' yang sesuai dengan filter pilihan.</div>';
+              } else {
+                filteredSchedules.forEach(function (j, idxRow) {
+                  var ptkObj = findPtkById(j.pengampuId);
+                  var ptk = ptkObj.data;
+                  var rec = getValidGuruAbsRecord(pDate + "_" + j.id);
+                  var pTiming = getScheduleTimingStatus(j, pDate);
+
+                  var klsSiswaList = state.siswaList.filter(function (s) { return s.kelas === j.kelas; });
+                  var klsRecorded = 0, klsHadir = 0;
+                  klsSiswaList.forEach(function (st) {
+                    var sv = daySMap[st.id];
+                    if (sv === "H" || sv === "S" || sv === "I" || sv === "A") {
+                      klsRecorded++;
+                      if (sv === "H") klsHadir++;
+                    }
+                  });
+                  var siswaChipText = klsRecorded > 0
+                    ? ("👥 Siswa " + j.kelas + ": " + klsHadir + "/" + klsSiswaList.length + " Hadir")
+                    : ("👥 Siswa " + j.kelas + ": " + klsSiswaList.length + " Terdaftar");
+
+                  var statusBadge = "";
+                  var cardTint = "border-slate-200 bg-white";
+                  var leftBarCls = "bg-slate-300";
+                  if (rec) {
+                    if (rec.status === "Hadir") {
+                      statusBadge = '<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-extrabold shrink-0">✓ Hadir' + formatRecTimeSuffix(rec) + '</span>';
+                      cardTint = "border-emerald-200 bg-emerald-50/20";
+                      leftBarCls = "bg-emerald-600";
+                    } else if (rec.status === "Tugas") {
+                      statusBadge = '<span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 border border-sky-300 text-[11px] font-extrabold shrink-0">📋 Tugas' + formatRecTimeSuffix(rec) + '</span>';
+                      cardTint = "border-sky-300 bg-sky-50/30";
+                      leftBarCls = "bg-sky-600";
+                    } else if (rec.status === "Izin") {
+                      statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold shrink-0">📄 Izin' + formatRecTimeSuffix(rec) + '</span>';
+                      cardTint = "border-amber-300 bg-amber-50/30";
+                      leftBarCls = "bg-amber-500";
+                    } else {
+                      statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold shrink-0">🤒 Sakit' + formatRecTimeSuffix(rec) + '</span>';
+                      cardTint = "border-rose-300 bg-rose-50/30";
+                      leftBarCls = "bg-rose-600";
+                    }
+                  } else {
+                    if (pTiming.isLate) {
+                      statusBadge = '<span class="px-2.5 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[11px] font-extrabold shrink-0">⚠️ Terlambat (&gt;' + esc(pTiming.deadlineStr) + ')</span>';
+                      cardTint = "border-rose-300 bg-rose-50/35";
+                      leftBarCls = "bg-rose-500";
+                    } else if (pTiming.phase === "TOLERANSI") {
+                      statusBadge = '<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold shrink-0">⏰ Toleransi (s.d ' + esc(pTiming.deadlineStr) + ')</span>';
+                      cardTint = "border-amber-300 bg-amber-50/30";
+                      leftBarCls = "bg-amber-400";
+                    } else {
+                      statusBadge = '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold shrink-0">⏳ Belum Mulai (' + esc(j.jamStr) + ')</span>';
+                      cardTint = "border-slate-200 bg-white";
+                      leftBarCls = "bg-slate-300";
+                    }
+                  }
+
+                  var endJamKe = (parseInt(j.jamKeMulai, 10) || 1) + (parseInt(j.jtm, 10) || 1) - 1;
+                  var jamKeLabel = endJamKe > (parseInt(j.jamKeMulai, 10) || 1)
+                    ? ("Jam Ke-" + j.jamKeMulai + " s.d. " + endJamKe)
+                    : ("Jam Ke-" + j.jamKeMulai);
+
+                  pHtml += '<div class="relative overflow-hidden p-3.5 pl-4 rounded-2xl border ' + cardTint + ' hover:border-emerald-400 transition shadow-xs">' +
+                    '<div class="absolute left-0 top-0 bottom-0 w-1.5 ' + leftBarCls + '"></div>' +
+                    '<div class="flex flex-wrap items-start justify-between gap-3">' +
+                      '<button type="button" data-pantau-guru="' + esc(ptk.id) + '" class="flex items-start gap-3 min-w-0 text-left flex-1">' +
+                        '<div class="relative shrink-0">' +
+                          '<div class="w-12 h-12 rounded-2xl bg-emerald-900 text-amber-300 border-2 border-amber-400 font-black text-xs flex items-center justify-center overflow-hidden shadow-xs">' +
+                            (ptk.photo ? '<img src="' + esc(ptk.photo) + '" alt="' + esc(ptk.nama) + '" class="w-full h-full object-cover" />' : getInitials(ptk.nama)) +
+                          '</div>' +
+                          '<span class="absolute -top-1.5 -left-1.5 px-1.5 py-0.2 rounded-md bg-slate-900 text-white text-[9px] font-black">' + (idxRow + 1) + '</span>' +
+                        '</div>' +
+                        '<div class="min-w-0 flex-1 space-y-1">' +
+                          '<div class="flex flex-wrap items-center gap-1.5">' +
+                            '<span class="px-2 py-0.5 rounded-md bg-emerald-950 text-amber-300 text-[10px] font-black">Kelas ' + esc(j.kelas) + '</span>' +
+                            '<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-extrabold">' + esc(jamKeLabel) + ' • ' + esc(j.jamStr) + '</span>' +
+                            '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-950 text-[10px] font-extrabold">' + esc(j.jtm) + ' JTM</span>' +
+                          '</div>' +
+                          '<p class="text-xs sm:text-sm font-black text-slate-900 truncate">' + esc(ptk.nama) + ' <span class="text-[10px] font-semibold text-slate-400">(' + esc(ptk.nip || "-") + ')</span></p>' +
+                          '<p class="text-xs font-extrabold text-emerald-800">' + esc(j.mapel) + '</p>' +
+                          (rec && rec.materi && rec.materi !== "-"
+                            ? '<p class="text-[11px] font-medium text-slate-700 bg-white/90 border border-slate-200 rounded-xl px-2.5 py-1">📖 Materi: <b>' + esc(rec.materi) + '</b>' + (rec.catatan && rec.catatan !== "-" ? ' • Ket: ' + esc(rec.catatan) : '') + '</p>'
+                            : '') +
+                          '<div class="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] font-bold text-slate-600">' +
+                            '<span class="px-2 py-0.5 rounded-lg bg-teal-50 text-teal-900 border border-teal-200">' + esc(siswaChipText) + '</span>' +
+                            '<span>Batas Absen: <b>' + esc(pTiming.deadlineStr) + ' WIB</b></span>' +
+                          '</div>' +
+                        '</div>' +
+                      '</button>' +
+                      '<div class="flex flex-col items-end gap-1.5 shrink-0">' +
+                        statusBadge +
+                        '<div class="flex items-center gap-1.5">' +
+                          '<button type="button" data-jump-presensi-siswa="' + esc(j.kelas) + '" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-[10px] font-extrabold">👥 Siswa ' + esc(j.kelas) + '</button>' +
+                          '<button type="button" ' + (ptkObj.type === "guru" ? 'data-open-profil-guru="' + esc(ptk.id) + '"' : 'data-open-profil-tendik="' + esc(ptk.id) + '"') + ' class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-extrabold">👤 Profil</button>' +
+                        '</div>' +
+                      '</div>' +
+                    '</div>' +
+                  '</div>';
+                });
+              }
+              pHtml += '</div>';
             }
-            pHtml += '</div>';
           } else {
-            var daySMap = state.absensiSiswa[pDate] || {};
-            var pantauRombels = pScope.rombels;
             var selPKelas = uiState.pantauKelas || "ALL";
             if (selPKelas !== "ALL" && pantauRombels.indexOf(selPKelas) === -1) {
               selPKelas = "ALL";
@@ -13917,39 +14189,56 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '</select>' +
               (selPKelas !== "ALL"
                 ? '<button type="button" data-pantau-kelas="ALL" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold">← Semua Kelas</button>'
-                : '<span class="text-[11px] font-bold text-emerald-800 px-1">Ketuk kelas untuk lihat foto siswa</span>') +
+                : '<span class="text-[11px] font-bold text-emerald-800 px-1">Ketuk kelas untuk lihat rincian & foto siswa</span>') +
             '</div>';
 
             if (selPKelas === "ALL") {
-              pHtml += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">';
+              pHtml += '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">';
               pantauRombels.forEach(function (r) {
                 var clsSiswa = state.siswaList.filter(function (s) { return s.kelas === r; });
-                var h = 0, s = 0, i = 0, a = 0;
+                var h = 0, s = 0, i = 0, a = 0, recordedCnt = 0;
                 clsSiswa.forEach(function (st) {
-                  var val = daySMap[st.id] || "H";
+                  var rawVal = daySMap[st.id];
+                  if (rawVal === "H" || rawVal === "S" || rawVal === "I" || rawVal === "A") recordedCnt++;
+                  var val = rawVal || "H";
                   if (val === "H") h++;
                   else if (val === "S") s++;
                   else if (val === "I") i++;
                   else if (val === "A") a++;
                 });
-                var rSessionsAll = pScope.allSessions.filter(function (j) { return j.kelas === r; });
-                var jtmBadge = pScope.isRestricted
-                  ? (pScope.waliKelas === r
-                      ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-extrabold">Wali Kelas</span>'
-                      : (rSessionsAll.length ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[9px] font-extrabold">' + rSessionsAll.map(function (x) { return x.hari; }).filter(function (v, idx, arr) { return arr.indexOf(v) === idx; }).join(", ") + '</span>' : ''))
-                  : '';
-                pHtml += '<button type="button" data-pantau-kelas="' + r + '" class="w-full text-left p-3 rounded-2xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 bg-white flex items-center justify-between transition">' +
-                  '<div>' +
-                    '<p class="text-xs font-black text-slate-900">Kelas ' + r + jtmBadge + ' <span class="text-[10px] font-bold text-emerald-700 ml-1">Lihat Foto →</span></p>' +
-                    '<p class="text-[11px] text-slate-500 font-semibold">' + clsSiswa.length + ' Siswa</p>' +
+                var pctH = clsSiswa.length > 0 ? Math.round((h / clsSiswa.length) * 100) : 0;
+                var waliObj = (state.guruList || []).find(function (g) { return String(g.waliKelas || "").trim() === r; });
+                var waliName = waliObj ? waliObj.nama : "-";
+                var rSessionsToday = daySchedules.filter(function (j) { return j.kelas === r; });
+                var rDoneToday = rSessionsToday.filter(function (j) { return Boolean(getValidGuruAbsRecord(pDate + "_" + j.id)); }).length;
+
+                pHtml += '<div class="p-3.5 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white shadow-xs space-y-2 transition">' +
+                  '<div class="flex items-start justify-between gap-2">' +
+                    '<button type="button" data-pantau-kelas="' + r + '" class="text-left min-w-0 flex-1">' +
+                      '<div class="flex items-center gap-1.5">' +
+                        '<span class="px-2 py-0.5 rounded-lg bg-emerald-900 text-amber-300 text-xs font-black">Kelas ' + r + '</span>' +
+                        '<span class="px-2 py-0.5 rounded-lg ' + (recordedCnt > 0 ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600') + ' text-[10px] font-extrabold">' +
+                          (recordedCnt > 0 ? (pctH + '% Hadir') : 'Default Hadir') +
+                        '</span>' +
+                      '</div>' +
+                      '<p class="text-[11px] text-slate-700 font-bold truncate mt-1">Wali: ' + esc(waliName) + '</p>' +
+                      '<p class="text-[10px] text-slate-500 font-semibold">' + clsSiswa.length + ' Siswa • KBM Hari Ini: ' + rDoneToday + '/' + rSessionsToday.length + ' Sesi</p>' +
+                    '</button>' +
+                    '<div class="flex flex-col gap-1 shrink-0">' +
+                      '<button type="button" data-pantau-kelas="' + r + '" class="px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[10px] font-extrabold">👁 Detail</button>' +
+                      '<button type="button" data-jump-presensi-siswa="' + r + '" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[10px] font-extrabold">✏️ Absen</button>' +
+                    '</div>' +
                   '</div>' +
-                  '<div class="flex gap-2 text-[11px] font-extrabold">' +
-                    '<span class="text-emerald-800">H:' + h + '</span>' +
-                    '<span class="text-amber-700">S:' + s + '</span>' +
-                    '<span class="text-sky-700">I:' + i + '</span>' +
-                    '<span class="text-rose-700">A:' + a + '</span>' +
+                  '<div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">' +
+                    '<div class="h-full bg-emerald-600 rounded-full" style="width:' + pctH + '%"></div>' +
                   '</div>' +
-                '</button>';
+                  '<div class="grid grid-cols-4 gap-1 text-center text-[10px] font-extrabold">' +
+                    '<span class="py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">H: ' + h + '</span>' +
+                    '<span class="py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">S: ' + s + '</span>' +
+                    '<span class="py-0.5 rounded bg-sky-50 text-sky-900 border border-sky-200">I: ' + i + '</span>' +
+                    '<span class="py-0.5 rounded bg-rose-50 text-rose-900 border border-rose-200">A: ' + a + '</span>' +
+                  '</div>' +
+                '</div>';
               });
               pHtml += '</div>';
             } else {
@@ -13962,21 +14251,23 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 else if (val === "I") cI++;
                 else if (val === "A") cA++;
               });
+              var waliClsObj = (state.guruList || []).find(function (g) { return String(g.waliKelas || "").trim() === selPKelas; });
 
-              pHtml += '<div class="p-3 rounded-2xl bg-emerald-900 text-white flex flex-wrap items-center justify-between gap-2">' +
+              pHtml += '<div class="p-3.5 rounded-2xl bg-emerald-900 text-white flex flex-wrap items-center justify-between gap-2">' +
                 '<div>' +
-                  '<p class="text-xs font-black">Kelas ' + esc(selPKelas) + ' (' + clsStudents.length + ' Siswa)</p>' +
+                  '<p class="text-xs sm:text-sm font-black">Kelas ' + esc(selPKelas) + ' (' + clsStudents.length + ' Siswa) • Wali: ' + esc(waliClsObj ? waliClsObj.nama : "-") + '</p>' +
                   '<p class="text-[10px] text-emerald-200">Tanggal: ' + esc(pDate) + ' • Ketuk siswa untuk profil/foto</p>' +
                 '</div>' +
-                '<div class="flex gap-2 text-xs font-extrabold">' +
+                '<div class="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">' +
                   '<span class="px-2 py-0.5 rounded-lg bg-emerald-700">Hadir: ' + cH + '</span>' +
                   '<span class="px-2 py-0.5 rounded-lg bg-amber-600">Sakit: ' + cS + '</span>' +
                   '<span class="px-2 py-0.5 rounded-lg bg-sky-600">Izin: ' + cI + '</span>' +
                   '<span class="px-2 py-0.5 rounded-lg bg-rose-600">Alpa: ' + cA + '</span>' +
+                  '<button type="button" data-jump-presensi-siswa="' + esc(selPKelas) + '" class="px-2.5 py-1 rounded-lg bg-amber-400 text-emerald-950 text-[11px] font-extrabold">✏️ Input Absen</button>' +
                 '</div>' +
               '</div>';
 
-              pHtml += '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">';
+              pHtml += '<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">';
               clsStudents.forEach(function (st, idx) {
                 var code = daySMap[st.id] || "H";
                 var statusLabel = code === "H" ? "✓ Hadir" : (code === "S" ? "🤒 Sakit" : (code === "I" ? "📄 Izin" : "✖ Alpa"));
@@ -17606,6 +17897,20 @@ function openF4Preview(reportType) {
           return;
         }
 
+        var pantauStatusBtn = target.closest("[data-pantau-status]");
+        if (pantauStatusBtn) {
+          uiState.pantauStatusFilter = pantauStatusBtn.getAttribute("data-pantau-status") || "ALL";
+          renderModalContent("pantauAbsen");
+          return;
+        }
+
+        var pantauViewBtn = target.closest("[data-pantau-view]");
+        if (pantauViewBtn) {
+          uiState.pantauViewMode = pantauViewBtn.getAttribute("data-pantau-view") || "KARTU";
+          renderModalContent("pantauAbsen");
+          return;
+        }
+
         var guruFiltBtn = target.closest("[data-master-guru-filter]");
         if (guruFiltBtn) {
           uiState.masterGuruFilter = guruFiltBtn.getAttribute("data-master-guru-filter") || "ALL";
@@ -17847,6 +18152,12 @@ function openF4Preview(reportType) {
             var activeObj = findPtkById(state.activePtkId);
             if (activeObj.type === "guru") openProfilGuruModal(activeObj.data.id);
             else openProfilTendikModal(activeObj.data.id);
+          } else if (act === "reset-pantau-filter") {
+            uiState.pantauGuruFilter = "ALL";
+            uiState.pantauKelasFilterGuru = "ALL";
+            uiState.pantauStatusFilter = "ALL";
+            uiState.pantauSearch = "";
+            renderModalContent("pantauAbsen");
           } else if (act === "sync-cloud" || act === "push-cloud") {
             var syncRes = flushSyncQueue(true);
             var hasAny = syncRes.fullOk || syncRes.sentNow > 0;
@@ -18445,6 +18756,12 @@ function openF4Preview(reportType) {
           renderModalContent("pantauAbsen");
         } else if (t.id === "selectPantauGuru") {
           uiState.pantauGuruFilter = t.value;
+          renderModalContent("pantauAbsen");
+        } else if (t.id === "selectPantauKelasGuru") {
+          uiState.pantauKelasFilterGuru = t.value;
+          renderModalContent("pantauAbsen");
+        } else if (t.id === "inputPantauSearch") {
+          uiState.pantauSearch = t.value || "";
           renderModalContent("pantauAbsen");
         } else if (t.id === "selectRdmKelas") {
           uiState.rdmKelas = t.value;
