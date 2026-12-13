@@ -10755,6 +10755,149 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         }
       };
 
+
+      function buildJadwalDiagnosticReport(pDateIso) {
+        var effDate = pDateIso || getTodayISO();
+        var effDay = getDayNameIndo(effDate);
+        var list = Array.isArray(state.jadwalList) ? state.jadwalList : [];
+        var perDay = {};
+        HARI_LIST.forEach(function (h) {
+          perDay[h] = { blocks: 0, jtm: 0, done: 0 };
+        });
+        var perKelas = {};
+        ROMBEL_LIST.forEach(function (k) {
+          perKelas[k] = { blocks: 0, jtm: 0 };
+        });
+        var totalJtmAll = 0;
+        list.forEach(function (j) {
+          var h = String(j.hari || "").trim();
+          var k = String(j.kelas || "").trim().toUpperCase();
+          var jtmV = parseInt(j.jtm, 10) || 0;
+          totalJtmAll += jtmV;
+          if (perDay[h]) {
+            perDay[h].blocks++;
+            perDay[h].jtm += jtmV;
+            if (h === effDay && getValidGuruAbsRecord(effDate + "_" + j.id)) {
+              perDay[h].done++;
+            }
+          }
+          if (perKelas[k]) {
+            perKelas[k].blocks++;
+            perKelas[k].jtm += jtmV;
+          }
+        });
+
+        var dayTodayStats = perDay[effDay] || { blocks: 0, jtm: 0, done: 0 };
+        var actObj = findPtkById(state.activePtkId);
+        var actData = (actObj && actObj.data) ? actObj.data : {};
+        var isFull = isKepalaOrWakakur(actData);
+        var myTodayBlocks = list.filter(function (j) {
+          return j.hari === effDay && j.pengampuId === state.activePtkId;
+        }).length;
+
+        var rawSaved = null;
+        try { rawSaved = localStorage.getItem(STORAGE_KEY); } catch (eLs) {}
+        var lsBytes = rawSaved ? rawSaved.length : 0;
+        var sm = state.syncMeta || {};
+
+        return {
+          dateIso: effDate,
+          dayName: effDay,
+          activePtkId: state.activePtkId,
+          activePtkName: actData.nama || "-",
+          isFullOverviewRole: isFull,
+          totalBlocksAllDays: list.length,
+          totalJtmAllDays: totalJtmAll,
+          todayBlocksAll: dayTodayStats.blocks,
+          todayBlocksMine: myTodayBlocks,
+          todayDoneAll: dayTodayStats.done,
+          perDay: perDay,
+          perKelas: perKelas,
+          jadwalRevision: state.jadwalRevision || "-",
+          jadwalUpdatedAt: Number(state.jadwalUpdatedAt || 0),
+          lastMasterUpdatedAt: Number(state.lastMasterUpdatedAt || 0),
+          gasUrl: (state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL,
+          lastSyncAt: sm.lastSyncAt || "-",
+          lastSyncStatus: sm.lastSyncStatus || "Siap",
+          lastError: sm.lastError || "-",
+          pendingQueue: getPendingSyncCount(),
+          lsChars: lsBytes
+        };
+      }
+
+      function renderJadwalDiagPanelHtml(pDateIso) {
+        var r = buildJadwalDiagnosticReport(pDateIso);
+        var fmtTs = function (ts) {
+          if (!ts) return "-";
+          try {
+            return new Date(ts).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+          } catch (eT) {
+            return String(ts);
+          }
+        };
+        var summaryTxt = [
+          "MIN4 Jadwal Diag (" + r.dayName + " " + r.dateIso + ")",
+          "Akun: " + r.activePtkName + " (" + r.activePtkId + ", FullOverview=" + r.isFullOverviewRole + ")",
+          "Total Mingguan: " + r.totalBlocksAllDays + " Blok / " + r.totalJtmAllDays + " JTM",
+          "Hari Ini (" + r.dayName + "): " + r.todayBlocksAll + " Blok (Akun ini: " + r.todayBlocksMine + ")",
+          "Per Hari: " + HARI_LIST.map(function (h) { return h + "=" + r.perDay[h].blocks + "b(" + r.perDay[h].jtm + "jtm)"; }).join(", "),
+          "Sync: " + r.lastSyncStatus + " @ " + r.lastSyncAt + " | Pending=" + r.pendingQueue,
+          "JadwalTs=" + fmtTs(r.jadwalUpdatedAt) + " | MasterTs=" + fmtTs(r.lastMasterUpdatedAt)
+        ].join("\n");
+
+        return '<div class="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50/90 via-white to-emerald-50/60 p-3.5 space-y-3 shadow-xs">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div>' +
+              '<p class="text-xs font-black text-indigo-950">🩺 Diagnostik Selisih Jadwal KBM Antarperangkat (HP vs Laptop)</p>' +
+              '<p class="text-[10px] font-semibold text-slate-600">Bandingkan angka per hari, timestamp perubahan jadwal, & status sinkronisasi GAS di HP dan Laptop</p>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center gap-1.5">' +
+              '<button type="button" data-action="copy-jadwal-diag" data-diag-text="' + esc(summaryTxt) + '" class="px-2.5 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-900 text-white text-[10px] font-extrabold">📋 Salin Ringkasan Diag</button>' +
+              '<button type="button" data-action="force-pull-cloud" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[10px] font-extrabold">⬇ Tarik Paksa Cloud</button>' +
+              '<button type="button" data-action="sync-cloud" class="px-2.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[10px] font-extrabold">☁ Sync Sekarang</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
+            '<div class="rounded-xl bg-white border border-slate-200 p-2">' +
+              '<p class="text-[9px] font-extrabold uppercase text-slate-500">Total Blok (Sen–Jum)</p>' +
+              '<p class="text-sm font-black text-slate-900 mt-0.5">' + r.totalBlocksAllDays + ' <span class="text-[10px] font-bold text-emerald-800">(' + r.totalJtmAllDays + ' JTM)</span></p>' +
+            '</div>' +
+            '<div class="rounded-xl bg-white border border-slate-200 p-2">' +
+              '<p class="text-[9px] font-extrabold uppercase text-slate-500">Blok Hari Ini (' + esc(r.dayName) + ')</p>' +
+              '<p class="text-sm font-black text-indigo-950 mt-0.5">' + r.todayBlocksAll + ' <span class="text-[10px] font-bold text-slate-500">/ Akun: ' + r.todayBlocksMine + '</span></p>' +
+            '</div>' +
+            '<div class="rounded-xl bg-white border border-slate-200 p-2">' +
+              '<p class="text-[9px] font-extrabold uppercase text-slate-500">Status Sync Terakhir</p>' +
+              '<p class="text-[11px] font-black text-emerald-900 truncate mt-0.5">' + esc(r.lastSyncStatus) + '</p>' +
+              '<p class="text-[9px] text-slate-500 truncate">' + esc(r.lastSyncAt) + '</p>' +
+            '</div>' +
+            '<div class="rounded-xl bg-white border border-slate-200 p-2">' +
+              '<p class="text-[9px] font-extrabold uppercase text-slate-500">Update Jadwal Lokal</p>' +
+              '<p class="text-[10px] font-black text-slate-800 truncate mt-0.5">' + esc(fmtTs(r.jadwalUpdatedAt)) + '</p>' +
+              '<p class="text-[9px] text-slate-500">Antrean: ' + r.pendingQueue + ' • Memori: ' + Math.round(r.lsChars / 1024) + ' KB</p>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="grid grid-cols-5 gap-1.5 text-center">' +
+            HARI_LIST.map(function (h) {
+              var pd = r.perDay[h] || { blocks: 0, jtm: 0 };
+              var isCurDay = (h === r.dayName);
+              return '<div class="rounded-xl border p-2 ' + (isCurDay ? 'bg-emerald-900 text-white border-emerald-800' : 'bg-white text-slate-800 border-slate-200') + '">' +
+                '<p class="text-[10px] font-black uppercase ' + (isCurDay ? 'text-amber-300' : 'text-slate-600') + '">' + esc(h) + '</p>' +
+                '<p class="text-xs font-black mt-0.5">' + pd.blocks + ' Blok</p>' +
+                '<p class="text-[9px] font-semibold ' + (isCurDay ? 'text-emerald-100' : 'text-slate-500') + '">' + pd.jtm + ' JTM</p>' +
+              '</div>';
+            }).join("") +
+          '</div>' +
+
+          '<div class="text-[10px] font-semibold text-slate-600 bg-white/90 rounded-xl px-3 py-1.5 border border-slate-200 flex flex-wrap items-center justify-between gap-1">' +
+            '<span class="truncate">Endpoint GAS: <b class="font-mono text-slate-800">' + esc(r.gasUrl) + '</b></span>' +
+            '<span>Revisi: <b>' + esc(r.jadwalRevision) + '</b></span>' +
+          '</div>' +
+        '</div>';
+      }
+
       function getActiveKaldikStatus() {
         var st = (state && state.settings) || {};
         var todayIso = getTodayISO();
@@ -13459,7 +13602,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var totalAllJtm = 0;
           allItems.forEach(function (j) { totalAllJtm += (parseInt(j.jtm, 10) || 0); });
 
-          var allHtml = '' +
+          var allHtml = renderJadwalDiagPanelHtml(getTodayISO()) +
             '<div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/90 p-3 rounded-2xl border border-emerald-200">' +
               '<div>' +
                 '<p class="text-xs font-black text-emerald-950">Kelola Jadwal Semester Genap / KBM</p>' +
@@ -18158,6 +18301,19 @@ function openF4Preview(reportType) {
             uiState.pantauStatusFilter = "ALL";
             uiState.pantauSearch = "";
             renderModalContent("pantauAbsen");
+          } else if (act === "copy-jadwal-diag") {
+            var diagRaw = actionBtn.getAttribute("data-diag-text") || "";
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(diagRaw).then(function () {
+                showToast("Ringkasan diagnostik jadwal disalin ke clipboard.", "success");
+              }).catch(function () {
+                showToast("Siap disalin: " + diagRaw.slice(0, 90), "info");
+              });
+            } else {
+              showToast("Diagnostik siap diperiksa pada panel di atas.", "info");
+            }
+          } else if (act === "force-pull-cloud") {
+            syncFromCloud({ silent: false, forceReplaceFromCloud: true });
           } else if (act === "sync-cloud" || act === "push-cloud") {
             var syncRes = flushSyncQueue(true);
             var hasAny = syncRes.fullOk || syncRes.sentNow > 0;
