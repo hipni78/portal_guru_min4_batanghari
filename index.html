@@ -10850,6 +10850,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         { value: "GURU_KELAS", label: "Group Guru Kelas" },
         { value: "GURU_MAPEL", label: "Group Guru Mapel" },
         { value: "SEMUA_GURU", label: "Group Semua Guru" },
+        { value: "GROUP_MIN4", label: "Group WA MIN 4" },
         { value: "TENDIK", label: "Tendik" },
         { value: "SISWA_WALI_MURID", label: "Group Siswa dan Wali Murid" }
       ];
@@ -10892,6 +10893,20 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
               hasWa: Boolean(wNum)
             };
           });
+        }
+        if (grp === "GROUP_MIN4") {
+          var grpList = [];
+          (state.guruList || []).forEach(function (g) {
+            if (!g || !g.nama) return;
+            var wG = normalizeWaNumber(g.noWa || getSeedWaById(g.id));
+            grpList.push({ id: g.id, nama: g.nama, nip: g.nip || "-", jabatan: g.jabatan || "Guru", wa: wG, hasWa: Boolean(wG) });
+          });
+          (state.tendikList || []).forEach(function (t) {
+            if (!t || !t.nama) return;
+            var wT = normalizeWaNumber(t.noWa || getSeedWaById(t.id));
+            grpList.push({ id: t.id, nama: t.nama + " (Tendik/PLO)", nip: t.nip || "-", jabatan: t.jabatan || "Tendik", wa: wT, hasWa: Boolean(wT) });
+          });
+          return grpList;
         }
         if (grp === "SEMUA_GURU") {
           return (state.guruList || []).filter(function (g) { return g && g.nama; }).map(function (g) {
@@ -14780,7 +14795,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   "<select name=\"targetKelompok\" id=\"selectTargetKelompokWa\" class=\"w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-extrabold\">" +
                     "<option value=\"GURU_KELAS\"" + (activeKelompok === "GURU_KELAS" ? " selected" : "") + ">Group Guru Kelas (" + kelasRecip.length + ")</option>" +
                     "<option value=\"GURU_MAPEL\"" + (activeKelompok === "GURU_MAPEL" ? " selected" : "") + ">Group Guru Mapel (" + mapelRecip.length + ")</option>" +
-                    "<option value=\"SEMUA_GURU\"" + (activeKelompok === "SEMUA_GURU" ? " selected" : "") + ">Group Semua Guru (" + semuaGuruRecip.length + ")</option>" +
+                    "<option value=\"SEMUA_GURU\"" + (activeKelompok === "SEMUA_GURU" ? " selected" : "") + ">Group Semua Guru (" + semuaGuruRecip.length + ")</option>" +"<option value=\"GROUP_MIN4\"" + (activeKelompok === "GROUP_MIN4" ? " selected" : "") + ">💬 Group WA MIN 4 (" + (kelasRecip.length + mapelRecip.length === 0 ? "30" : ((state.guruList ? state.guruList.length : 0) + (state.tendikList ? state.tendikList.length : 0))) + ")</option>" +
                     "<option value=\"TENDIK\"" + (activeKelompok === "TENDIK" ? " selected" : "") + ">Tendik (" + tendikRecip.length + ")</option>" +
                     "<option value=\"SISWA_WALI_MURID\"" + (activeKelompok === "SISWA_WALI_MURID" ? " selected" : "") + ">Group Siswa dan Wali Murid (" + siswaWaliRecip.length + ")</option>" +
                   "</select>" +
@@ -14833,7 +14848,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                       (it.lastSentAt? ("<div class=\"mt-1.5 p-2 rounded-xl bg-emerald-50/80 border border-emerald-200/80 space-y-1\">" +"<p class=\"text-[10px] font-bold text-green-900\">Terkirim terakhir: " + esc(it.lastSentAt) + " (" + esc(it.lastSentCount || 0) + " penerima)</p>" +(Array.isArray(it.lastSentNames) && it.lastSentNames.length? ("<p class=\"text-[10px] font-semibold text-emerald-950\"><span class=\"font-extrabold\">Masuk hitungan (" + it.lastSentNames.length + "):</span> " + esc(it.lastSentNames.join(", ")) + "</p>"): "<p class=\"text-[10px] font-semibold text-slate-600\"><span class=\"font-extrabold\">Masuk hitungan (0):</span> -</p>") +(Array.isArray(it.lastMissingWaNames) && it.lastMissingWaNames.length? ("<p class=\"text-[10px] font-semibold text-rose-800\"><span class=\"font-extrabold\">Belum punya No. WA (" + it.lastMissingWaNames.length + "):</span> " + esc(it.lastMissingWaNames.join(", ")) + "</p>"): "") +"</div>"): "") +
                     "</div>" +
                     "<div class=\"flex flex-col gap-1.5 shrink-0\">" +
-                      "<button type=\"button\" data-send-pgm-now=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-[11px] font-extrabold\">📤 Kirim Sekarang</button>" +
+                      "<button type=\"button\" data-send-pgm-now=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-[11px] font-extrabold\">📤 Kirim Sekarang</button>" +"<button type=\"button\" data-send-group-min4=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-emerald-900 hover:bg-emerald-950 text-amber-200 text-[11px] font-extrabold\">💬 Group MIN 4</button>" +
                       "<button type=\"button\" data-copy-pgm-wa=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-extrabold\">📋 Salin Teks WA</button>" +
                       "<button type=\"button\" data-delete-pgm-wa=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-extrabold\">🗑 Hapus</button>" +
                     "</div>" +
@@ -17280,6 +17295,23 @@ function openF4Preview(reportType) {
             }
           }
           openModal(mId);
+          return;
+        }
+
+        var sendGrpMin4Btn = target.closest("[data-send-group-min4]");
+        if (sendGrpMin4Btn) {
+          var pgmIdGrp = sendGrpMin4Btn.getAttribute("data-send-group-min4");
+          var foundGrpPgm = (state.pengumumanList || []).find(function (x) { return x.id === pgmIdGrp; });
+          if (foundGrpPgm) {
+            var grpClone = Object.assign({}, foundGrpPgm, { targetKelompok: "GROUP_MIN4" });
+            dispatchPengumumanToWa(grpClone, { auto: false, silent: false, groupMin4: true });
+            foundGrpPgm.lastSentAt = grpClone.lastSentAt;
+            foundGrpPgm.lastSentCount = grpClone.lastSentCount;
+            foundGrpPgm.lastSentNames = grpClone.lastSentNames;
+            foundGrpPgm.lastMissingWaNames = grpClone.lastMissingWaNames;
+            saveState();
+            renderModalContent("pengumumanWa");
+          }
           return;
         }
 
