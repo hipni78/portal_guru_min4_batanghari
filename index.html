@@ -9606,7 +9606,7 @@
           return cur;
         }
 
-        fetch(pullUrl, { method: "GET", cache: "no-store" })
+        return fetch(pullUrl, { method: "GET", cache: "no-store" })
           .then(function (r) { return r.text(); })
           .then(function (txt) {
             var parsed = null;
@@ -17070,7 +17070,13 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           state.activePtkId = nextId;
           saveState();
           renderDashboard();
+          refreshMainMenuCardsByRole();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
+          if (typeof syncFromCloud === "function") {
+            setTimeout(function () {
+              try { syncFromCloud({ silent: true }); } catch (eSyncPtk) {}
+            }, 80);
+          }
         } else if (t.id === "inputPresensiDate") {
           var rawPrDt = t.value || getTodayISO();
           if (!isKbmDayIso(rawPrDt)) {
@@ -18906,7 +18912,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
       });
 
-            // Fallback safety check for menu cards & dashboard schedule
+            // Fallback safety check for menu cards & dashboard schedule + auto-sync cloud
       try {
         if (typeof renderHomeToday === "function") {
           renderHomeToday();
@@ -18914,6 +18920,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (typeof refreshMainMenuCardsByRole === "function") {
           refreshMainMenuCardsByRole();
           setTimeout(refreshMainMenuCardsByRole, 120);
+        }
+        if (typeof syncFromCloud === "function") {
+          setTimeout(function () {
+            try { syncFromCloud({ silent: true }); } catch (eAutoPull) {}
+          }, 450);
         }
       } catch (errInit) {
         console.error("Init fallback error:", errInit);
