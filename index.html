@@ -15156,8 +15156,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   '</div>' +
                   '<div>' +
                     '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">5. Tindak Lanjut / Catatan Khusus untuk Kamad & Waka Kurikulum</label>' +
-                    '<textarea id="inputPiketFormTindakLanjut" rows="2" placeholder="Tuliskan tindak lanjut, koordinasi wali kelas/orang tua, atau catatan penting hari ini..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold"></textarea>' +
-                    '<script>(function(){var el=document.getElementById("inputPiketFormTindakLanjut");if(el)el.value=' + JSON.stringify(valTindakLanjut) + ';})();<\/script>' +
+                    '<textarea id="inputPiketFormTindakLanjut" rows="2" placeholder="Tuliskan tindak lanjut, koordinasi wali kelas/orang tua, atau catatan penting hari ini..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold">' + esc(valTindakLanjut) + '</textarea>' +
                   '</div>' +
                   '<div class="flex flex-wrap items-center justify-between gap-2 pt-1">' +
                     '<span class="text-[11px] font-semibold text-slate-500">' + (curCat.updatedAt ? ("Terakhir disimpan: " + esc(curCat.updatedAt)) : "Belum ada catatan harian tersimpan untuk tanggal ini") + '</span>' +
@@ -18024,6 +18023,10 @@ function openF4Preview(reportType) {
             uiState.siswaDate = dtVal;
 
             enqueueSyncEvent("pengganti_guru", state.penggantiJadwal[subKey], true);
+            saveState();
+            renderDashboard();
+            renderModalContent("piketGuru");
+            showToast("Pengganti " + penggantiPtk.nama + " diterapkan untuk Kelas " + jObj.kelas + " (" + jObj.mapel + ") • " + autoCnt + " siswa otomatis terisi Hadir.", "success");
           } else if (act === "simpan-catatan-piket") {
             var pDateElC = document.getElementById("inputPiketDate");
             var dtCat = (pDateElC && pDateElC.value) || uiState.piketDate || getTodayISO();
@@ -18070,11 +18073,6 @@ function openF4Preview(reportType) {
               saveState();
               renderModalContent("piketGuru");
               showToast("Catatan harian guru piket tanggal " + dtHapus + " dihapus.", "success");
-            }
-            saveState();
-            renderDashboard();
-            renderModalContent("piketGuru");
-            showToast("Pengganti " + penggantiPtk.nama + " diterapkan untuk Kelas " + jObj.kelas + " (" + jObj.mapel + ") • " + autoCnt + " siswa otomatis terisi Hadir.", "success");
           } else if (act === "siswa-semua-hadir") {
             var sDt = uiState.siswaDate || getTodayISO();
             if (!state.absensiSiswa[sDt]) state.absensiSiswa[sDt] = {};
