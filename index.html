@@ -10978,7 +10978,132 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         );
       }
 
-      function buildFormattedWaAnnouncementText(pgmObj) {
+            function formatJadwalRowsForTeacherWa_(ptkObj, targetKelompok) {
+        var list = Array.isArray(state.jadwalList) ? state.jadwalList : [];
+        var pId = String((ptkObj && ptkObj.id) || "").trim();
+        var pNama = String((ptkObj && ptkObj.nama) || "").trim().toLowerCase();
+        var waliKls = String((ptkObj && ptkObj.waliKelas) || "").trim().toUpperCase();
+
+        var guruMap = {};
+        (state.guruList || []).forEach(function (g) {
+          if (g && g.id) guruMap[String(g.id).trim()] = g.nama || g.id;
+        });
+        (state.tendikList || []).forEach(function (t) {
+          if (t && t.id) guruMap[String(t.id).trim()] = t.nama || t.id;
+        });
+
+        var matched = [];
+        if (targetKelompok === "GURU_KELAS" && waliKls) {
+          matched = list.filter(function (j) {
+            return j && String(j.kelas || "").trim().toUpperCase() === waliKls;
+          });
+        } else {
+          matched = list.filter(function (j) {
+            if (!j) return false;
+            var jId = String(j.pengampuId || "").trim();
+            var jGuruNama = String(guruMap[jId] || j.guruNama || "").trim().toLowerCase();
+            return (pId && jId === pId) || (pNama && jGuruNama === pNama);
+          });
+        }
+
+        var dayOrder = { "Senin": 1, "Selasa": 2, "Rabu": 3, "Kamis": 4, "Jumat": 5 };
+        matched.sort(function (a, b) {
+          var dA = dayOrder[a.hari] || 99;
+          var dB = dayOrder[b.hari] || 99;
+          if (dA !== dB) return dA - dB;
+          var jA = parseInt(a.jamKeMulai, 10) || 0;
+          var jB = parseInt(b.jamKeMulai, 10) || 0;
+          if (jA !== jB) return jA - jB;
+          return String(a.kelas || "").localeCompare(String(b.kelas || ""));
+        });
+        return { rows: matched, guruMap: guruMap, waliKls: waliKls };
+      }
+
+      function buildPersonalizedJadwalWaMessage(recipientObj, pgmObj) {
+        var madrasah = (state.settings && state.settings.namaMadrasah) || "MIN 4 Batang Hari";
+        var tp = (state.settings && state.settings.tahunPelajaran) || "2026/2027";
+        var smt = (state.settings && state.settings.semester) || "Ganjil";
+        var tgl = (pgmObj && pgmObj.tanggalTarget) || getTodayISO();
+        var grp = (pgmObj && pgmObj.targetKelompok) || "GURU_MAPEL";
+
+        var ptkObj = null;
+        var rId = String((recipientObj && recipientObj.id) || "").trim();
+        var rNama = String((recipientObj && recipientObj.nama) || "").trim().toLowerCase();
+        (state.guruList || []).forEach(function (g) {
+          if (!ptkObj && g && ((rId && String(g.id).trim() === rId) || (rNama && String(g.nama || "").trim().toLowerCase() === rNama))) {
+            ptkObj = g;
+          }
+        });
+        if (!ptkObj) {
+          (state.tendikList || []).forEach(function (t) {
+            if (!ptkObj && t && ((rId && String(t.id).trim() === rId) || (rNama && String(t.nama || "").trim().toLowerCase() === rNama))) {
+              ptkObj = t;
+            }
+          });
+        }
+        if (!ptkObj) {
+          ptkObj = { id: rId, nama: (recipientObj && recipientObj.nama) || "Guru", waliKelas: (recipientObj && recipientObj.waliKelas) || "" };
+        }
+
+        var info = formatJadwalRowsForTeacherWa_(ptkObj, grp);
+        var rows = info.rows || [];
+        var headerLabel = (grp === "GURU_KELAS" && info.waliKls)
+          ? ("*JADWAL ROMBEL KELAS " + info.waliKls + "* (Wali Kelas: *" + ptkObj.nama + "*)")
+          : ("*JADWAL MENGAJAR GURU* — *" + ptkObj.nama + "*");
+
+        var lines = [
+          "📅 " + headerLabel,
+          "*" + madrasah.toUpperCase() + "* • TP " + tp + " (" + smt + ")",
+          "🗓️ Berlaku / Acuan: *" + tgl + "*",
+          "━━━━━━━━━━━━━━━━━━━━"
+        ];
+
+        if (!rows.length) {
+          lines.push("_Belum ada jadwal terdaftar untuk filter ini._");
+        } else {
+          var totalJtm = 0;
+          var byDay = {};
+          rows.forEach(function (r) {
+            var h = r.hari || "Hari";
+            if (!byDay[h]) byDay[h] = [];
+            byDay[h].push(r);
+            totalJtm += (parseInt(r.jtm, 10) || 0);
+          });
+
+          Object.keys(byDay).forEach(function (hariKey) {
+            lines.push("");
+            lines.push("📌 *" + hariKey + "*");
+            byDay[hariKey].forEach(function (item) {
+              var jamKeTxt = item.jamKeMulai ? ("Jam ke-" + item.jamKeMulai) : "";
+              var waktuTxt = item.jamStr ? (" (" + item.jamStr + ")") : "";
+              var jtmVal = parseInt(item.jtm, 10) || 0;
+              var pengampuTxt = (grp === "GURU_KELAS" && info.waliKls)
+                ? (" • " + String(info.guruMap[item.pengampuId] || item.guruNama || "").trim())
+                : "";
+              lines.push(
+                "• *" + (item.kelas || "-") + "* | *" + (item.mapel || "-") + "* | " +
+                [jamKeTxt, waktuTxt].join("").trim() + " [" + jtmVal + " JTM]" + pengampuTxt
+              );
+            });
+          });
+
+          lines.push("");
+          lines.push("━━━━━━━━━━━━━━━━━━━━");
+          lines.push("📊 Total Beban: *" + totalJtm + " JTM* (" + rows.length + " sesi)");
+        }
+
+        if (pgmObj && pgmObj.pesan && String(pgmObj.pesan).trim()) {
+          lines.push("");
+          lines.push("📝 *Catatan Tambahan:*");
+          lines.push(String(pgmObj.pesan).trim());
+        }
+
+        lines.push("");
+        lines.push("_Dikirim otomatis dari Portal Guru " + madrasah + "_");
+        return lines.join("\n");
+      }
+
+function buildFormattedWaAnnouncementText(pgmObj) {
         var madrasah = (state.settings && state.settings.namaMadrasah) || "MIN 4 Batang Hari";
         var tp = (state.settings && state.settings.tahunPelajaran) || "2026/2027";
         var smt = (state.settings && state.settings.semester) || "Ganjil";
@@ -11002,8 +11127,11 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         }
         var fullText = buildFormattedWaAnnouncementText(pgmObj || {});
         var recList = Array.isArray(recipients) ? recipients : getTargetGuruWaList((pgmObj && pgmObj.targetKelompok) || "SEMUA_GURU");
-        var waList = recList.filter(function (r) { return r && r.hasWa && r.wa; }).map(function (r) { return String(r.wa).trim(); });
-        var payload = {
+        var validRecs = recList.filter(function (r) { return r && r.hasWa && r.wa; });
+        var waList = validRecs.map(function (r) { return String(r.wa).trim(); });
+        var isIndividualSchedule = Boolean(pgmObj && pgmObj.modeKirim === "JADWAL_INDIVIDU");
+
+        var basePayload = {
           action: "dispatch_wa",
           announcement: {
             id: (pgmObj && pgmObj.id) || ("PGM-" + Date.now()),
@@ -11014,7 +11142,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
             targetKelompok: (pgmObj && pgmObj.targetKelompok) || "SEMUA_GURU",
             pesan: fullText
           },
-          recipients: recList.filter(function (r) { return r && r.hasWa && r.wa; }).map(function (r) {
+          recipients: validRecs.map(function (r) {
             return {
               id: r.id || "",
               nama: r.nama || "",
@@ -11029,20 +11157,57 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
           fonnteToken: String((state.settings && state.settings.fonnteToken) || "").trim()
         };
 
+        if (isIndividualSchedule && validRecs.length > 0) {
+          var promises = validRecs.map(function (r) {
+            var personalMsg = buildPersonalizedJadwalWaMessage(r, pgmObj);
+            var singleWa = String(r.wa).trim();
+            var singlePayload = Object.assign({}, basePayload, {
+              announcement: Object.assign({}, basePayload.announcement, {
+                pesan: personalMsg
+              }),
+              recipients: [{
+                id: r.id || "",
+                nama: r.nama || "",
+                nip: r.nip || "",
+                noWa: singleWa,
+                wa: singleWa
+              }],
+              waGuruList: [singleWa]
+            });
+            try {
+              return fetch(gasUrl, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify(singlePayload)
+              }).then(function () { return true; }).catch(function () {
+                sendSilentGasPayload(Object.assign({}, singlePayload, { action: "pengumuman_wa_guru", message: personalMsg }));
+                return true;
+              });
+            } catch (eSingle) {
+              sendSilentGasPayload(Object.assign({}, singlePayload, { action: "pengumuman_wa_guru", message: personalMsg }));
+              return Promise.resolve(true);
+            }
+          });
+          return Promise.all(promises).then(function () {
+            return { ok: true, mode: "post_no_cors_individual", totalTargets: validRecs.length };
+          });
+        }
+
         try {
           return fetch(gasUrl, {
             method: "POST",
             mode: "no-cors",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(basePayload)
           }).then(function () {
             return { ok: true, mode: "post_no_cors", totalTargets: waList.length };
           }).catch(function () {
-            sendSilentGasPayload(Object.assign({}, payload, { action: "pengumuman_wa_guru", message: fullText }));
+            sendSilentGasPayload(Object.assign({}, basePayload, { action: "pengumuman_wa_guru", message: fullText }));
             return { ok: true, mode: "get_fallback", totalTargets: waList.length };
           });
         } catch (errFetch) {
-          sendSilentGasPayload(Object.assign({}, payload, { action: "pengumuman_wa_guru", message: fullText }));
+          sendSilentGasPayload(Object.assign({}, basePayload, { action: "pengumuman_wa_guru", message: fullText }));
           return Promise.resolve({ ok: true, mode: "get_fallback", totalTargets: waList.length });
         }
       }
@@ -13204,8 +13369,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
 
           var fDayAll = uiState.presensiDayFilter === "TODAY" ? "ALL" : (uiState.presensiDayFilter || "ALL");
           var fKlsAll = uiState.presensiKelas || "ALL";
-          titleEl.textContent = "Jadwal Keseluruhan";
-          subEl.textContent = "Jadwal Mengajar Seluruh Rombel & PTK • " + state.settings.namaMadrasah;
+          var viewAllMode = uiState.jadwalSemuaView || "MATRIKS";
+          titleEl.textContent = "Jadwal Keseluruhan (Format Matriks Full Day)";
+          subEl.textContent = "Jadwal Mengajar Seluruh Rombel (1A–6B) & Kode Guru • " + state.settings.namaMadrasah;
 
           var allItems = state.jadwalList.filter(function (j) {
             if (fKlsAll !== "ALL" && j.kelas !== fKlsAll) return false;
@@ -13229,9 +13395,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '<p class="text-[10px] font-semibold text-emerald-800">Tambah blok baru, edit pengampu/jam/kelas per baris, atau impor dari Excel/Sheets</p>' +
               '</div>' +
               '<div class="flex flex-wrap items-center gap-1.5">' +
-                '<button type="button" data-action="add-jadwal-block" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">➕ Tambah Blok</button>' +
-                '<button type="button" data-action="import-jadwal-bulk" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📥 Tempel / Impor</button>' +
-                '<button type="button" data-action="export-jadwal-json" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-extrabold">⬇ Ekspor JSON</button>' +
+                '<button type="button" data-jadwal-semua-view="MATRIKS" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold ' + (viewAllMode === "MATRIKS" ? 'bg-emerald-950 text-amber-300 shadow' : 'bg-white text-slate-700 border border-slate-300') + '">📊 Tampilan Matriks</button>' +
+                '<button type="button" data-jadwal-semua-view="DAFTAR" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold ' + (viewAllMode === "DAFTAR" ? 'bg-emerald-950 text-amber-300 shadow' : 'bg-white text-slate-700 border border-slate-300') + '">📋 Daftar & Edit</button>' +
+                '<button type="button" data-print-f4="jadwalKeseluruhan" class="px-3 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-900 text-white text-[11px] font-extrabold">🖨 Cetak F4</button>' +
+                '<button type="button" data-action="add-jadwal-block" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">➕ Tambah</button>' +
+                '<button type="button" data-action="import-jadwal-bulk" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">📥 Impor</button>' +
+                '<button type="button" data-action="export-jadwal-json" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[11px] font-extrabold">⬇ JSON</button>' +
               '</div>' +
             '</div>' +
             '<div class="grid grid-cols-2 gap-2.5 text-center">' +
@@ -13264,7 +13433,26 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '</select>' +
               '</div>' +
             '</div>' +
-            '<div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">' +
+            '';
+
+          if (viewAllMode === "MATRIKS") {
+            var curMatZoom = parseInt(uiState.jadwalMatrixZoom, 10) || 100;
+            var isAutoFitMat = uiState.jadwalMatrixAutoFit !== false;
+            allHtml += '<div class="p-2.5 sm:p-3 rounded-2xl border border-slate-300 bg-white shadow-sm space-y-2">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">' +
+                '<p class="text-[11px] font-bold text-slate-600">💡 Klik kotak <b>MAPEL-KODE</b> untuk edit • Cubit 2 jari atau pakai tombol Zoom:</p>' +
+                '<div class="inline-flex items-center gap-1 bg-emerald-950 text-white rounded-xl p-1 shrink-0">' +
+                  '<button type="button" data-action="zoom-matrix-fit" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ' + (isAutoFitMat ? 'bg-amber-400 text-emerald-950' : 'bg-emerald-800 hover:bg-emerald-700 text-amber-200') + '">🔍 Fit Keseluruhan</button>' +
+                  '<button type="button" data-action="zoom-matrix-out" title="Perkecil Zoom" class="w-7 h-7 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center">−</button>' +
+                  '<span id="jadwalMatrixZoomLabel" class="px-1.5 text-[11px] font-extrabold text-amber-300 min-w-[42px] text-center">' + curMatZoom + '%</span>' +
+                  '<button type="button" data-action="zoom-matrix-in" title="Perbesar Zoom" class="w-7 h-7 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center">+</button>' +
+                  '<button type="button" data-action="zoom-matrix-100" class="px-2 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white text-[10px] font-extrabold">100%</button>' +
+                '</div>' +
+              '</div>' +
+              buildJadwalKeseluruhanMatrixHtml({ isPrint: false, filterHari: fDayAll, filterKelas: fKlsAll }) +
+            '</div>';
+          } else {
+            allHtml += '<div class="overflow-x-auto border border-slate-200 rounded-2xl bg-white">' +
               '<table class="w-full text-left border-collapse text-xs">' +
                 '<thead class="bg-indigo-950 text-white">' +
                   '<tr>' +
@@ -13280,24 +13468,28 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '</thead>' +
                 '<tbody class="divide-y divide-slate-200">';
 
-          allItems.forEach(function (j, idx) {
-            var pObj = findPtkById(j.pengampuId).data;
-            allHtml += '<tr class="hover:bg-indigo-50/40">' +
-              '<td class="p-2.5 text-center font-bold text-slate-500">' + (idx + 1) + '</td>' +
-              '<td class="p-2.5 font-extrabold text-indigo-900">' + esc(j.hari) + '</td>' +
-              '<td class="p-2.5 font-semibold text-slate-700">Jam ' + esc(j.jamKeMulai) + ' (' + esc(j.jamStr) + ')</td>' +
-              '<td class="p-2.5 text-center font-black text-slate-900">' + esc(j.kelas) + '</td>' +
-              '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
-              '<td class="p-2.5 font-semibold text-slate-700">' + esc(pObj.nama) + '</td>' +
-              '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
-              '<td class="p-2.5 text-center whitespace-nowrap">' +
-                '<button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[10px] font-extrabold mr-1">✏️ Edit</button>' +
-                '<button type="button" data-delete-jadwal-id="' + esc(j.id) + '" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-extrabold">🗑️</button>' +
-              '</td>' +
-            '</tr>';
-          });
-          allHtml += '</tbody></table></div>';
+            allItems.forEach(function (j, idx) {
+              var pObj = findPtkById(j.pengampuId).data;
+              allHtml += '<tr class="hover:bg-indigo-50/40">' +
+                '<td class="p-2.5 text-center font-bold text-slate-500">' + (idx + 1) + '</td>' +
+                '<td class="p-2.5 font-extrabold text-indigo-900">' + esc(j.hari) + '</td>' +
+                '<td class="p-2.5 font-semibold text-slate-700">Jam ' + esc(j.jamKeMulai) + ' (' + esc(j.jamStr) + ')</td>' +
+                '<td class="p-2.5 text-center font-black text-slate-900">' + esc(j.kelas) + '</td>' +
+                '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
+                '<td class="p-2.5 font-semibold text-slate-700">' + esc(pObj.nama) + '</td>' +
+                '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
+                '<td class="p-2.5 text-center whitespace-nowrap">' +
+                  '<button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[10px] font-extrabold mr-1">✏️ Edit</button>' +
+                  '<button type="button" data-delete-jadwal-id="' + esc(j.id) + '" class="px-2 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300 text-[10px] font-extrabold">🗑️</button>' +
+                '</td>' +
+              '</tr>';
+            });
+            allHtml += '</tbody></table></div>';
+          }
           bodyEl.innerHTML = allHtml;
+          if (viewAllMode === "MATRIKS") {
+            applyJadwalMatrixZoom();
+          }
           return;
         }
 
@@ -14564,9 +14756,16 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               "</div>" +
 
               "<div class=\"grid grid-cols-1 sm:grid-cols-3 gap-2.5\">" +
-                "<div class=\"sm:col-span-2\">" +
-                  "<label class=\"block text-[11px] font-extrabold text-slate-700 mb-1\">Judul Pengumuman</label>" +
-                  "<input type=\"text\" name=\"judul\" required value=\"" + esc(samplePgm.judul) + "\" placeholder=\"Ketik judul pengumuman...\" class=\"w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold\" />" +
+                "<div>" +
+                  "<label class=\"block text-[11px] font-extrabold text-slate-700 mb-1\">Jenis Kiriman WA</label>" +
+                  "<select name=\"modeKirim\" id=\"selectModeKirimWa\" class=\"w-full rounded-xl border border-emerald-400 bg-white px-3 py-2 text-xs font-extrabold text-emerald-950\">" +
+                    "<option value=\"UMUM\"" + ((samplePgm.modeKirim || "UMUM") === "UMUM" ? " selected" : "") + ">📢 Pengumuman Umum (Semua Sama)</option>" +
+                    "<option value=\"JADWAL_INDIVIDU\"" + (samplePgm.modeKirim === "JADWAL_INDIVIDU" ? " selected" : "") + ">📅 Jadwal Personal per Guru / Kelas</option>" +
+                  "</select>" +
+                "</div>" +
+                "<div>" +
+                  "<label class=\"block text-[11px] font-extrabold text-slate-700 mb-1\">Judul / Keterangan</label>" +
+                  "<input type=\"text\" name=\"judul\" required value=\"" + esc(samplePgm.judul) + "\" placeholder=\"Ketik judul pengumuman atau jadwal...\" class=\"w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold\" />" +
                 "</div>" +
                 "<div>" +
                   "<label class=\"block text-[11px] font-extrabold text-slate-700 mb-1\">Group Penerima</label>" +
@@ -15504,7 +15703,451 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         return (bulanIndo[mIdx] || parts[1]) + " " + parts[0];
       }
 
-      function openF4Preview(reportType) {
+            var MIN4_KNOWN_GURU_CODES = {
+        "dahlia": "DH",
+        "maimunah": "MA",
+        "abdullah muaz": "AM",
+        "markamah": "MK",
+        "maisarah": "MS",
+        "hipni": "HP",
+        "elia": "EL",
+        "siti muslikah": "SM",
+        "yuliana": "YL",
+        "pauriah": "PA",
+        "qurata aini": "QA",
+        "ferdi hardi": "FH",
+        "sarminah": "SR",
+        "holila": "HL",
+        "eti mufidah": "EM",
+        "fitriah": "FT",
+        "sri indriyah": "SI",
+        "rohim": "RH",
+        "kartika chandra": "KC",
+        "kartika candra": "KC",
+        "ridwan": "RD",
+        "oka seprian": "OS",
+        "ahmadi": "AH",
+        "indah cahaya": "IC",
+        "samsiah": "SH",
+        "jumaiyah": "JH",
+        "hendrik pratama": "HK",
+        "m. yusuf": "MY",
+        "m.yusuf": "MY",
+        "ilmi amaliyah": "IA"
+      };
+
+      var MIN4_GURU_PALETTE = [
+        { bg: "#fde68a", fg: "#1e293b" },
+        { bg: "#bae6fd", fg: "#0f172a" },
+        { bg: "#bbf7d0", fg: "#052e16" },
+        { bg: "#fecdd3", fg: "#4c0519" },
+        { bg: "#ddd6fe", fg: "#1e1b4b" },
+        { bg: "#fed7aa", fg: "#431407" },
+        { bg: "#a7f3d0", fg: "#022c22" },
+        { bg: "#fbcfe8", fg: "#500724" },
+        { bg: "#fef08a", fg: "#422006" },
+        { bg: "#c7d2fe", fg: "#1e1b4b" },
+        { bg: "#99f6e4", fg: "#042f2e" },
+        { bg: "#fda4af", fg: "#4c0519" },
+        { bg: "#d9f99d", fg: "#1a2e05" },
+        { bg: "#e9d5ff", fg: "#3b0764" },
+        { bg: "#fed7aa", fg: "#1e293b" },
+        { bg: "#67e8f9", fg: "#083344" },
+        { bg: "#86efac", fg: "#052e16" },
+        { bg: "#f9a8d4", fg: "#500724" },
+        { bg: "#fcd34d", fg: "#451a03" },
+        { bg: "#93c5fd", fg: "#172554" },
+        { bg: "#5eead4", fg: "#042f2e" },
+        { bg: "#fca5a5", fg: "#450a0a" },
+        { bg: "#bef264", fg: "#1a2e05" },
+        { bg: "#c4b5fd", fg: "#2e1065" },
+        { bg: "#fdba74", fg: "#431407" },
+        { bg: "#a5f3fc", fg: "#083344" },
+        { bg: "#6ee7b7", fg: "#022c22" },
+        { bg: "#f0abfc", fg: "#4a044e" }
+      ];
+
+      function getMapelShortCodeMatrix(mapelName) {
+        var m = String(mapelName || "").trim();
+        var low = m.toLowerCase();
+        if (low.indexOf("pancasila") !== -1 || low === "ppkn") return "PPKN";
+        if (low.indexOf("indonesia") !== -1) return "B.INDO";
+        if (low.indexOf("fiqih") !== -1 || low.indexOf("fikih") !== -1) return "FIKIH";
+        if (low.indexOf("qur'an") !== -1 || low.indexOf("quran") !== -1) return "QURHAD";
+        if (low.indexOf("akidah") !== -1) return "AKIDAH";
+        if (low === "ski" || low.indexOf("sejarah kebudayaan") !== -1) return "SKI";
+        if (low.indexOf("arab") !== -1) return "B.ARAB";
+        if (low.indexOf("matematika") !== -1) return "MTK";
+        if (low === "ipas" || low.indexOf("alam dan sosial") !== -1) return "IPAS";
+        if (low === "pjok" || low.indexOf("jasmani") !== -1) return "PJOK";
+        if (low.indexOf("seni") !== -1 || low === "sbdp") return "SBdP";
+        if (low.indexOf("inggris") !== -1) return "B.ING";
+        if (low.indexOf("btq") !== -1) return "BTQ";
+        if (low.indexOf("iqro") !== -1) return "IQRO";
+        return m.toUpperCase().slice(0, 7);
+      }
+
+      function buildPtkCodeAndColorMap() {
+        var allPtk = [];
+        (state.guruList || []).forEach(function (g) {
+          if (g && g.id && g.nama && g.id !== "GR-27") allPtk.push(g);
+        });
+        (state.tendikList || []).forEach(function (t) {
+          if (t && t.id && t.nama) allPtk.push(t);
+        });
+
+        var usedCodes = {};
+        var byId = {};
+        var legendList = [];
+
+        allPtk.forEach(function (p, idx) {
+          var cleanName = String(p.nama || "").replace(/,.*$/, "").trim();
+          var lowName = cleanName.toLowerCase();
+          var code = "";
+          Object.keys(MIN4_KNOWN_GURU_CODES).forEach(function (k) {
+            if (!code && lowName.indexOf(k) !== -1) {
+              code = MIN4_KNOWN_GURU_CODES[k];
+            }
+          });
+          if (!code) {
+            var words = cleanName.replace(/[^A-Za-z\s]/g, "").trim().split(/\s+/).filter(Boolean);
+            if (words.length >= 2) {
+              code = (words[0][0] + words[1][0]).toUpperCase();
+            } else if (words.length === 1) {
+              code = words[0].slice(0, 2).toUpperCase();
+            } else {
+              code = "G" + String(idx + 1);
+            }
+          }
+          var baseCode = code;
+          var suffixNum = 2;
+          while (usedCodes[code]) {
+            code = baseCode.slice(0, 1) + String(suffixNum++);
+          }
+          usedCodes[code] = true;
+          var pal = MIN4_GURU_PALETTE[idx % MIN4_GURU_PALETTE.length];
+          var entry = {
+            id: p.id,
+            code: code,
+            nama: p.nama,
+            bg: pal.bg,
+            fg: pal.fg
+          };
+          byId[p.id] = entry;
+          legendList.push(entry);
+        });
+
+        return { byId: byId, legendList: legendList };
+      }
+
+            function applyJadwalMatrixZoom() {
+        var vp = document.getElementById("jadwalMatrixViewport");
+        var inner = document.getElementById("jadwalMatrixZoomInner");
+        var lbl = document.getElementById("jadwalMatrixZoomLabel");
+        if (!vp || !inner) return;
+
+        // Reset transform briefly to measure natural full table width
+        inner.style.transform = "none";
+        inner.style.width = "max-content";
+        var naturalW = inner.scrollWidth || inner.offsetWidth || 1280;
+        var naturalH = inner.scrollHeight || inner.offsetHeight || 600;
+        var availW = Math.max(240, (vp.clientWidth || 340) - 4);
+
+        var zPct = parseInt(uiState.jadwalMatrixZoom, 10) || 100;
+        if (uiState.jadwalMatrixAutoFit !== false) {
+          var fitRatio = availW / naturalW;
+          zPct = Math.max(24, Math.min(100, Math.floor(fitRatio * 100)));
+          uiState.jadwalMatrixZoom = zPct;
+        } else {
+          zPct = Math.max(24, Math.min(180, zPct));
+          uiState.jadwalMatrixZoom = zPct;
+        }
+
+        var scale = zPct / 100;
+        inner.style.transformOrigin = "top left";
+        inner.style.transform = scale === 1 ? "none" : ("scale(" + scale.toFixed(3) + ")");
+        vp.style.height = scale < 1 ? (Math.ceil(naturalH * scale) + 8) + "px" : "";
+
+        if (lbl) lbl.textContent = zPct + "%";
+
+        if (!vp.dataset.pinchBound) {
+          vp.dataset.pinchBound = "1";
+          var pDist = 0;
+          var pStartZ = 100;
+          vp.addEventListener("touchstart", function (ev) {
+            if (ev.touches && ev.touches.length === 2) {
+              ev.preventDefault();
+              pDist = Math.hypot(
+                ev.touches[1].clientX - ev.touches[0].clientX,
+                ev.touches[1].clientY - ev.touches[0].clientY
+              );
+              pStartZ = parseInt(uiState.jadwalMatrixZoom, 10) || 100;
+            }
+          }, { passive: false });
+          vp.addEventListener("touchmove", function (ev) {
+            if (ev.touches && ev.touches.length === 2 && pDist > 0) {
+              ev.preventDefault();
+              var curDist = Math.hypot(
+                ev.touches[1].clientX - ev.touches[0].clientX,
+                ev.touches[1].clientY - ev.touches[0].clientY
+              );
+              var nextZ = Math.round(pStartZ * (curDist / pDist));
+              uiState.jadwalMatrixAutoFit = false;
+              uiState.jadwalMatrixZoom = Math.max(24, Math.min(180, nextZ));
+              applyJadwalMatrixZoom();
+            }
+          }, { passive: false });
+          vp.addEventListener("touchend", function () {
+            pDist = 0;
+          });
+        }
+      }
+
+function buildJadwalKeseluruhanMatrixHtml(options) {
+        var opts = options || {};
+        var isPrint = Boolean(opts.isPrint);
+        var filterHari = (opts.filterHari && opts.filterHari !== "ALL") ? opts.filterHari : "ALL";
+        var filterKelas = (opts.filterKelas && opts.filterKelas !== "ALL") ? opts.filterKelas : "ALL";
+
+        var rombels = filterKelas !== "ALL" ? [filterKelas] : ROMBEL_LIST.slice();
+        var daysToShow = filterHari !== "ALL"
+          ? [filterHari]
+          : ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"];
+
+        var codeMapInfo = buildPtkCodeAndColorMap();
+        var byPtkId = codeMapInfo.byId;
+        var legendList = codeMapInfo.legendList;
+
+        // Index schedule entries by hari -> kelas -> slotNumber (1..10)
+        var gridData = {};
+        daysToShow.forEach(function (h) {
+          gridData[h] = {};
+          rombels.forEach(function (k) { gridData[h][k] = {}; });
+        });
+
+        (state.jadwalList || []).forEach(function (j) {
+          if (!j || !j.hari || !j.kelas) return;
+          if (!gridData[j.hari] || !gridData[j.hari][j.kelas]) return;
+          var startSlot = parseInt(j.jamKeMulai, 10) || 1;
+          var span = Math.max(1, parseInt(j.jtm, 10) || 1);
+          for (var s = startSlot; s < startSlot + span; s++) {
+            gridData[j.hari][j.kelas][s] = j;
+          }
+        });
+
+        var slotTimesReguler = {
+          1: "07.15 - 07.50",
+          2: "07.50 - 08.25",
+          3: "08.25 - 09.00",
+          4: "09.30 - 10.05",
+          5: "10.05 - 10.40",
+          6: "10.40 - 11.15",
+          7: "11.15 - 11.50",
+          8: "12.30 - 13.05",
+          9: "13.05 - 13.40"
+        };
+        var slotTimesSenin = {
+          1: "07.50 - 08.25",
+          2: "08.25 - 09.00",
+          3: "09.30 - 10.05",
+          4: "10.05 - 10.40",
+          5: "10.40 - 11.15",
+          6: "11.15 - 11.50",
+          7: "12.30 - 13.05",
+          8: "13.05 - 13.40"
+        };
+        var slotTimesJumat = {
+          1: "07.50 - 08.25",
+          2: "08.25 - 09.00",
+          3: "09.30 - 10.05",
+          4: "10.05 - 10.40",
+          5: "10.40 - 11.15"
+        };
+
+        var st = state.settings || {};
+        var smtUpper = String(st.semester || "Ganjil").toUpperCase();
+        var smtNum = smtUpper === "GENAP" ? "DUA" : "SATU";
+        var tpStr = st.tahunPelajaran || "2026/2027";
+
+        var cellBorder = isPrint ? "border:1px solid #000;" : "border:1px solid #94a3b8;";
+        var headerBg = isPrint ? "background:#e2e8f0; color:#000;" : "background:#064e3b; color:#fff;";
+        var subHeaderBg = isPrint ? "background:#f1f5f9; color:#000;" : "background:#065f46; color:#fff;";
+        var activityBg = isPrint ? "background:#f8fafc; color:#000;" : "background:#f1f5f9; color:#0f172a;";
+        var fontSz = isPrint ? "font-size:6.6pt; line-height:1.15;" : "font-size:10px; line-height:1.2;";
+
+        function renderCellForSlot(hariName, kelasCode, slotNum) {
+          var item = gridData[hariName] && gridData[hariName][kelasCode] && gridData[hariName][kelasCode][slotNum];
+          if (!item) {
+            return '<td style="' + cellBorder + ' padding:2px 2px; text-align:center; background:#ffffff;">&nbsp;</td>';
+          }
+          var pInfo = byPtkId[item.pengampuId] || { code: "-", nama: item.pengampuId || "-", bg: "#f1f5f9", fg: "#0f172a" };
+          var mCode = getMapelShortCodeMatrix(item.mapel);
+          var label = mCode + "-" + pInfo.code;
+          var titleAttr = esc(hariName + " Jam " + slotNum + " • " + kelasCode + " • " + item.mapel + " (" + pInfo.nama + ")");
+          var editAttr = isPrint ? "" : (' data-edit-jadwal-id="' + esc(item.id) + '" style="cursor:pointer; ' + cellBorder + ' padding:2px 2px; text-align:center; font-weight:800; background:' + pInfo.bg + '; color:' + pInfo.fg + '; white-space:nowrap;"');
+          if (isPrint) {
+            return '<td style="' + cellBorder + ' padding:1.5px 1px; text-align:center; font-weight:bold; background:' + pInfo.bg + '; color:' + pInfo.fg + '; white-space:nowrap;">' + esc(label) + '</td>';
+          }
+          return '<td title="' + titleAttr + '"' + editAttr + '>' + esc(label) + '</td>';
+        }
+
+        // Build all schedule rows first so we can interleave the right-side KETERANGAN (KODE | NAMA GURU) legend column seamlessly
+        var matrixRows = [];
+        daysToShow.forEach(function (hariName, dayIdx) {
+          var isSenin = (hariName === "Senin");
+          var isJumat = (hariName === "Jumat");
+          var dayNo = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat"].indexOf(hariName) + 1;
+
+          var daySubRows = [];
+          // 06.45 - 07.00 Bersih Lingkungan
+          daySubRows.push({
+            jam: "*",
+            pukul: "06.45 - 07.00",
+            isBanner: true,
+            bannerText: "KEGIATAN BERSIH LINGKUNGAN"
+          });
+
+          if (isSenin) {
+            daySubRows.push({
+              jam: "*",
+              pukul: "07.00 - 07.50",
+              isBanner: true,
+              bannerText: "UPACARA BENDERA"
+            });
+            [1, 2].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesSenin[sl], slotNum: sl });
+            });
+            daySubRows.push({ jam: "*", pukul: "09.00 - 09.30", isBanner: true, bannerText: "ISTIRAHAT" });
+            [3, 4, 5, 6].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesSenin[sl], slotNum: sl });
+            });
+            daySubRows.push({ jam: "*", pukul: "11.50 - 12.30", isBanner: true, bannerText: "ISHOMA" });
+            [7, 8].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesSenin[sl], slotNum: sl });
+            });
+            daySubRows.push({ jam: "9", pukul: "13.40 - 14.00", isBanner: true, bannerText: "Kegiatan Ekstrakurikuler" });
+          } else if (isJumat) {
+            daySubRows.push({
+              jam: "*",
+              pukul: "07.00 - 07.50",
+              isBanner: true,
+              bannerText: "Kegiatan Pembinaan IMTAQ dan Penumbuhan Karakter"
+            });
+            [1, 2].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesJumat[sl], slotNum: sl });
+            });
+            daySubRows.push({ jam: "*", pukul: "09.00 - 09.30", isBanner: true, bannerText: "ISTIRAHAT" });
+            [3, 4, 5].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesJumat[sl], slotNum: sl });
+            });
+          } else {
+            daySubRows.push({
+              jam: "*",
+              pukul: "07.00 - 07.15",
+              isBanner: true,
+              bannerText: "Kegiatan Pembinaan IMTAQ dan Penumbuhan Karakter"
+            });
+            [1, 2, 3].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesReguler[sl], slotNum: sl });
+            });
+            daySubRows.push({ jam: "*", pukul: "09.00 - 09.30", isBanner: true, bannerText: "ISTIRAHAT" });
+            [4, 5, 6, 7].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesReguler[sl], slotNum: sl });
+            });
+            daySubRows.push({ jam: "*", pukul: "11.50 - 12.30", isBanner: true, bannerText: "ISHOMA" });
+            [8, 9].forEach(function (sl) {
+              daySubRows.push({ jam: String(sl), pukul: slotTimesReguler[sl], slotNum: sl });
+            });
+            daySubRows.push({ jam: "10", pukul: "13.40 - 14.00", isBanner: true, bannerText: "Kegiatan Ekstrakurikuler" });
+          }
+
+          daySubRows.forEach(function (sr, sIdx) {
+            matrixRows.push({
+              isFirstOfDay: sIdx === 0,
+              dayRowSpan: daySubRows.length,
+              dayNo: dayNo,
+              hariUpper: hariName.toUpperCase(),
+              hariName: hariName,
+              sub: sr
+            });
+          });
+        });
+
+        var totalRowsNeeded = Math.max(matrixRows.length, legendList.length + 1);
+        var colCountRombel = rombels.length;
+
+        var titleBlock = '' +
+          '<div style="text-align:center; font-weight:bold; margin-bottom:6px; ' + (isPrint ? 'font-size:9.5pt; line-height:1.25;' : 'font-size:13px; line-height:1.3;') + '">' +
+            '<div>JADWAL PROSES BELAJAR MENGAJAR FULL DAY</div>' +
+            '<div>' + esc((st.namaMadrasah || "MIN 4 BATANG HARI").toUpperCase()) + ' SEMESTER ' + smtUpper + ' (' + smtNum + ')</div>' +
+            '<div>TAHUN PELAJARAN ' + esc(tpStr) + '</div>' +
+          '</div>';
+
+        var tableHtml = (isPrint
+          ? (titleBlock + '<div style="overflow-x:auto; width:100%;">')
+          : ('<div id="jadwalMatrixViewport" style="overflow:auto; width:100%; position:relative; touch-action:pan-x pan-y;">' +
+             '<div id="jadwalMatrixZoomInner" style="width:max-content;">' + titleBlock)) +
+          '<table style="width:100%; border-collapse:collapse; ' + fontSz + '">' +
+            '<thead>' +
+              '<tr>' +
+                '<th rowspan="2" style="' + cellBorder + headerBg + ' padding:3px 2px; text-align:center; width:22px;">NO</th>' +
+                '<th rowspan="2" style="' + cellBorder + headerBg + ' padding:3px 2px; text-align:center; width:26px;">HARI</th>' +
+                '<th rowspan="2" style="' + cellBorder + headerBg + ' padding:3px 2px; text-align:center; width:24px;">JAM</th>' +
+                '<th rowspan="2" style="' + cellBorder + headerBg + ' padding:3px 3px; text-align:center; white-space:nowrap;">PUKUL</th>' +
+                '<th colspan="' + colCountRombel + '" style="' + cellBorder + headerBg + ' padding:3px 4px; text-align:center;">KELAS / KODE MATA PELAJARAN DAN KODE GURU</th>' +
+                '<th colspan="2" style="' + cellBorder + headerBg + ' padding:3px 4px; text-align:center;">KETERANGAN</th>' +
+              '</tr>' +
+              '<tr>' +
+                rombels.map(function (r) {
+                  var fmtR = r.length === 2 ? (r[0] + "." + r[1]) : r;
+                  return '<th style="' + cellBorder + subHeaderBg + ' padding:2px 2px; text-align:center; white-space:nowrap;">' + esc(fmtR) + '</th>';
+                }).join("") +
+                '<th style="' + cellBorder + subHeaderBg + ' padding:2px 3px; text-align:center; width:34px;">KODE</th>' +
+                '<th style="' + cellBorder + subHeaderBg + ' padding:2px 4px; text-align:left; white-space:nowrap;">NAMA GURU</th>' +
+              '</tr>' +
+            '</thead>' +
+            '<tbody>';
+
+        for (var rIdx = 0; rIdx < totalRowsNeeded; rIdx++) {
+          var mRow = matrixRows[rIdx] || null;
+          var legItem = legendList[rIdx] || null;
+          tableHtml += '<tr>';
+
+          if (mRow) {
+            if (mRow.isFirstOfDay) {
+              tableHtml += '<td rowspan="' + mRow.dayRowSpan + '" style="' + cellBorder + ' padding:2px; text-align:center; font-weight:bold; vertical-align:middle; background:#ffffff;">' + mRow.dayNo + '</td>';
+              tableHtml += '<td rowspan="' + mRow.dayRowSpan + '" style="' + cellBorder + ' padding:2px 1px; text-align:center; font-weight:bold; vertical-align:middle; background:#ffffff; writing-mode:vertical-rl; transform:rotate(180deg); letter-spacing:1px;">' + esc(mRow.hariUpper) + '</td>';
+            }
+            var sr = mRow.sub;
+            tableHtml += '<td style="' + cellBorder + ' padding:2px; text-align:center; font-weight:bold; background:#ffffff;">' + esc(sr.jam) + '</td>';
+            tableHtml += '<td style="' + cellBorder + ' padding:2px 3px; text-align:center; white-space:nowrap; background:#ffffff;">' + esc(sr.pukul) + '</td>';
+
+            if (sr.isBanner) {
+              tableHtml += '<td colspan="' + colCountRombel + '" style="' + cellBorder + activityBg + ' padding:2px 4px; text-align:center; font-weight:bold; letter-spacing:0.3px;">' + esc(sr.bannerText) + '</td>';
+            } else {
+              rombels.forEach(function (kCode) {
+                tableHtml += renderCellForSlot(mRow.hariName, kCode, sr.slotNum);
+              });
+            }
+          } else {
+            tableHtml += '<td colspan="' + (4 + colCountRombel) + '" style="' + cellBorder + ' background:#ffffff;">&nbsp;</td>';
+          }
+
+          if (legItem) {
+            tableHtml += '<td style="' + cellBorder + ' padding:2px 3px; text-align:center; font-weight:bold; background:' + legItem.bg + '; color:' + legItem.fg + ';">' + esc(legItem.code) + '</td>';
+            tableHtml += '<td style="' + cellBorder + ' padding:2px 4px; text-align:left; white-space:nowrap; background:#ffffff; font-weight:600;">' + esc(legItem.nama) + '</td>';
+          } else {
+            tableHtml += '<td style="' + cellBorder + ' background:#ffffff;">&nbsp;</td><td style="' + cellBorder + ' background:#ffffff;">&nbsp;</td>';
+          }
+
+          tableHtml += '</tr>';
+        }
+
+        tableHtml += '</tbody></table>' + (isPrint ? '</div>' : '</div></div>');
+        return tableHtml;
+      }
+
+function openF4Preview(reportType) {
         if (reportType) {
           if (reportType.indexOf("rdm_") === 0) {
             uiState.rdmSubTab = reportType.slice(4);
@@ -15519,6 +16162,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             if (reportType === "nilaiRdm") uiState.rdmSubTab = "REKAP";
             if (reportType === "jurnalKbc") uiState.f4JurnalMode = "AUTO";
             uiState.f4ReportType = reportType;
+            if (reportType === "jadwalKeseluruhan") {
+              uiState.f4Orientation = "landscape";
+            }
           }
         }
         var activeType = uiState.f4ReportType || "presensiGuru";
@@ -15710,37 +16356,41 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             ? ("JADWAL PELAJARAN GURU MATA PELAJARAN" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
             : (activeType === "jadwalGuruKelas"
               ? ("JADWAL PELAJARAN GURU KELAS / WALI KELAS" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
-              : ("JADWAL PELAJARAN KESELURUHAN (1A - 6B)" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : "")));
+              : ("JADWAL PROSES BELAJAR MENGAJAR FULL DAY (1A - 6B)" + (selKelas !== "ALL" ? (" — KELAS " + esc(selKelas)) : "")));
 
-          var totalJtmCetak = 0;
-          listJadwal.forEach(function (item) { totalJtmCetak += (parseInt(item.jtm, 10) || 0); });
-
-          bodyRows = filterBadgeLine +
-            '<p style="margin-bottom:6px; font-size:9pt;">Jumlah Blok Jadwal: <b>' + listJadwal.length + '</b> | Total Beban: <b>' + totalJtmCetak + ' JTM</b></p>' +
-            '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:9.5pt;">' +
-            '<thead><tr style="background:#f1f5f9;"><th>No</th><th>Hari</th><th>Jam Ke</th><th>Waktu</th><th>Kelas</th><th>Mata Pelajaran</th><th>Guru / Pengampu</th><th>JTM</th></tr></thead><tbody>';
-
-          if (!listJadwal.length) {
-            bodyRows += '<tr><td colspan="8" align="center">Tidak ada data jadwal sesuai filter yang dipilih.</td></tr>';
+          if (activeType === "jadwalKeseluruhan") {
+            bodyRows = buildJadwalKeseluruhanMatrixHtml({ isPrint: true, filterKelas: selKelas });
           } else {
-            listJadwal.forEach(function (j, idx) {
-              var pName = j.pengampuType === "tendik"
-                ? ((tendikLookup[j.pengampuId] && tendikLookup[j.pengampuId].nama) || j.pengampuId || "-")
-                : ((guruLookup[j.pengampuId] && guruLookup[j.pengampuId].nama) || j.pengampuId || "-");
-              bodyRows += '<tr>' +
-                '<td align="center">' + (idx + 1) + '</td>' +
-                '<td align="center">' + esc(j.hari) + '</td>' +
-                '<td align="center">Jam ' + esc(j.jamKeMulai) + '</td>' +
-                '<td align="center">' + esc(j.jamStr || computeJamRange(j.jamKeMulai, j.jtm)) + '</td>' +
-                '<td align="center"><b>' + esc(j.kelas) + '</b></td>' +
-                '<td>' + esc(j.mapel) + '</td>' +
-                '<td>' + esc(pName) + '</td>' +
-                '<td align="center"><b>' + esc(j.jtm) + '</b></td>' +
-              '</tr>';
-            });
-            bodyRows += '<tr style="background:#f8fafc; font-weight:bold;"><td colspan="7" align="right">TOTAL BEBAN JAM TATAP MUKA (JTM)</td><td align="center">' + totalJtmCetak + ' JTM</td></tr>';
+            var totalJtmCetak = 0;
+            listJadwal.forEach(function (item) { totalJtmCetak += (parseInt(item.jtm, 10) || 0); });
+
+            bodyRows = filterBadgeLine +
+              '<p style="margin-bottom:6px; font-size:9pt;">Jumlah Blok Jadwal: <b>' + listJadwal.length + '</b> | Total Beban: <b>' + totalJtmCetak + ' JTM</b></p>' +
+              '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:9.5pt;">' +
+              '<thead><tr style="background:#f1f5f9;"><th>No</th><th>Hari</th><th>Jam Ke</th><th>Waktu</th><th>Kelas</th><th>Mata Pelajaran</th><th>Guru / Pengampu</th><th>JTM</th></tr></thead><tbody>';
+
+            if (!listJadwal.length) {
+              bodyRows += '<tr><td colspan="8" align="center">Tidak ada data jadwal sesuai filter yang dipilih.</td></tr>';
+            } else {
+              listJadwal.forEach(function (j, idx) {
+                var pName = j.pengampuType === "tendik"
+                  ? ((tendikLookup[j.pengampuId] && tendikLookup[j.pengampuId].nama) || j.pengampuId || "-")
+                  : ((guruLookup[j.pengampuId] && guruLookup[j.pengampuId].nama) || j.pengampuId || "-");
+                bodyRows += '<tr>' +
+                  '<td align="center">' + (idx + 1) + '</td>' +
+                  '<td align="center">' + esc(j.hari) + '</td>' +
+                  '<td align="center">Jam ' + esc(j.jamKeMulai) + '</td>' +
+                  '<td align="center">' + esc(j.jamStr || computeJamRange(j.jamKeMulai, j.jtm)) + '</td>' +
+                  '<td align="center"><b>' + esc(j.kelas) + '</b></td>' +
+                  '<td>' + esc(j.mapel) + '</td>' +
+                  '<td>' + esc(pName) + '</td>' +
+                  '<td align="center"><b>' + esc(j.jtm) + '</b></td>' +
+                '</tr>';
+              });
+              bodyRows += '<tr style="background:#f8fafc; font-weight:bold;"><td colspan="7" align="right">TOTAL BEBAN JAM TATAP MUKA (JTM)</td><td align="center">' + totalJtmCetak + ' JTM</td></tr>';
+            }
+            bodyRows += '</tbody></table>';
           }
-          bodyRows += '</tbody></table>';
         } else if (activeType !== "piketPengganti") {
           var activePtkJ = guruObj || findPtkById(state.activePtkId).data;
           var selMapel = uiState.f4Mapel || "ALL";
@@ -16044,6 +16694,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       // UNIFIED CLICK EVENT DELEGATION
       document.addEventListener("click", function (e) {
         var target = e.target;
+        var jSemuaViewBtn = target.closest ? target.closest("[data-jadwal-semua-view]") : null;
+        if (jSemuaViewBtn) {
+          uiState.jadwalSemuaView = jSemuaViewBtn.getAttribute("data-jadwal-semua-view") || "MATRIKS";
+          renderModalContent("jadwalSemua");
+          return;
+        }
         var tFilterBtn = target.closest ? target.closest("[data-tugas-filter]") : null;
         if (tFilterBtn) {
           uiState.pembagianTugasFilter = tFilterBtn.getAttribute("data-tugas-filter") || "ALL";
@@ -16641,12 +17297,29 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           } else if (act === "ai-compose-wa-pesan") {
             var fAi = document.getElementById("formBuatPengumumanWa");
             if (fAi && fAi.elements["pesan"]) {
+              var mVal = (fAi.elements["modeKirim"] && fAi.elements["modeKirim"].value) || "UMUM";
               var jVal = (fAi.elements["judul"] && fAi.elements["judul"].value) || "";
               var tVal = (fAi.elements["targetKelompok"] && fAi.elements["targetKelompok"].value) || "GURU_MAPEL";
               var dVal = (fAi.elements["tanggalTarget"] && fAi.elements["tanggalTarget"].value) || getTodayISO();
               var hVal = (fAi.elements["jamKirim"] && fAi.elements["jamKirim"].value) || "07:30";
-              fAi.elements["pesan"].value = composeSmartWaAnnouncementBody(jVal, tVal, dVal, hVal);
-              showToast("Isi pesan WA disusun otomatis oleh AI dari judul!", "success");
+              if (mVal === "JADWAL_INDIVIDU") {
+                if (fAi.elements["judul"] && (!jVal || jVal.indexOf("RDM") !== -1)) {
+                  fAi.elements["judul"].value = "Pembagian Jadwal Mengajar & Rombel MIN 4 Batang Hari";
+                }
+                var sampleList = getTargetGuruWaList(tVal);
+                var sampleRec = sampleList[0] || { id: "", nama: "Guru MIN 4" };
+                fAi.elements["pesan"].value = "Mohon Bapak/Ibu memeriksa jadwal mengajar/rombel masing-masing di atas. Jika ada ketidaksesuaian jam atau kelas, silakan konfirmasi ke Waka Kurikulum.";
+                var previewSample = buildPersonalizedJadwalWaMessage(sampleRec, {
+                  targetKelompok: tVal,
+                  tanggalTarget: dVal,
+                  pesan: fAi.elements["pesan"].value
+                });
+                showToast("Mode Jadwal Personal aktif! Contoh format untuk " + sampleRec.nama + " siap dikirim per guru.", "success");
+                console.log("Contoh Pratinjau Jadwal WA:", previewSample);
+              } else {
+                fAi.elements["pesan"].value = composeSmartWaAnnouncementBody(jVal, tVal, dVal, hVal);
+                showToast("Isi pesan WA disusun otomatis oleh AI dari judul!", "success");
+              }
             }
           } else if (act === "fill-rdm-14-des-template") {
             var fPgm = document.getElementById("formBuatPengumumanWa");
@@ -17009,6 +17682,21 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           } else if (act === "zoom-f4-reset") {
             uiState.f4AutoFit = true;
             applyPaperLayout();
+          } else if (act === "zoom-matrix-fit") {
+            uiState.jadwalMatrixAutoFit = true;
+            applyJadwalMatrixZoom();
+          } else if (act === "zoom-matrix-out") {
+            uiState.jadwalMatrixAutoFit = false;
+            uiState.jadwalMatrixZoom = Math.max(24, (parseInt(uiState.jadwalMatrixZoom, 10) || 100) - 8);
+            applyJadwalMatrixZoom();
+          } else if (act === "zoom-matrix-in") {
+            uiState.jadwalMatrixAutoFit = false;
+            uiState.jadwalMatrixZoom = Math.min(180, (parseInt(uiState.jadwalMatrixZoom, 10) || 100) + 8);
+            applyJadwalMatrixZoom();
+          } else if (act === "zoom-matrix-100") {
+            uiState.jadwalMatrixAutoFit = false;
+            uiState.jadwalMatrixZoom = 100;
+            applyJadwalMatrixZoom();
           } else if (act === "toggle-f4-filter-bar") {
             var fBar = document.getElementById("f4FilterBar");
             var fBtn = document.getElementById("btnToggleFilterBar");
@@ -17438,16 +18126,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           try {
             var submitter = (e && e.submitter) ? e.submitter : (document.activeElement && form.contains(document.activeElement) ? document.activeElement : null);
             var sMode = (submitter && submitter.value) ? submitter.value : ((form.dataset && form.dataset.lastSubmitMode) || "SAVE_ONLY");
+            var modeKirimPgm = (fd.get("modeKirim") || "UMUM").trim();
             var judulPgm = (fd.get("judul") || "").trim();
             var tglPgm = fd.get("tanggalTarget") || "2026-12-14";
             var jamPgm = fd.get("jamKirim") || "07:30";
             var klpPgm = fd.get("targetKelompok") || "GURU_MAPEL";
             var rawPesanPgm = (fd.get("pesan") || "").trim();
-            if (!rawPesanPgm) {
+            if (!rawPesanPgm && modeKirimPgm !== "JADWAL_INDIVIDU") {
               rawPesanPgm = composeSmartWaAnnouncementBody(judulPgm, klpPgm, tglPgm, jamPgm);
             }
             var newPgmObj = {
               id: "PGM-" + String(Date.now()).slice(-5),
+              modeKirim: modeKirimPgm,
               judul: judulPgm,
               tanggalTarget: tglPgm,
               jamKirim: jamPgm,
