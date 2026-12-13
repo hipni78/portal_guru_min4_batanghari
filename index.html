@@ -11051,8 +11051,14 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         var options = opts || {};
         var fullText = buildFormattedWaAnnouncementText(pgmObj);
         var recipients = getTargetGuruWaList(pgmObj.targetKelompok || "SEMUA_GURU");
-        var waList = recipients.filter(function (r) { return r.hasWa; }).map(function (r) { return r.wa; });
-        var noWaCount = recipients.filter(function (r) { return !r.hasWa; }).length;
+        var sentRecipients = recipients.filter(function (r) { return r.hasWa; });
+        var missingRecipients = recipients.filter(function (r) { return !r.hasWa; });
+        var waList = sentRecipients.map(function (r) { return r.wa; });
+        var noWaCount = missingRecipients.length;
+        var sentNames = sentRecipients.map(function (r) { return r.nama + (r.wa ? (" (" + r.wa + ")") : ""); });
+        var missingNames = missingRecipients.map(function (r) { return r.nama; });
+        pgmObj.lastSentNames = sentNames;
+        pgmObj.lastMissingWaNames = missingNames;
 
         var gasPromise = dispatchWaActionToGas(pgmObj, recipients, options);
         if (gasPromise && typeof gasPromise.then === "function") {
@@ -11080,6 +11086,8 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
           mode: options.auto ? "OTOMATIS" : "MANUAL",
           recipientCount: waList.length,
           missingWaCount: noWaCount,
+          sentNames: sentNames,
+          missingWaNames: missingNames,
           dispatched: true,
           preview: fullText
         });
@@ -14614,7 +14622,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                       "</div>" +
                       "<p class=\"text-xs sm:text-sm font-black text-slate-900\">" + esc(it.judul) + "</p>" +
                       "<p class=\"text-[11px] text-slate-600 mt-1 whitespace-pre-line\">" + esc(it.pesan) + "</p>" +
-                      (it.lastSentAt ? "<p class=\"text-[10px] font-bold text-green-800 mt-1\">Terkirim terakhir: " + esc(it.lastSentAt) + " (" + esc(it.lastSentCount || 0) + " penerima)</p>" : "") +
+                      (it.lastSentAt? ("<div class=\"mt-1.5 p-2 rounded-xl bg-emerald-50/80 border border-emerald-200/80 space-y-1\">" +"<p class=\"text-[10px] font-bold text-green-900\">Terkirim terakhir: " + esc(it.lastSentAt) + " (" + esc(it.lastSentCount || 0) + " penerima)</p>" +(Array.isArray(it.lastSentNames) && it.lastSentNames.length? ("<p class=\"text-[10px] font-semibold text-emerald-950\"><span class=\"font-extrabold\">Masuk hitungan (" + it.lastSentNames.length + "):</span> " + esc(it.lastSentNames.join(", ")) + "</p>"): "<p class=\"text-[10px] font-semibold text-slate-600\"><span class=\"font-extrabold\">Masuk hitungan (0):</span> -</p>") +(Array.isArray(it.lastMissingWaNames) && it.lastMissingWaNames.length? ("<p class=\"text-[10px] font-semibold text-rose-800\"><span class=\"font-extrabold\">Belum punya No. WA (" + it.lastMissingWaNames.length + "):</span> " + esc(it.lastMissingWaNames.join(", ")) + "</p>"): "") +"</div>"): "") +
                     "</div>" +
                     "<div class=\"flex flex-col gap-1.5 shrink-0\">" +
                       "<button type=\"button\" data-send-pgm-now=\"" + esc(it.id) + "\" class=\"px-3 py-1.5 rounded-xl bg-green-700 hover:bg-green-800 text-white text-[11px] font-extrabold\">📤 Kirim Sekarang</button>" +
@@ -14631,12 +14639,16 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   "<p class=\"text-xs font-black text-slate-800\">🕒 Riwayat Pengiriman Pengumuman WA (" + histList.length + ")</p>" +
                   "<div class=\"space-y-1.5 max-h-48 overflow-y-auto\">" +
                     histList.slice(0, 10).map(function (h) {
-                      return "<div class=\"p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-2 text-[11px]\">" +
-                        "<div class=\"min-w-0\">" +
-                          "<p class=\"font-extrabold text-slate-900 truncate\">" + esc(h.judul) + "</p>" +
-                          "<p class=\"text-[10px] text-slate-500\">" + esc(h.sentAt) + " • " + esc(h.mode) + " • " + esc(h.recipientCount) + " penerima</p>" +
+                      return "<div class=\"p-2.5 rounded-xl bg-white border border-slate-200 space-y-1 text-[11px]\">" +
+                        "<div class=\"flex items-center justify-between gap-2\">" +
+                          "<div class=\"min-w-0\">" +
+                            "<p class=\"font-extrabold text-slate-900 truncate\">" + esc(h.judul) + "</p>" +
+                            "<p class=\"text-[10px] text-slate-500\">" + esc(h.sentAt) + " • " + esc(h.mode) + " • " + esc(h.recipientCount) + " penerima</p>" +
+                          "</div>" +
+                          "<span class=\"px-2 py-0.5 rounded-md bg-green-100 text-green-900 text-[10px] font-extrabold shrink-0\">Terkirim</span>" +
                         "</div>" +
-                        "<span class=\"px-2 py-0.5 rounded-md bg-green-100 text-green-900 text-[10px] font-extrabold shrink-0\">Terkirim</span>" +
+                        (Array.isArray(h.sentNames) && h.sentNames.length ? ("<p class=\"text-[10px] text-emerald-900\"><span class=\"font-extrabold\">Masuk hitungan:</span> " + esc(h.sentNames.join(", ")) + "</p>") : "") +
+                        (Array.isArray(h.missingWaNames) && h.missingWaNames.length ? ("<p class=\"text-[10px] text-rose-800\"><span class=\"font-extrabold\">Tidak punya No. WA:</span> " + esc(h.missingWaNames.join(", ")) + "</p>") : "") +
                       "</div>";
                     }).join("") +
                   "</div>" +
