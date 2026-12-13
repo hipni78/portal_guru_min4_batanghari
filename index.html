@@ -614,6 +614,7 @@
                 <option value="jurnalKbc_mapel">Jurnal Guru Mapel (KBC)</option>
                 <option value="jurnalKbc_kelas">Jurnal Guru Kelas (KBC)</option>
                 <option value="jadwalGuruMapel">Jadwal Guru Mapel</option>
+                <option value="jadwalPerKelas">Jadwal Per Kelas (Semua Mapel)</option>
                 <option value="jadwalGuruKelas">Jadwal Guru Kelas</option>
                 <option value="jadwalKeseluruhan">Jadwal Keseluruhan</option>
                 <option value="rdm_sum1">Sumatif 1 (SUM-1)</option>
@@ -12759,6 +12760,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '</select>' +
               '</div>' +
               '<div class="flex flex-wrap items-center gap-1.5">' +
+                '<button type="button" data-print-f4="jadwalPerKelas" data-print-kelas="' + esc(selectedRombel) + '" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">🖨 Cetak F4</button>' +
                 '<button type="button" data-action="cek-kma-kelas" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold shadow-xs">' +
                   (uiState.cekKmaKelasOpen ? "✕ Tutup Cek Jam KMA" : "⚖️ Cek Kurang / Kelebihan Jam") +
                 '</button>' +
@@ -14896,6 +14898,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<p class="text-sm font-black text-emerald-900">🖨 Cetak Jadwal Guru Mapel</p>' +
               '<p class="text-xs text-slate-500">Rekap jadwal mengajar guru mata pelajaran per hari, kelas & JTM</p>' +
             '</button>' +
+            '<button type="button" data-print-f4="jadwalPerKelas" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
+              '<p class="text-sm font-black text-emerald-950">🖨 Cetak Jadwal Per Kelas (Semua Mapel)</p>' +
+              '<p class="text-xs text-slate-500">Jadwal pelajaran lengkap per rombel (semua mapel & guru)</p>' +
+            '</button>' +
             '<button type="button" data-print-f4="jadwalGuruKelas" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
               '<p class="text-sm font-black text-sky-900">🖨 Cetak Jadwal Guru Kelas</p>' +
               '<p class="text-xs text-slate-500">Rekap jadwal mengajar wali kelas / guru kelas & rombel</p>' +
@@ -16440,15 +16446,23 @@ function openF4Preview(reportType) {
             });
             bodyRows += '</tbody></table>';
           }
-        } else if (activeType === "jadwalGuruMapel" || activeType === "jadwalGuruKelas" || activeType === "jadwalKeseluruhan") {
+        } else if (activeType === "jadwalPerKelas" || activeType === "jadwalGuruMapel" || activeType === "jadwalGuruKelas" || activeType === "jadwalKeseluruhan") {
           var dayOrderMap = { "Senin": 1, "Selasa": 2, "Rabu": 3, "Kamis": 4, "Jumat": 5, "Sabtu": 6 };
           var guruLookup = {};
           state.guruList.forEach(function (gr) { guruLookup[gr.id] = gr; });
           var tendikLookup = {};
           state.tendikList.forEach(function (tk) { tendikLookup[tk.id] = tk; });
 
+          var targetKelasPerKelas = selKelas !== "ALL" ? selKelas : (uiState.jadwalKelasRombel || "1A");
+          var waliObjPerKelas = state.guruList.find(function (gr) {
+            return gr && String(gr.waliKelas || "").trim().toUpperCase() === String(targetKelasPerKelas).toUpperCase();
+          }) || null;
+
           var listJadwal = state.jadwalList.filter(function (j) {
             if (!j) return false;
+            if (activeType === "jadwalPerKelas") {
+              return j.kelas === targetKelasPerKelas;
+            }
             if (selKelas !== "ALL" && j.kelas !== selKelas) return false;
             if (selGuruId !== "ALL" && j.pengampuId !== selGuruId) return false;
             if (selKelas !== "ALL" && selGuruId === "ALL" && activeType === "jadwalGuruKelas") {
@@ -16474,11 +16488,13 @@ function openF4Preview(reportType) {
             return (parseInt(a.jamKeMulai, 10) || 0) - (parseInt(b.jamKeMulai, 10) || 0);
           });
 
-          title = activeType === "jadwalGuruMapel"
-            ? ("JADWAL PELAJARAN GURU MATA PELAJARAN" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
-            : (activeType === "jadwalGuruKelas"
-              ? ((selKelas !== "ALL" && !guruObj ? "JADWAL PELAJARAN KELAS " : "JADWAL PELAJARAN GURU KELAS / WALI KELAS") + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
-              : ("JADWAL PROSES BELAJAR MENGAJAR FULL DAY (1A - 6B)" + (selKelas !== "ALL" ? (" — KELAS " + esc(selKelas)) : "")));
+          title = activeType === "jadwalPerKelas"
+            ? ("JADWAL PELAJARAN KELAS " + esc(targetKelasPerKelas) + (waliObjPerKelas ? (" — WALI KELAS: " + esc(waliObjPerKelas.nama)) : ""))
+            : (activeType === "jadwalGuruMapel"
+              ? ("JADWAL PELAJARAN GURU MATA PELAJARAN" + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
+              : (activeType === "jadwalGuruKelas"
+                ? ((selKelas !== "ALL" && !guruObj ? "JADWAL PELAJARAN KELAS " : "JADWAL PELAJARAN GURU KELAS / WALI KELAS") + (guruObj ? (" — " + esc(guruObj.nama)) : "") + (selKelas !== "ALL" ? (" (KELAS " + esc(selKelas) + ")") : ""))
+                : ("JADWAL PROSES BELAJAR MENGAJAR FULL DAY (1A - 6B)" + (selKelas !== "ALL" ? (" — KELAS " + esc(selKelas)) : ""))));
 
           if (activeType === "jadwalKeseluruhan") {
             bodyRows = buildJadwalKeseluruhanMatrixHtml({ isPrint: true, filterKelas: selKelas });
@@ -16779,6 +16795,15 @@ function openF4Preview(reportType) {
                     jabTtd = signer.jenisGuru === "Guru Kelas"
                       ? ("Guru Kelas" + (signer.waliKelas ? (" " + signer.waliKelas) : ""))
                       : "Guru Mata Pelajaran";
+                  } else if (activeRepType === "jadwalPerKelas") {
+                    var klsJadSig = (uiState.f4Kelas && uiState.f4Kelas !== "ALL") ? uiState.f4Kelas : (uiState.jadwalKelasRombel || "1A");
+                    var waliJadSig = state.guruList.find(function (gr) {
+                      return gr && String(gr.waliKelas || "").trim().toUpperCase() === String(klsJadSig).toUpperCase();
+                    });
+                    if (waliJadSig && (!uiState.f4GuruId || uiState.f4GuruId === "ALL")) {
+                      signer = waliJadSig;
+                    }
+                    jabTtd = "Guru Kelas " + klsJadSig;
                   } else {
                     jabTtd = signer.jenisGuru === "Guru Kelas"
                       ? ("Guru Kelas" + (signer.waliKelas ? (" " + signer.waliKelas) : ""))
@@ -17288,6 +17313,15 @@ function openF4Preview(reportType) {
               uiState.presensiDate = uiState.pantauDate || getTodayISO();
               openF4Preview("presensiGuru");
             }
+          } else if (rType === "jadwalPerKelas") {
+            var explicitKls = printF4Btn.getAttribute("data-print-kelas");
+            if (explicitKls) {
+              uiState.f4Kelas = explicitKls;
+            } else if (!uiState.f4Kelas || uiState.f4Kelas === "ALL") {
+              uiState.f4Kelas = uiState.jadwalKelasRombel || "1A";
+            }
+            uiState.f4GuruId = "ALL";
+            openF4Preview("jadwalPerKelas");
           } else {
             openF4Preview(rType);
           }
@@ -17989,6 +18023,12 @@ function openF4Preview(reportType) {
             if (t.value === "nilaiRdm") uiState.rdmSubTab = "REKAP";
             if (t.value === "jurnalKbc") uiState.f4JurnalMode = "AUTO";
             uiState.f4ReportType = t.value;
+          }
+          if (t.value === "jadwalPerKelas") {
+            uiState.f4GuruId = "ALL";
+            if (!uiState.f4Kelas || uiState.f4Kelas === "ALL") {
+              uiState.f4Kelas = uiState.jadwalKelasRombel || "1A";
+            }
           }
           openF4Preview(t.value);
         } else if (t.id === "f4FilterBulan") {
