@@ -14990,12 +14990,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
 
               '<div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">' +
                 '<div class="p-2.5 rounded-xl bg-white border border-amber-200/90 space-y-1.5">' +
-                  '<p class="text-[10.5px] font-black uppercase text-emerald-900">🏫 Kampus Jl. Jend. Sudirman</p>' +
+                  '<p class="text-[10.5px] font-black uppercase text-emerald-900">🏫 Madrasah Jl. Jend. Sudirman</p>' +
                   '<p class="text-[10px] font-bold text-slate-500">Pukul 07.00 – 13.40 WIB</p>' +
                   '<div class="flex flex-wrap gap-1 pt-0.5">' + renderPiketBadges(sudirmanPagiToday, "bg-emerald-50 border border-emerald-200 text-emerald-950") + '</div>' +
                 '</div>' +
                 '<div class="p-2.5 rounded-xl bg-white border border-amber-200/90 space-y-1.5">' +
-                  '<p class="text-[10.5px] font-black uppercase text-sky-900">🏫 Kampus Lrg. Fortuna</p>' +
+                  '<p class="text-[10.5px] font-black uppercase text-sky-900">🏫 Madrasah Lrg. Fortuna</p>' +
                   '<p class="text-[10px] font-bold text-slate-500">Pukul 07.00 – 13.40 WIB</p>' +
                   '<div class="flex flex-wrap gap-1 pt-0.5">' + renderPiketBadges(fortunaPagiToday, "bg-sky-50 border border-sky-200 text-sky-950") + '</div>' +
                 '</div>' +
@@ -15244,7 +15244,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             uHtml += '' +
               '<div class="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-2">' +
                 '<h5 class="text-xs font-black text-slate-900">🖨 Cetak Laporan F4 Piket & Pengganti</h5>' +
-                '<p class="text-[11px] text-slate-600 font-semibold">Buka pratinjau cetak F4 (215×330 mm) jadwal piket kampus & guru pengganti.</p>' +
+                '<p class="text-[11px] text-slate-600 font-semibold">Buka pratinjau cetak F4 (215×330 mm) jadwal piket madrasah & guru pengganti.</p>' +
                 '<button type="button" data-print-f4="piketPengganti" class="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">🖨 Buka Cetak F4 Piket</button>' +
               '</div>';
           }
@@ -16822,15 +16822,52 @@ function openF4Preview(reportType) {
           }
           subTableHtml += '</tbody></table>';
 
+          var totalPetugasPiket = (sPagiIds.length || 0) + (fPagiIds.length || 0) + (sSoreIds.length || 0);
+          var lampiranRows = [
+            {
+              keg: "Penyambutan, Pengawasan Kedatangan & Ketertiban Lingkungan Madrasah",
+              area: "Madrasah Jl. Jend. Sudirman & Madrasah Lrg. Fortuna",
+              ket: totalPetugasPiket > 0
+                ? ("Terjadwal " + totalPetugasPiket + " petugas piket pada hari " + fPiketHari)
+                : ("Tidak ada petugas piket terjadwal pada hari " + fPiketHari)
+            },
+            {
+              keg: "Penanganan Guru Berhalangan (Sakit / Izin / Tugas) & Penugasan Guru Pengganti",
+              area: "Seluruh Rombel (1A–6B) & Sesi KBM",
+              ket: subList.length > 0
+                ? ("Tercatat " + subList.length + " pengalihan/pengganti KBM pada " + fPiketTgl)
+                : ("Tidak ada catatan penggantian guru pada " + fPiketTgl)
+            },
+            {
+              keg: "Pemantauan Kehadiran Guru/Siswa, Izin Keluar/Pulang Awal & KBM Sore/PLO",
+              area: "Madrasah Sudirman Pagi/Sore & Madrasah Fortuna",
+              ket: "Dicatat melalui modul Piket & Pengganti serta Pantau Absen"
+            }
+          ];
+
+          var lampiranHtml = '<h4 style="margin:12px 0 6px; font-size:10.5pt;">Lampiran Uraian Tugas & Aktivitas Guru Piket / PLO (' + esc(fPiketHari) + ', ' + esc(fPiketTgl) + ')</h4>' +
+            '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:9pt;">' +
+            '<thead><tr style="background:#f1f5f9;"><th>No</th><th>Uraian Kegiatan / Tugas Piket</th><th>Lokasi / Cakupan</th><th>Catatan Pelaksanaan Tanggal ' + esc(fPiketTgl) + '</th></tr></thead><tbody>' +
+            lampiranRows.map(function (lr, lIdx) {
+              return '<tr>' +
+                '<td align="center">' + (lIdx + 1) + '</td>' +
+                '<td><b>' + esc(lr.keg) + '</b></td>' +
+                '<td>' + esc(lr.area) + '</td>' +
+                '<td>' + esc(lr.ket) + '</td>' +
+              '</tr>';
+            }).join("") +
+            '</tbody></table>';
+
           bodyRows = filterBadgeLine +
             '<p style="margin-bottom:6px; font-size:9.5pt;">Hari / Tanggal: <b>' + esc(fPiketHari) + ', ' + esc(fPiketTgl) + '</b> | Tahun Pelajaran: <b>' + esc(st.tahunPelajaran) + '</b></p>' +
             '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:9pt;">' +
-            '<thead><tr style="background:#f1f5f9;"><th>No</th><th>Kampus / Sesi Piket</th><th>Nama Guru / PLO</th><th>Keterangan</th></tr></thead><tbody>' +
-            buildRosterRows(sPagiIds, "Kampus Jl. Jend. Sudirman", "07.00 – 13.40 WIB") +
-            buildRosterRows(fPagiIds, "Kampus Lrg. Fortuna", "07.00 – 13.40 WIB") +
+            '<thead><tr style="background:#f1f5f9;"><th>No</th><th>Madrasah / Sesi Piket</th><th>Nama Guru / PLO</th><th>Keterangan</th></tr></thead><tbody>' +
+            buildRosterRows(sPagiIds, "Madrasah Jl. Jend. Sudirman", "07.00 – 13.40 WIB") +
+            buildRosterRows(fPagiIds, "Madrasah Lrg. Fortuna", "07.00 – 13.40 WIB") +
             buildRosterRows(sSoreIds, "Piket Guru & PLO Sore (Jl. Jend. Sudirman)", "13.40 – 15.30 WIB") +
             '</tbody></table>' +
-            subTableHtml;
+            subTableHtml +
+            lampiranHtml;
 
       }
 
@@ -16899,6 +16936,21 @@ function openF4Preview(reportType) {
                       signer = waliJadSig;
                     }
                     jabTtd = "Guru Kelas " + klsJadSig;
+                  } else if (activeRepType === "piketPengganti") {
+                    var pkSigTgl = uiState.piketDate || getTodayISO();
+                    var pkSigHari = getDayNameIndo(pkSigTgl);
+                    var pkDetSig = state.jadwalPiketDetail || buildDefaultState().jadwalPiketDetail;
+                    var pkCandidateIds = []
+                      .concat((pkDetSig.sudirmanPagi && pkDetSig.sudirmanPagi[pkSigHari]) || [])
+                      .concat((pkDetSig.fortunaPagi && pkDetSig.fortunaPagi[pkSigHari]) || [])
+                      .concat((pkDetSig.sudirmanSore && pkDetSig.sudirmanSore[pkSigHari]) || []);
+                    if ((!uiState.f4GuruId || uiState.f4GuruId === "ALL") && pkCandidateIds.length > 0) {
+                      var pkFirst = findPtkById(pkCandidateIds[0]);
+                      if (pkFirst && pkFirst.data) {
+                        signer = pkFirst.data;
+                      }
+                    }
+                    jabTtd = (signer && signer.jabatan) ? ("Guru Piket / " + signer.jabatan) : "Guru Piket";
                   } else {
                     jabTtd = signer.jenisGuru === "Guru Kelas"
                       ? ("Guru Kelas" + (signer.waliKelas ? (" " + signer.waliKelas) : ""))
