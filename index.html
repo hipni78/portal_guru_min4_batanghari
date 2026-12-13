@@ -16464,10 +16464,10 @@ function openF4Preview(reportType) {
               return j.kelas === targetKelasPerKelas;
             }
             if (selKelas !== "ALL" && j.kelas !== selKelas) return false;
-            if (selGuruId !== "ALL" && j.pengampuId !== selGuruId) return false;
-            if (selKelas !== "ALL" && selGuruId === "ALL" && activeType === "jadwalGuruKelas") {
+            if (selKelas !== "ALL" && activeType === "jadwalGuruKelas") {
               return true;
             }
+            if (selGuruId !== "ALL" && j.pengampuId !== selGuruId) return false;
             if (activeType === "jadwalGuruMapel") {
               if (j.pengampuType === "guru") {
                 var gObj = guruLookup[j.pengampuId];
