@@ -15209,7 +15209,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     }).join("")
                   : '<span class="text-xs font-semibold text-slate-500">Belum ada petugas piket pada sesi & hari ini.</span>') +
               '</div>' +
-            '</div>') : '') + ';
+            '</div>') : '') + ';'
 
           bodyEl.innerHTML = pHtml;
           return;
@@ -18073,6 +18073,7 @@ function openF4Preview(reportType) {
               saveState();
               renderModalContent("piketGuru");
               showToast("Catatan harian guru piket tanggal " + dtHapus + " dihapus.", "success");
+            }
           } else if (act === "siswa-semua-hadir") {
             var sDt = uiState.siswaDate || getTodayISO();
             if (!state.absensiSiswa[sDt]) state.absensiSiswa[sDt] = {};
