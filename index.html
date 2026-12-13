@@ -5095,11 +5095,27 @@
             toleransiMenit: 10,
             tahunPelajaran: "2026/2027",
             semester: "Ganjil",
+            mingguEfektifGanjil: 19,
+            mingguEfektifGenap: 18,
+            kaldikGanjilMulai: "2026-07-13",
+            kaldikGanjilSelesai: "2026-12-19",
+            kaldikSasGanjilMulai: "2026-11-23",
+            kaldikSasGanjilSelesai: "2026-12-05",
+            kaldikRaporGanjil: "2026-12-19",
+            kaldikLiburGanjilMulai: "2026-12-21",
+            kaldikLiburGanjilSelesai: "2027-01-02",
+            kaldikGenapMulai: "2027-01-04",
+            kaldikGenapSelesai: "2027-06-19",
+            kaldikSatGenapMulai: "2027-05-24",
+            kaldikSatGenapSelesai: "2027-06-05",
+            kaldikRaporGenap: "2027-06-19",
+            kaldikLiburGenapMulai: "2027-06-21",
+            kaldikLiburGenapSelesai: "2027-07-10",
             kaldikStatus: "PASCA_SAS",
-            kaldikCatatan: "Pembelajaran & Asesmen Sumatif Akhir Semester (SAS) Ganjil TP 2026/2027 telah selesai • Masa Pengolahan Nilai RDM, Class Meeting & Pembagian Rapor",
+            kaldikCatatan: "Rentang ASAS Gasal 23 Nov–5 Des 2026 • Rapor Gasal 18–19 Des 2026 • Libur Semester Gasal 21 Des 2026–2 Jan 2027 • Awal Genap 4 Jan 2027",
             kaldikRaporDate: "2026-12-19",
             kaldikLiburMulai: "2026-12-21",
-            kaldikLiburSelesai: "2027-01-03",
+            kaldikLiburSelesai: "2027-01-02",
             gasUrl: DEFAULT_GAS_URL
           },
           kmaKelasTargetOverrides: {},
@@ -10730,8 +10746,14 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
       function renderKaldikNoticeHtml(compact) {
         var st = (state && state.settings) || {};
         var info = getActiveKaldikStatus();
+        var smtAktif = st.semester || "Ganjil";
+        var tpAktif = st.tahunPelajaran || "2026/2027";
+        var meGanjil = parseInt(st.mingguEfektifGanjil, 10) || 19;
+        var meGenap = parseInt(st.mingguEfektifGenap, 10) || 18;
+        var totalMe = meGanjil + meGenap;
         var noteText = (st.kaldikCatatan && st.kaldikCatatan.trim()) ? st.kaldikCatatan.trim() : info.defaultDesc;
         var extraDates = [];
+        extraDates.push("TP <b>" + esc(tpAktif) + "</b> • Semester <b>" + esc(smtAktif) + "</b> (" + (smtAktif === "Genap" ? meGenap : meGanjil) + " Mg Efektif / Total " + totalMe + " Mg)");
         if (st.kaldikRaporDate) extraDates.push("Pembagian Rapor: <b>" + esc(st.kaldikRaporDate) + "</b>");
         if (st.kaldikLiburMulai && st.kaldikLiburSelesai) {
           extraDates.push("Libur Semester: <b>" + esc(st.kaldikLiburMulai) + " s.d. " + esc(st.kaldikLiburSelesai) + "</b>");
@@ -10739,12 +10761,16 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         return '<div class="p-3 rounded-2xl border ' + info.bannerCls + ' flex flex-wrap items-start justify-between gap-2">' +
           '<div class="space-y-1 min-w-0 flex-1">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
-              '<span class="px-2 py-0.5 rounded-md border text-[10px] font-black uppercase ' + info.badgeCls + '">' + info.icon + ' Kalender Pendidikan: ' + esc(info.label) + '</span>' +
+              '<span class="px-2 py-0.5 rounded-md border text-[10px] font-black uppercase ' + info.badgeCls + '">' + info.icon + ' Kaldik ' + esc(smtAktif) + ': ' + esc(info.label) + '</span>' +
+              '<span class="px-2 py-0.5 rounded-md bg-white/80 border border-slate-300 text-slate-800 text-[10px] font-extrabold">Kepdirjen Pendis 4860/2026 • 35 Menit/JP</span>' +
             '</div>' +
             '<p class="text-[11px] font-semibold leading-snug">' + esc(noteText) + '</p>' +
-            (extraDates.length ? '<p class="text-[10px] opacity-85">' + extraDates.join(" • ") + '</p>' : '') +
+            (extraDates.length ? '<p class="text-[10px] opacity-90">' + extraDates.join(" • ") + '</p>' : '') +
           '</div>' +
-          '<button type="button" data-action="open-kaldik-settings" class="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-slate-300 text-slate-800 text-[10px] font-extrabold shrink-0">⚙️ Ubah Kaldik</button>' +
+          '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 shrink-0">' +
+            '<button type="button" data-action="quick-switch-semester" class="px-2.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[10px] font-extrabold">🔄 Pindah ke ' + (smtAktif === "Ganjil" ? "Semester Genap" : "Semester Ganjil") + '</button>' +
+            '<button type="button" data-action="open-kaldik-settings" class="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-slate-300 text-slate-800 text-[10px] font-extrabold">⚙️ Ubah Kaldik</button>' +
+          '</div>' +
         '</div>';
       }
 
@@ -14631,14 +14657,27 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">No. WA Kepala Madrasah</label><input type="text" name="waKepala" value="' + esc(st.waKepala) + '" placeholder="Kosong (Uji Coba) / 6282283306780" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
                 '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">No. WA Waka Kurikulum</label><input type="text" name="waWaka" value="' + esc(st.waWaka) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
                 '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">Toleransi Telat (Menit)</label><input type="number" name="toleransiMenit" value="' + esc(st.toleransiMenit) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
-                '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">Tahun Pelajaran / Semester</label><input type="text" name="tahunPelajaran" value="' + esc(st.tahunPelajaran) + '" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
+                '<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">Tahun Pelajaran</label><input type="text" name="tahunPelajaran" value="' + esc(st.tahunPelajaran) + '" placeholder="2026/2027" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold" /></div>' +
+'<div><label class="block text-[11px] font-extrabold text-slate-600 mb-1">Semester Aktif</label><select name="semester" id="selectSemesterAktifMaster" class="w-full rounded-xl border border-emerald-400 bg-white px-3 py-2 text-xs font-extrabold text-emerald-950">' +
+'<option value="Ganjil"' + ((st.semester || "Ganjil") === "Ganjil" ? " selected" : "") + '>Semester Ganjil (Gasal)</option>' +
+'<option value="Genap"' + (st.semester === "Genap" ? " selected" : "") + '>Semester Genap</option>' +
+'</select></div>' +
               '</div>' +
-              '<div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-300 space-y-2">' +
-                '<p class="text-xs font-black text-amber-950">🗓️ Kalender Pendidikan & Kontrol Notifikasi KBM</p>' +
+              '<div class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-300 space-y-3">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                  '<div>' +
+                    '<p class="text-xs font-black text-amber-950">🗓️ Kalender Pendidikan & Jadwal Semester (Kepdirjen Pendis No. 4860 Tahun 2026)</p>' +
+                    '<p class="text-[10px] font-semibold text-amber-900">Minimal 36 Minggu Efektif / Tahun • Jenjang MI 35 Menit/JP • Sinkron Otomatis Beranda & Notifikasi KBM</p>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap gap-1.5">' +
+                    '<button type="button" data-apply-kaldik-preset="GANJIL_PASCA_SAS" class="px-2.5 py-1 rounded-lg bg-amber-200 hover:bg-amber-300 text-amber-950 text-[10px] font-extrabold">Preset Ganjil (Pasca-SAS)</button>' +
+                    '<button type="button" data-apply-kaldik-preset="GENAP_AWAL" class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-extrabold">Preset Genap (KBM Aktif)</button>' +
+                  '</div>' +
+                '</div>' +
                 '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
                   '<div class="sm:col-span-2">' +
                     '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Status Periode Kalender Pendidikan Saat Ini</label>' +
-                    '<select name="kaldikStatus" class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-900">' +
+                    '<select name="kaldikStatus" id="selectKaldikStatusMaster" class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-extrabold text-slate-900">' +
                       '<option value="KBM_AKTIF"' + (st.kaldikStatus === "KBM_AKTIF" ? " selected" : "") + '>📘 KBM Efektif Berlangsung (Notifikasi Jadwal Aktif)</option>' +
                       '<option value="UJIAN_SAS"' + (st.kaldikStatus === "UJIAN_SAS" ? " selected" : "") + '>📝 Pelaksanaan Ujian Sumatif / SAS / SAT (Jeda Notifikasi KBM)</option>' +
                       '<option value="PASCA_SAS"' + ((!st.kaldikStatus || st.kaldikStatus === "PASCA_SAS") ? " selected" : "") + '>🎓 Pasca-Ujian / Pengolahan Nilai RDM & Class Meeting (Jeda Notifikasi KBM)</option>' +
@@ -14647,19 +14686,41 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   '</div>' +
                   '<div class="sm:col-span-2">' +
                     '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Keterangan / Pengumuman Kalender Pendidikan di Beranda</label>' +
-                    '<input type="text" name="kaldikCatatan" value="' + esc(st.kaldikCatatan || "") + '" placeholder="Contoh: SAS Ganjil selesai • Pengolahan Nilai RDM & Pembagian Rapor" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                    '<input type="text" name="kaldikCatatan" id="inputKaldikCatatanMaster" value="' + esc(st.kaldikCatatan || "") + '" placeholder="Contoh: SAS Ganjil selesai • Pengolahan Nilai RDM & Pembagian Rapor" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
                   '</div>' +
                   '<div>' +
-                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Tanggal Pembagian Rapor</label>' +
-                    '<input type="date" name="kaldikRaporDate" value="' + esc(st.kaldikRaporDate || "2026-12-19") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Minggu Efektif Semester Ganjil</label>' +
+                    '<input type="number" name="mingguEfektifGanjil" min="15" max="24" value="' + esc(st.mingguEfektifGanjil || 19) + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
                   '</div>' +
                   '<div>' +
-                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Mulai Libur Semester</label>' +
-                    '<input type="date" name="kaldikLiburMulai" value="' + esc(st.kaldikLiburMulai || "2026-12-21") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Minggu Efektif Semester Genap</label>' +
+                    '<input type="number" name="mingguEfektifGenap" min="15" max="24" value="' + esc(st.mingguEfektifGenap || 18) + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
                   '</div>' +
-                  '<div class="sm:col-span-2">' +
-                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Akhir Libur Semester</label>' +
-                    '<input type="date" name="kaldikLiburSelesai" value="' + esc(st.kaldikLiburSelesai || "2027-01-03") + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+                '</div>' +
+                '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">' +
+                  '<div class="p-2.5 rounded-xl bg-white border border-amber-200 space-y-1.5">' +
+                    '<p class="text-[11px] font-black text-emerald-900">📅 Jadwal Semester Ganjil (Gasal)</p>' +
+                    '<div class="grid grid-cols-2 gap-1.5">' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Awal Masuk</label><input type="date" name="kaldikGanjilMulai" value="' + esc(st.kaldikGanjilMulai || "2026-07-13") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Akhir Semester</label><input type="date" name="kaldikGanjilSelesai" value="' + esc(st.kaldikGanjilSelesai || "2026-12-19") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Mulai SAS Ganjil</label><input type="date" name="kaldikSasGanjilMulai" value="' + esc(st.kaldikSasGanjilMulai || "2026-11-23") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Selesai SAS</label><input type="date" name="kaldikSasGanjilSelesai" value="' + esc(st.kaldikSasGanjilSelesai || "2026-12-05") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Rapor Ganjil</label><input type="date" name="kaldikRaporGanjil" value="' + esc(st.kaldikRaporGanjil || st.kaldikRaporDate || "2026-12-19") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Mulai Libur</label><input type="date" name="kaldikLiburGanjilMulai" value="' + esc(st.kaldikLiburGanjilMulai || st.kaldikLiburMulai || "2026-12-21") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div class="col-span-2"><label class="block text-[10px] font-bold text-slate-600">Akhir Libur Semester Ganjil</label><input type="date" name="kaldikLiburGanjilSelesai" value="' + esc(st.kaldikLiburGanjilSelesai || st.kaldikLiburSelesai || "2027-01-02") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="p-2.5 rounded-xl bg-white border border-emerald-200 space-y-1.5">' +
+                    '<p class="text-[11px] font-black text-teal-900">📅 Jadwal Semester Genap</p>' +
+                    '<div class="grid grid-cols-2 gap-1.5">' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Awal Masuk</label><input type="date" name="kaldikGenapMulai" value="' + esc(st.kaldikGenapMulai || "2027-01-04") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Akhir Semester</label><input type="date" name="kaldikGenapSelesai" value="' + esc(st.kaldikGenapSelesai || "2027-06-19") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Mulai SAT/PAT</label><input type="date" name="kaldikSatGenapMulai" value="' + esc(st.kaldikSatGenapMulai || "2027-05-24") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Selesai SAT/PAT</label><input type="date" name="kaldikSatGenapSelesai" value="' + esc(st.kaldikSatGenapSelesai || "2027-06-05") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Rapor Genap</label><input type="date" name="kaldikRaporGenap" value="' + esc(st.kaldikRaporGenap || "2027-06-19") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div><label class="block text-[10px] font-bold text-slate-600">Mulai Libur</label><input type="date" name="kaldikLiburGenapMulai" value="' + esc(st.kaldikLiburGenapMulai || "2027-06-21") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                      '<div class="col-span-2"><label class="block text-[10px] font-bold text-slate-600">Akhir Libur Kenaikan Kelas</label><input type="date" name="kaldikLiburGenapSelesai" value="' + esc(st.kaldikLiburGenapSelesai || "2027-07-10") + '" class="w-full rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-bold" /></div>' +
+                    '</div>' +
                   '</div>' +
                 '</div>' +
               '</div>' +
@@ -17541,6 +17602,51 @@ function openF4Preview(reportType) {
           return;
         }
 
+        var quickSwitchSmtBtn = target.closest('[data-action="quick-switch-semester"]');
+        if (quickSwitchSmtBtn) {
+          var nextSmt = (state.settings.semester === "Genap") ? "Ganjil" : "Genap";
+          state.settings.semester = nextSmt;
+          if (nextSmt === "Genap") {
+            state.settings.kaldikStatus = "KBM_AKTIF";
+            state.settings.kaldikRaporDate = state.settings.kaldikRaporGenap || "2027-06-19";
+            state.settings.kaldikLiburMulai = state.settings.kaldikLiburGenapMulai || "2027-06-21";
+            state.settings.kaldikLiburSelesai = state.settings.kaldikLiburGenapSelesai || "2027-07-10";
+            state.settings.kaldikCatatan = "Semester Genap TP " + (state.settings.tahunPelajaran || "2026/2027") + " • Awal Masuk 4 Jan 2027 • ASAS Genap 24 Mei–5 Jun 2027 • Rapor 18–19 Jun 2027";
+          } else {
+            state.settings.kaldikStatus = "PASCA_SAS";
+            state.settings.kaldikRaporDate = state.settings.kaldikRaporGanjil || "2026-12-19";
+            state.settings.kaldikLiburMulai = state.settings.kaldikLiburGanjilMulai || "2026-12-21";
+            state.settings.kaldikLiburSelesai = state.settings.kaldikLiburGanjilSelesai || "2027-01-02";
+            state.settings.kaldikCatatan = "Rentang ASAS Gasal 23 Nov–5 Des 2026 • Rapor Gasal 18–19 Des 2026 • Libur Semester Gasal 21 Des 2026–2 Jan 2027";
+          }
+          state.settingsUpdatedAt = Date.now();
+          state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.settingsUpdatedAt);
+          saveState();
+          renderDashboard();
+          showToast("Kalender Pendidikan diperbarui ke Semester " + nextSmt + "!", "success");
+          return;
+        }
+
+        var presetKaldikBtn = target.closest("[data-apply-kaldik-preset]");
+        if (presetKaldikBtn) {
+          var pKey = presetKaldikBtn.getAttribute("data-apply-kaldik-preset");
+          var smtSel = document.getElementById("selectSemesterAktifMaster");
+          var stSel = document.getElementById("selectKaldikStatusMaster");
+          var catInp = document.getElementById("inputKaldikCatatanMaster");
+          if (pKey === "GENAP_AWAL") {
+            if (smtSel) smtSel.value = "Genap";
+            if (stSel) stSel.value = "KBM_AKTIF";
+            if (catInp) catInp.value = "Semester Genap TP 2026/2027 Aktif (Awal Masuk 4 Januari 2027 • 18 Minggu Efektif • KBM & Jurnal KBC Berjalan Normal)";
+            showToast("Preset Semester Genap diterapkan ke formulir. Klik Simpan untuk menyimpan.", "info");
+          } else {
+            if (smtSel) smtSel.value = "Ganjil";
+            if (stSel) stSel.value = "PASCA_SAS";
+            if (catInp) catInp.value = "Pembelajaran & Asesmen Sumatif Akhir Semester (SAS) Ganjil TP 2026/2027 telah selesai • Masa Pengolahan Nilai RDM, Class Meeting & Pembagian Rapor";
+            showToast("Preset Semester Ganjil (Pasca-SAS) diterapkan ke formulir. Klik Simpan untuk menyimpan.", "info");
+          }
+          return;
+        }
+
         var rdmSubTabBtn = target.closest("[data-rdm-subtab]");
         if (rdmSubTabBtn) {
           uiState.rdmSubTab = rdmSubTabBtn.getAttribute("data-rdm-subtab");
@@ -18656,11 +18762,34 @@ function openF4Preview(reportType) {
           state.settings.waWaka = (fd.get("waWaka") || "6282227097005").trim();
           state.settings.toleransiMenit = parseInt(fd.get("toleransiMenit"), 10) || 10;
           state.settings.tahunPelajaran = fd.get("tahunPelajaran") || "2026/2027";
+          state.settings.semester = fd.get("semester") || state.settings.semester || "Ganjil";
+          state.settings.mingguEfektifGanjil = parseInt(fd.get("mingguEfektifGanjil"), 10) || 19;
+          state.settings.mingguEfektifGenap = parseInt(fd.get("mingguEfektifGenap"), 10) || 18;
+          state.settings.kaldikGanjilMulai = (fd.get("kaldikGanjilMulai") || "2026-07-13").trim();
+          state.settings.kaldikGanjilSelesai = (fd.get("kaldikGanjilSelesai") || "2026-12-19").trim();
+          state.settings.kaldikSasGanjilMulai = (fd.get("kaldikSasGanjilMulai") || "2026-11-23").trim();
+          state.settings.kaldikSasGanjilSelesai = (fd.get("kaldikSasGanjilSelesai") || "2026-12-05").trim();
+          state.settings.kaldikRaporGanjil = (fd.get("kaldikRaporGanjil") || "2026-12-19").trim();
+          state.settings.kaldikLiburGanjilMulai = (fd.get("kaldikLiburGanjilMulai") || "2026-12-21").trim();
+          state.settings.kaldikLiburGanjilSelesai = (fd.get("kaldikLiburGanjilSelesai") || "2027-01-02").trim();
+          state.settings.kaldikGenapMulai = (fd.get("kaldikGenapMulai") || "2027-01-04").trim();
+          state.settings.kaldikGenapSelesai = (fd.get("kaldikGenapSelesai") || "2027-06-19").trim();
+          state.settings.kaldikSatGenapMulai = (fd.get("kaldikSatGenapMulai") || "2027-05-24").trim();
+          state.settings.kaldikSatGenapSelesai = (fd.get("kaldikSatGenapSelesai") || "2027-06-05").trim();
+          state.settings.kaldikRaporGenap = (fd.get("kaldikRaporGenap") || "2027-06-19").trim();
+          state.settings.kaldikLiburGenapMulai = (fd.get("kaldikLiburGenapMulai") || "2027-06-21").trim();
+          state.settings.kaldikLiburGenapSelesai = (fd.get("kaldikLiburGenapSelesai") || "2027-07-10").trim();
           state.settings.kaldikStatus = fd.get("kaldikStatus") || "PASCA_SAS";
           state.settings.kaldikCatatan = (fd.get("kaldikCatatan") || "").trim();
-          state.settings.kaldikRaporDate = (fd.get("kaldikRaporDate") || "").trim();
-          state.settings.kaldikLiburMulai = (fd.get("kaldikLiburMulai") || "").trim();
-          state.settings.kaldikLiburSelesai = (fd.get("kaldikLiburSelesai") || "").trim();
+          if (state.settings.semester === "Genap") {
+            state.settings.kaldikRaporDate = state.settings.kaldikRaporGenap;
+            state.settings.kaldikLiburMulai = state.settings.kaldikLiburGenapMulai;
+            state.settings.kaldikLiburSelesai = state.settings.kaldikLiburGenapSelesai;
+          } else {
+            state.settings.kaldikRaporDate = state.settings.kaldikRaporGanjil;
+            state.settings.kaldikLiburMulai = state.settings.kaldikLiburGanjilMulai;
+            state.settings.kaldikLiburSelesai = state.settings.kaldikLiburGanjilSelesai;
+          }
           state.settings.gasUrl = (fd.get("gasUrl") || DEFAULT_GAS_URL).trim();
           var pinVal = String(fd.get("restrictedSwitchPin") || "").trim();
           var resolvedPin = pinVal || "4040";
