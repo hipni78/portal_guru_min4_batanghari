@@ -16341,6 +16341,101 @@ function openF4Preview(reportType) {
             });
           }
           bodyRows += '</tbody></table>';
+
+          // Ringkasan Rekap per PTK di bawah tabel utama
+          var ptkRecapMap = {};
+          getAllPtk().forEach(function (item) {
+            var p = item.data;
+            if (!p || !p.id) return;
+            if (selGuruId !== "ALL" && p.id !== selGuruId) return;
+            ptkRecapMap[p.id] = {
+              id: p.id,
+              nama: p.nama || p.id,
+              hadir: 0,
+              tugas: 0,
+              izin: 0,
+              sakit: 0,
+              total: 0,
+              lastWaktu: "-"
+            };
+          });
+
+          matchedRecs.forEach(function (r) {
+            var keyId = r.pengampuId || "";
+            var foundKey = keyId && ptkRecapMap[keyId] ? keyId : null;
+            if (!foundKey && r.nama) {
+              Object.keys(ptkRecapMap).forEach(function (kId) {
+                if (!foundKey && String(ptkRecapMap[kId].nama || "").trim().toLowerCase() === String(r.nama || "").trim().toLowerCase()) {
+                  foundKey = kId;
+                }
+              });
+            }
+            if (!foundKey) {
+              var extraKey = keyId || ("NAMA_" + String(r.nama || idx));
+              if (!ptkRecapMap[extraKey]) {
+                ptkRecapMap[extraKey] = {
+                  id: keyId || "-",
+                  nama: r.nama || "-",
+                  hadir: 0,
+                  tugas: 0,
+                  izin: 0,
+                  sakit: 0,
+                  total: 0,
+                  lastWaktu: "-"
+                };
+              }
+              foundKey = extraKey;
+            }
+            var rowRec = ptkRecapMap[foundKey];
+            var stVal = String(r.status || "").trim();
+            if (stVal === "Hadir") rowRec.hadir++;
+            else if (stVal === "Tugas") rowRec.tugas++;
+            else if (stVal === "Izin") rowRec.izin++;
+            else if (stVal === "Sakit") rowRec.sakit++;
+            rowRec.total++;
+            if (r.waktu && r.waktu !== "-") rowRec.lastWaktu = r.waktu;
+          });
+
+          var recapRowsArr = Object.keys(ptkRecapMap).map(function (kId) { return ptkRecapMap[kId]; });
+          recapRowsArr.sort(function (a, b) {
+            if (b.total !== a.total) return b.total - a.total;
+            return String(a.nama).localeCompare(String(b.nama), "id");
+          });
+
+          bodyRows += '<div style="margin-top:12px;">' +
+            '<p style="margin:0 0 5px 0; font-size:9.5pt; font-weight:bold;">RINGKASAN REKAP KEHADIRAN PER PTK' +
+            (selBulan ? (" (" + esc(formatMonthIndo(selBulan)) + ")") : "") + '</p>' +
+            '<table border="1" cellspacing="0" cellpadding="4" style="width:100%; border-collapse:collapse; font-size:9.5pt;">' +
+            '<thead><tr style="background:#f1f5f9;"><th>No</th><th>Nama PTK</th><th>Hadir</th><th>Tugas</th><th>Izin</th><th>Sakit</th><th>Total Sesi</th><th>Waktu Terakhir</th></tr></thead><tbody>';
+
+          if (!recapRowsArr.length) {
+            bodyRows += '<tr><td colspan="8" align="center">Tidak ada data PTK sesuai filter.</td></tr>';
+          } else {
+            var sumH = 0, sumT = 0, sumI = 0, sumS = 0, sumTot = 0;
+            recapRowsArr.forEach(function (rr, rIdx) {
+              sumH += rr.hadir; sumT += rr.tugas; sumI += rr.izin; sumS += rr.sakit; sumTot += rr.total;
+              bodyRows += '<tr>' +
+                '<td align="center">' + (rIdx + 1) + '</td>' +
+                '<td>' + esc(rr.nama) + '</td>' +
+                '<td align="center"><b>' + rr.hadir + '</b></td>' +
+                '<td align="center">' + rr.tugas + '</td>' +
+                '<td align="center">' + rr.izin + '</td>' +
+                '<td align="center">' + rr.sakit + '</td>' +
+                '<td align="center"><b>' + rr.total + '</b></td>' +
+                '<td align="center">' + esc(rr.lastWaktu) + '</td>' +
+              '</tr>';
+            });
+            bodyRows += '<tr style="background:#f8fafc; font-weight:bold;">' +
+              '<td colspan="2" align="right">JUMLAH REKAP</td>' +
+              '<td align="center">' + sumH + '</td>' +
+              '<td align="center">' + sumT + '</td>' +
+              '<td align="center">' + sumI + '</td>' +
+              '<td align="center">' + sumS + '</td>' +
+              '<td align="center">' + sumTot + '</td>' +
+              '<td align="center">-</td>' +
+            '</tr>';
+          }
+          bodyRows += '</tbody></table></div>';
                 } else if (activeType === "presensiSiswa") {
           var f4Scope = getTeacherRombelScope(findPtkById(state.activePtkId), uiState.pantauDate || uiState.siswaDate || getTodayISO());
           var targetKlsSiswa = selKelas !== "ALL" ? selKelas : ((uiState.siswaKelas && f4Scope.rombels.indexOf(uiState.siswaKelas) !== -1) ? uiState.siswaKelas : (f4Scope.rombels[0] || "6A"));
