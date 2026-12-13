@@ -11025,7 +11025,8 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
           }),
           waGuruList: waList,
           waKepala: normalizeWaNumber(state.settings && state.settings.waKepala),
-          waWaka: normalizeWaNumber((state.settings && state.settings.waWaka) || "6282227097005")
+          waWaka: normalizeWaNumber((state.settings && state.settings.waWaka) || "6282227097005"),
+          fonnteToken: String((state.settings && state.settings.fonnteToken) || "").trim()
         };
 
         try {
