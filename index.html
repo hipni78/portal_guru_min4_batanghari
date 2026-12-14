@@ -10756,6 +10756,65 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
       };
 
 
+
+      function clearPortalCacheAndReset(opts) {
+        var o = opts || {};
+        var prevGasUrl = (state && state.settings && state.settings.gasUrl) ? String(state.settings.gasUrl).trim() : DEFAULT_GAS_URL;
+        var prevPin = getRestrictedSwitchPin();
+
+        if (o.pushBeforeClear) {
+          try { flushSyncQueue(true); } catch (eF) {}
+        }
+
+        try {
+          if (window.localStorage) {
+            var keysToRemove = [];
+            for (var kIdx = 0; kIdx < localStorage.length; kIdx++) {
+              var kName = localStorage.key(kIdx);
+              if (kName && (kName === STORAGE_KEY || kName.indexOf("MIN4_BATANGHARI_") === 0 || kName.indexOf("PORTAL_MIN4_") === 0)) {
+                keysToRemove.push(kName);
+              }
+            }
+            if (keysToRemove.indexOf(STORAGE_KEY) === -1) keysToRemove.push(STORAGE_KEY);
+            keysToRemove.forEach(function (rk) { localStorage.removeItem(rk); });
+          }
+        } catch (eLsClr) {}
+
+        if (window.caches && typeof window.caches.keys === "function") {
+          window.caches.keys().then(function (cNames) {
+            return Promise.all((cNames || []).map(function (cn) { return window.caches.delete(cn); }));
+          }).catch(function () {});
+        }
+
+        if (navigator.serviceWorker && typeof navigator.serviceWorker.getRegistrations === "function") {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            (regs || []).forEach(function (rg) {
+              try { rg.unregister(); } catch (eUnr) {}
+            });
+          }).catch(function () {});
+        }
+
+        state = buildDefaultState();
+        ensureKamadInState();
+        if (o.preserveGasConfig !== false) {
+          state.settings.gasUrl = prevGasUrl || DEFAULT_GAS_URL;
+          state.settings.restrictedSwitchPin = prevPin || "4040";
+          state.restrictedSwitchPin = prevPin || "4040";
+        }
+        state.syncMeta = {
+          lastSyncAt: new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB",
+          lastSyncStatus: "Cache Lokal Dibersihkan & Dimuat Ulang",
+          lastError: ""
+        };
+        saveState();
+        renderDashboard();
+        refreshMainMenuCardsByRole();
+        if (uiState.activeModal) {
+          renderModalContent(uiState.activeModal);
+        }
+        showToast("Cache lokal & penyimpanan browser dibersihkan. Data bawaan portal dimuat ulang.", "success");
+      }
+
       function buildJadwalDiagnosticReport(pDateIso) {
         var effDate = pDateIso || getTodayISO();
         var effDay = getDayNameIndo(effDate);
@@ -10854,6 +10913,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
             '<div class="flex flex-wrap items-center gap-1.5">' +
               '<button type="button" data-action="copy-jadwal-diag" data-diag-text="' + esc(summaryTxt) + '" class="px-2.5 py-1.5 rounded-xl bg-indigo-800 hover:bg-indigo-900 text-white text-[10px] font-extrabold">📋 Salin Ringkasan Diag</button>' +
               '<button type="button" data-action="force-pull-cloud" class="px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[10px] font-extrabold">⬇ Tarik Paksa Cloud</button>' +
+              '<button type="button" data-action="clear-portal-cache" class="px-2.5 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-[10px] font-extrabold">🧹 Bersihkan Cache</button>' +
               '<button type="button" data-action="sync-cloud" class="px-2.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[10px] font-extrabold">☁ Sync Sekarang</button>' +
             '</div>' +
           '</div>' +
@@ -18314,6 +18374,10 @@ function openF4Preview(reportType) {
             }
           } else if (act === "force-pull-cloud") {
             syncFromCloud({ silent: false, forceReplaceFromCloud: true });
+          } else if (act === "clear-portal-cache") {
+            if (confirm("Bersihkan cache lokal & muat ulang data bawaan portal pada perangkat ini? Pastikan data penting sudah di-Sync ke Cloud atau di-backup.")) {
+              clearPortalCacheAndReset({ preserveGasConfig: true });
+            }
           } else if (act === "sync-cloud" || act === "push-cloud") {
             var syncRes = flushSyncQueue(true);
             var hasAny = syncRes.fullOk || syncRes.sentNow > 0;
