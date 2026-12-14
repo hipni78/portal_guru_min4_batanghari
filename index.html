@@ -435,6 +435,13 @@
           <span class="font-extrabold text-slate-800">Unduhan</span>
         </button>
 
+        <button type="button" data-open-modal="imporEksporJson" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-amber-500 to-teal-800 text-white flex items-center justify-center">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+          </div>
+          <span class="font-extrabold text-slate-800">Impor & Ekspor JSON</span>
+        </button>
+
         <button type="button" data-open-modal="pengumumanWa" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-green-500 to-emerald-800 text-white flex items-center justify-center">
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
@@ -10514,6 +10521,7 @@
           "cetakF4",
           "piketGuru",
           "unduhanApp",
+          "imporEksporJson",
           "pengumumanWa"
         ],
         KEPALA: [
@@ -10531,6 +10539,7 @@
           "cetakF4",
           "piketGuru",
           "unduhanApp",
+          "imporEksporJson",
           "pengumumanWa"
         ]
       };
@@ -10544,6 +10553,7 @@
         "dataMaster",
         "cetakF4",
         "unduhanApp",
+        "imporEksporJson",
         "pengumumanWa"
       ];
 
@@ -10573,7 +10583,7 @@
         var isFullAdmin = (roleKey === "WAKAKUR" || roleKey === "KEPALA" || hasFullPtkAccess(activeEntry));
         var adminList = (typeof ADMIN_ONLY_MODALS !== "undefined") ? ADMIN_ONLY_MODALS : [
           "jadwalSemua", "editJadwal", "pembagianTugas", "cekBentrok",
-          "jamMengajar", "dataMaster", "cetakF4", "unduhanApp", "pengumumanWa"
+          "jamMengajar", "dataMaster", "cetakF4", "unduhanApp", "imporEksporJson", "pengumumanWa"
         ];
         var nodes = document.querySelectorAll("[data-open-modal]");
         for (var i = 0; i < nodes.length; i++) {
@@ -10756,6 +10766,279 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
       };
 
 
+
+
+      function buildPortalJsonExportPayload(scopeMode) {
+        var mode = scopeMode || "FULL";
+        var curEntry = findPtkById(state.activePtkId);
+        var curP = (curEntry && curEntry.data) ? curEntry.data : {};
+        var baseMeta = {
+          app: "Portal Guru MIN 4 Batang Hari",
+          version: "v14.9.38-STABIL",
+          exportMode: mode,
+          exportedAt: new Date().toISOString(),
+          exportedBy: curP.nama || "Admin",
+          jadwalRevision: state.jadwalRevision || "REV_05_OKT_2026_V13"
+        };
+        if (mode === "JADWAL_ONLY") {
+          return Object.assign({}, baseMeta, {
+            jamConfig: state.jamConfig || {},
+            kmaKelasTargetOverrides: state.kmaKelasTargetOverrides || {},
+            jadwalList: state.jadwalList || [],
+            piketSchedule: state.piketSchedule || {},
+            penggantiLog: state.penggantiLog || []
+          });
+        }
+        return Object.assign({}, baseMeta, {
+          settings: state.settings || {},
+          jamConfig: state.jamConfig || {},
+          kmaKelasTargetOverrides: state.kmaKelasTargetOverrides || {},
+          fullAccessPtkIds: state.fullAccessPtkIds || [],
+          guruList: state.guruList || [],
+          tendikList: state.tendikList || [],
+          siswaList: state.siswaList || [],
+          jadwalList: state.jadwalList || [],
+          absensiGuru: state.absensiGuru || {},
+          absensiGuruPertemuan: state.absensiGuruPertemuan || {},
+          absensiSiswa: state.absensiSiswa || {},
+          jurnalKbc: state.jurnalKbc || [],
+          nilaiRdm: state.nilaiRdm || {},
+          rdmMateri: state.rdmMateri || {},
+          rdmKatrol: state.rdmKatrol || {},
+          piketSchedule: state.piketSchedule || {},
+          penggantiLog: state.penggantiLog || []
+        });
+      }
+
+      function downloadJsonObjectFile(payloadObj, filename) {
+        var jsonText = JSON.stringify(payloadObj, null, 2);
+        try {
+          var b = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+          var u = URL.createObjectURL(b);
+          var dl = document.createElement("a");
+          dl.href = u;
+          dl.download = filename;
+          dl.rel = "noopener";
+          dl.style.display = "none";
+          document.body.appendChild(dl);
+          dl.click();
+          setTimeout(function () {
+            if (dl.parentNode) dl.parentNode.removeChild(dl);
+            URL.revokeObjectURL(u);
+          }, 1500);
+          showToast("Berkas " + filename + " berhasil diekspor & diunduh!", "success");
+        } catch (errDl) {
+          showToast("Gagal mengunduh file JSON: " + (errDl && errDl.message ? errDl.message : errDl), "error");
+        }
+      }
+
+      function applyImportedJsonData(rawText, importMode) {
+        var mode = importMode || "REPLACE_ALL";
+        var parsed;
+        try {
+          parsed = JSON.parse(String(rawText || "").trim());
+        } catch (eParse) {
+          showToast("Format JSON tidak valid: " + eParse.message, "error");
+          return false;
+        }
+        if (!parsed || typeof parsed !== "object") {
+          showToast("Isi berkas JSON kosong atau tidak dikenali.", "error");
+          return false;
+        }
+
+        // Support raw array of jadwal blocks directly as well
+        if (Array.isArray(parsed)) {
+          parsed = { jadwalList: parsed };
+        }
+
+        var hasAnyKnownKey = Boolean(
+          Array.isArray(parsed.jadwalList) ||
+          Array.isArray(parsed.guruList) ||
+          Array.isArray(parsed.tendikList) ||
+          Array.isArray(parsed.siswaList) ||
+          (parsed.absensiGuruPertemuan && typeof parsed.absensiGuruPertemuan === "object") ||
+          (parsed.absensiGuru && typeof parsed.absensiGuru === "object") ||
+          (parsed.absensiSiswa && typeof parsed.absensiSiswa === "object") ||
+          Array.isArray(parsed.jurnalKbc) ||
+          (parsed.nilaiRdm && typeof parsed.nilaiRdm === "object") ||
+          (parsed.settings && typeof parsed.settings === "object") ||
+          (parsed.jamConfig && typeof parsed.jamConfig === "object")
+        );
+
+        if (!hasAnyKnownKey) {
+          showToast("Berkas JSON tidak memuat struktur data Portal MIN 4 Batang Hari.", "warn");
+          return false;
+        }
+
+        var updatedSections = [];
+
+        if (mode === "JADWAL_ONLY") {
+          if (Array.isArray(parsed.jadwalList)) {
+            state.jadwalList = parsed.jadwalList;
+            state.jadwalUpdatedAt = Date.now();
+            if (parsed.jadwalRevision) state.jadwalRevision = String(parsed.jadwalRevision);
+            updatedSections.push("Jadwal KBM (" + parsed.jadwalList.length + " sesi)");
+          }
+          if (parsed.jamConfig && typeof parsed.jamConfig === "object") {
+            state.jamConfig = Object.assign({}, state.jamConfig || {}, parsed.jamConfig);
+            updatedSections.push("Pengaturan Jam");
+          }
+          if (parsed.kmaKelasTargetOverrides && typeof parsed.kmaKelasTargetOverrides === "object") {
+            state.kmaKelasTargetOverrides = Object.assign({}, state.kmaKelasTargetOverrides || {}, parsed.kmaKelasTargetOverrides);
+          }
+        } else if (mode === "MERGE") {
+          if (parsed.settings && typeof parsed.settings === "object") {
+            var keepGas = (state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL;
+            state.settings = Object.assign({}, state.settings || {}, parsed.settings);
+            if (!state.settings.gasUrl) state.settings.gasUrl = keepGas;
+            updatedSections.push("Pengaturan");
+          }
+          if (parsed.jamConfig && typeof parsed.jamConfig === "object") {
+            state.jamConfig = Object.assign({}, state.jamConfig || {}, parsed.jamConfig);
+          }
+          if (Array.isArray(parsed.guruList) && parsed.guruList.length) {
+            var gMap = {};
+            (state.guruList || []).forEach(function (g) { if (g && g.id) gMap[g.id] = g; });
+            parsed.guruList.forEach(function (g) { if (g && g.id) gMap[g.id] = Object.assign({}, gMap[g.id] || {}, g); });
+            state.guruList = Object.keys(gMap).map(function (k) { return gMap[k]; });
+            updatedSections.push("Guru (" + parsed.guruList.length + ")");
+          }
+          if (Array.isArray(parsed.tendikList) && parsed.tendikList.length) {
+            var tMap = {};
+            (state.tendikList || []).forEach(function (t) { if (t && t.id) tMap[t.id] = t; });
+            parsed.tendikList.forEach(function (t) { if (t && t.id) tMap[t.id] = Object.assign({}, tMap[t.id] || {}, t); });
+            state.tendikList = Object.keys(tMap).map(function (k) { return tMap[k]; });
+            updatedSections.push("Tendik (" + parsed.tendikList.length + ")");
+          }
+          if (Array.isArray(parsed.siswaList) && parsed.siswaList.length) {
+            var sMap = {};
+            (state.siswaList || []).forEach(function (s) { if (s && s.id) sMap[s.id] = s; });
+            parsed.siswaList.forEach(function (s) { if (s && s.id) sMap[s.id] = Object.assign({}, sMap[s.id] || {}, s); });
+            state.siswaList = Object.keys(sMap).map(function (k) { return sMap[k]; });
+            updatedSections.push("Siswa (" + parsed.siswaList.length + ")");
+          }
+          if (Array.isArray(parsed.jadwalList) && parsed.jadwalList.length) {
+            var jMap = {};
+            (state.jadwalList || []).forEach(function (j) { if (j && j.id) jMap[j.id] = j; });
+            parsed.jadwalList.forEach(function (j) { if (j && j.id) jMap[j.id] = Object.assign({}, jMap[j.id] || {}, j); });
+            state.jadwalList = Object.keys(jMap).map(function (k) { return jMap[k]; });
+            state.jadwalUpdatedAt = Date.now();
+            updatedSections.push("Jadwal (" + parsed.jadwalList.length + " sesi)");
+          }
+          if (parsed.absensiGuruPertemuan && typeof parsed.absensiGuruPertemuan === "object") {
+            state.absensiGuruPertemuan = Object.assign({}, state.absensiGuruPertemuan || {}, parsed.absensiGuruPertemuan);
+            updatedSections.push("Presensi Guru");
+          }
+          if (parsed.absensiGuru && typeof parsed.absensiGuru === "object") {
+            state.absensiGuru = Object.assign({}, state.absensiGuru || {}, parsed.absensiGuru);
+          }
+          if (parsed.absensiSiswa && typeof parsed.absensiSiswa === "object") {
+            Object.keys(parsed.absensiSiswa).forEach(function (dtKey) {
+              state.absensiSiswa[dtKey] = Object.assign({}, state.absensiSiswa[dtKey] || {}, parsed.absensiSiswa[dtKey] || {});
+            });
+            updatedSections.push("Presensi Siswa");
+          }
+          if (Array.isArray(parsed.jurnalKbc) && parsed.jurnalKbc.length) {
+            var kMap = {};
+            (state.jurnalKbc || []).forEach(function (k) { if (k && k.id) kMap[k.id] = k; });
+            parsed.jurnalKbc.forEach(function (k) { if (k && k.id) kMap[k.id] = Object.assign({}, kMap[k.id] || {}, k); });
+            state.jurnalKbc = Object.keys(kMap).map(function (k) { return kMap[k]; });
+            updatedSections.push("Jurnal KBC (" + parsed.jurnalKbc.length + ")");
+          }
+          if (parsed.nilaiRdm && typeof parsed.nilaiRdm === "object") {
+            state.nilaiRdm = Object.assign({}, state.nilaiRdm || {}, parsed.nilaiRdm);
+            updatedSections.push("Nilai RDM");
+          }
+          if (parsed.rdmMateri && typeof parsed.rdmMateri === "object") {
+            state.rdmMateri = Object.assign({}, state.rdmMateri || {}, parsed.rdmMateri);
+          }
+          if (parsed.rdmKatrol && typeof parsed.rdmKatrol === "object") {
+            state.rdmKatrol = Object.assign({}, state.rdmKatrol || {}, parsed.rdmKatrol);
+          }
+        } else {
+          // REPLACE_ALL
+          if (parsed.settings && typeof parsed.settings === "object") {
+            var prevGas = (state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL;
+            state.settings = Object.assign({}, state.settings || {}, parsed.settings);
+            if (!state.settings.gasUrl) state.settings.gasUrl = prevGas;
+            updatedSections.push("Pengaturan");
+          }
+          if (parsed.jamConfig && typeof parsed.jamConfig === "object") {
+            state.jamConfig = Object.assign({}, state.jamConfig || {}, parsed.jamConfig);
+          }
+          if (parsed.kmaKelasTargetOverrides && typeof parsed.kmaKelasTargetOverrides === "object") {
+            state.kmaKelasTargetOverrides = parsed.kmaKelasTargetOverrides;
+          }
+          if (Array.isArray(parsed.fullAccessPtkIds)) {
+            state.fullAccessPtkIds = parsed.fullAccessPtkIds;
+          }
+          if (Array.isArray(parsed.guruList) && parsed.guruList.length) {
+            state.guruList = parsed.guruList;
+            updatedSections.push("Guru (" + parsed.guruList.length + ")");
+          }
+          if (Array.isArray(parsed.tendikList) && parsed.tendikList.length) {
+            state.tendikList = parsed.tendikList;
+            updatedSections.push("Tendik (" + parsed.tendikList.length + ")");
+          }
+          if (Array.isArray(parsed.siswaList) && parsed.siswaList.length) {
+            state.siswaList = parsed.siswaList;
+            updatedSections.push("Siswa (" + parsed.siswaList.length + ")");
+          }
+          if (Array.isArray(parsed.jadwalList)) {
+            state.jadwalList = parsed.jadwalList;
+            state.jadwalUpdatedAt = Date.now();
+            if (parsed.jadwalRevision) state.jadwalRevision = String(parsed.jadwalRevision);
+            updatedSections.push("Jadwal (" + parsed.jadwalList.length + " sesi)");
+          }
+          if (parsed.absensiGuruPertemuan && typeof parsed.absensiGuruPertemuan === "object") {
+            state.absensiGuruPertemuan = parsed.absensiGuruPertemuan;
+            updatedSections.push("Presensi Guru");
+          }
+          if (parsed.absensiGuru && typeof parsed.absensiGuru === "object") {
+            state.absensiGuru = parsed.absensiGuru;
+          }
+          if (parsed.absensiSiswa && typeof parsed.absensiSiswa === "object") {
+            state.absensiSiswa = parsed.absensiSiswa;
+            updatedSections.push("Presensi Siswa");
+          }
+          if (Array.isArray(parsed.jurnalKbc)) {
+            state.jurnalKbc = parsed.jurnalKbc;
+            updatedSections.push("Jurnal KBC (" + parsed.jurnalKbc.length + ")");
+          }
+          if (parsed.nilaiRdm && typeof parsed.nilaiRdm === "object") {
+            state.nilaiRdm = parsed.nilaiRdm;
+            updatedSections.push("Nilai RDM");
+          }
+          if (parsed.rdmMateri && typeof parsed.rdmMateri === "object") {
+            state.rdmMateri = parsed.rdmMateri;
+          }
+          if (parsed.rdmKatrol && typeof parsed.rdmKatrol === "object") {
+            state.rdmKatrol = parsed.rdmKatrol;
+          }
+          if (parsed.piketSchedule && typeof parsed.piketSchedule === "object") {
+            state.piketSchedule = parsed.piketSchedule;
+          }
+          if (Array.isArray(parsed.penggantiLog)) {
+            state.penggantiLog = parsed.penggantiLog;
+          }
+        }
+
+        ensureKamadInState();
+        state.lastMasterUpdatedAt = Date.now();
+        state.syncMeta = {
+          lastSyncAt: new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB",
+          lastSyncStatus: "Impor JSON Berhasil (" + mode + ")",
+          lastError: ""
+        };
+        saveState();
+        renderDashboard();
+        refreshMainMenuCardsByRole();
+        if (uiState.activeModal) {
+          renderModalContent(uiState.activeModal);
+        }
+        showToast("Impor JSON berhasil: " + (updatedSections.join(", ") || "Data diperbarui") + ".", "success");
+        return true;
+      }
 
       function clearPortalCacheAndReset(opts) {
         var o = opts || {};
@@ -15946,6 +16229,116 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           bodyEl.innerHTML = uHtml;
           return;
 
+        } else if (modalId === "imporEksporJson") {
+          if (!isMenuAllowedForRole("imporEksporJson", findPtkById(state.activePtkId))) {
+            var _curPtkJ = findPtkById(state.activePtkId);
+            var _curRoleLabelJ = getRoleLabelIndo(getRoleKeyOfPtk(_curPtkJ));
+            titleEl.textContent = "Akses Menu Dibatasi";
+            subEl.textContent = "Peran: " + _curRoleLabelJ + " • " + state.settings.namaMadrasah;
+            bodyEl.innerHTML = renderAccessDeniedCard(
+              "Hak Akses Khusus Waka Kurikulum & Kepala Madrasah",
+              "Akun " + ((_curPtkJ && _curPtkJ.data && _curPtkJ.data.nama) || "PTK") + " (" + _curRoleLabelJ + ") tidak memiliki izin membuka menu Impor & Ekspor JSON.",
+              "presensiGuru"
+            );
+            return;
+          }
+
+          var cntGuruJ = (state.guruList || []).length;
+          var cntTendikJ = (state.tendikList || []).length;
+          var cntSiswaJ = (state.siswaList || []).length;
+          var cntJadwalJ = (state.jadwalList || []).length;
+          var cntAbsGuruJ = Object.keys(state.absensiGuruPertemuan || {}).filter(function (k) { return isValidGuruAbsRecord(state.absensiGuruPertemuan[k]); }).length;
+          var cntJurnalJ = (state.jurnalKbc || []).length;
+          var cntRdmJ = Object.keys(state.nilaiRdm || {}).length;
+          var previewFullJson = JSON.stringify(buildPortalJsonExportPayload("FULL"), null, 2);
+
+          titleEl.textContent = "Impor & Ekspor Data JSON";
+          subEl.textContent = "Cadangkan, Pulihkan, & Transfer Data Antarperangkat (HP ↔ Laptop) • " + state.settings.namaMadrasah;
+
+          var jHtml = '' +
+            '<div class="rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 text-white p-4 shadow-md border border-emerald-700/60 space-y-3">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div>' +
+                  '<span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Pertukaran Data JSON</span>' +
+                  '<h4 class="text-sm sm:text-base font-black mt-1">Sinkronisasi Manual & Cadangan Lengkap JSON</h4>' +
+                  '<p class="text-[11px] text-emerald-100/90">Gunakan berkas <b>.json</b> untuk memindahkan jadwal KBM, data master, presensi, jurnal KBC, dan nilai RDM antara Laptop dan HP tanpa kehilangan data.</p>' +
+                '</div>' +
+                '<button type="button" data-action="sync-cloud" class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-black shadow-xs shrink-0">☁ Sync Cloud</button>' +
+              '</div>' +
+              '<div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center pt-1">' +
+                '<div class="p-2 rounded-xl bg-white/10 border border-white/15"><p class="text-[9px] font-bold text-emerald-200">Guru & Tendik</p><p class="text-xs sm:text-sm font-black text-amber-300">' + (cntGuruJ + cntTendikJ) + ' PTK</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10 border border-white/15"><p class="text-[9px] font-bold text-emerald-200">Siswa</p><p class="text-xs sm:text-sm font-black text-amber-300">' + cntSiswaJ + ' Siswa</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10 border border-white/15"><p class="text-[9px] font-bold text-emerald-200">Jadwal KBM</p><p class="text-xs sm:text-sm font-black text-amber-300">' + cntJadwalJ + ' Blok</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10 border border-white/15"><p class="text-[9px] font-bold text-emerald-200">Presensi Guru</p><p class="text-xs sm:text-sm font-black text-amber-300">' + cntAbsGuruJ + ' Log</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10 border border-white/15"><p class="text-[9px] font-bold text-emerald-200">Jurnal KBC</p><p class="text-xs sm:text-sm font-black text-amber-300">' + cntJurnalJ + ' Entri</p></div>' +
+                '<div class="p-2 rounded-xl bg-white/10 border border-white/15"><p class="text-[9px] font-bold text-emerald-200">Nilai RDM</p><p class="text-xs sm:text-sm font-black text-amber-300">' + cntRdmJ + ' Baris</p></div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">' +
+              '<div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-900 font-black flex items-center justify-center text-sm">⬇</span>' +
+                  '<div>' +
+                    '<h5 class="text-xs sm:text-sm font-black text-slate-900">Ekspor Data ke Berkas JSON</h5>' +
+                    '<p class="text-[11px] text-slate-500 font-semibold">Simpan cadangan data perangkat ini menjadi file .json</p>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="space-y-2">' +
+                  '<button type="button" data-action="export-json-full-portal" class="w-full py-2.5 px-3.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold flex items-center justify-between">' +
+                    '<span>💾 Ekspor Semua Data Portal (Lengkap)</span>' +
+                    '<span class="text-[10px] bg-emerald-950/70 px-2 py-0.5 rounded-md text-amber-300">.JSON</span>' +
+                  '</button>' +
+                  '<button type="button" data-action="export-json-jadwal-only" class="w-full py-2.5 px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold flex items-center justify-between">' +
+                    '<span>📅 Ekspor Khusus Jadwal KBM & Jam (' + cntJadwalJ + ' Blok)</span>' +
+                    '<span class="text-[10px] bg-teal-950/70 px-2 py-0.5 rounded-md text-amber-200">.JSON</span>' +
+                  '</button>' +
+                  '<button type="button" data-action="copy-json-clipboard" class="w-full py-2 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-extrabold">' +
+                    '📋 Salin Teks JSON Lengkap ke Clipboard' +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-900 font-black flex items-center justify-center text-sm">⬆</span>' +
+                  '<div>' +
+                    '<h5 class="text-xs sm:text-sm font-black text-slate-900">Impor Data dari Berkas JSON</h5>' +
+                    '<p class="text-[11px] text-slate-500 font-semibold">Muat ulang data dari file .json atau tempel teks JSON</p>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="space-y-2">' +
+                  '<label class="block text-[11px] font-extrabold text-slate-700">Mode Impor Data:</label>' +
+                  '<select id="selectJsonImportMode" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-800">' +
+                    '<option value="REPLACE_ALL">🔄 Ganti Semua Data Lokal dengan File JSON (Disarankan untuk samakan HP & Laptop)</option>' +
+                    '<option value="JADWAL_ONLY">📅 Impor Hanya Jadwal KBM & Pengaturan Jam</option>' +
+                    '<option value="MERGE">➕ Gabungkan / Timpa Sebagian (Merge Data)</option>' +
+                  '</select>' +
+                  '<label class="w-full py-2.5 px-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-black flex items-center justify-center gap-2 cursor-pointer shadow-xs">' +
+                    '<span>📂 Pilih Berkas .JSON untuk Diimpor</span>' +
+                    '<input type="file" id="inputImportJsonFile" accept=".json,application/json" class="hidden" />' +
+                  '</label>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div>' +
+                  '<h5 class="text-xs font-black text-slate-900">📝 Tempel Teks JSON Langsung / Pratinjau Struktur JSON</h5>' +
+                  '<p class="text-[10px] text-slate-500 font-semibold">Jika sulit mengirim berkas lewat WA, salin teks JSON dari perangkat lain lalu tempel di bawah dan klik Proses Impor.</p>' +
+                '</div>' +
+                '<div class="flex items-center gap-1.5">' +
+                  '<button type="button" data-action="process-pasted-json" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold">✅ Proses Impor Teks JSON</button>' +
+                  '<button type="button" data-action="clear-pasted-json" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-extrabold">Bersihkan</button>' +
+                '</div>' +
+              '</div>' +
+              '<textarea id="textareaJsonImportPaste" rows="6" placeholder="Tempel teks JSON hasil ekspor di sini untuk diimpor, atau lihat pratinjau JSON..." class="w-full rounded-xl border border-slate-300 bg-white p-2.5 font-mono text-[11px] text-slate-800">' + esc(previewFullJson) + '</textarea>' +
+            '</div>';
+
+          bodyEl.innerHTML = jHtml;
+          return;
+
       }
 
       }
@@ -19055,6 +19448,18 @@ function openF4Preview(reportType) {
           state.rdmMateri[mKey][mFld] = mFld === "kktp" ? (parseInt(t.value, 10) || 75) : t.value;
           saveState();
           renderModalContent("nilaiRdm");
+        } else if (t.id === "inputImportJsonFile" && t.files && t.files[0]) {
+          var jFile = t.files[0];
+          var selImpM = document.getElementById("selectJsonImportMode");
+          var chosenMode = selImpM ? selImpM.value : "REPLACE_ALL";
+          var jReader = new FileReader();
+          jReader.onload = function (jEv) {
+            var fileTxt = (jEv && jEv.target && jEv.target.result) || "";
+            var taBox = document.getElementById("textareaJsonImportPaste");
+            if (taBox) taBox.value = fileTxt;
+            applyImportedJsonData(fileTxt, chosenMode);
+          };
+          jReader.readAsText(jFile, "UTF-8");
         } else if (t.id === "cameraFileUploadInput" && t.files && t.files[0]) {
           var reader = new FileReader();
           reader.onload = function (ev) {
@@ -20053,6 +20458,48 @@ function openF4Preview(reportType) {
           return;
         }
 
+                if (act === "export-json-full-portal") {
+          var fullPayload = buildPortalJsonExportPayload("FULL");
+          downloadJsonObjectFile(fullPayload, "portal_min4_lengkap_" + getTodayISO() + ".json");
+          return;
+        }
+        if (act === "export-json-jadwal-only") {
+          var jadPayload = buildPortalJsonExportPayload("JADWAL_ONLY");
+          downloadJsonObjectFile(jadPayload, "jadwal_kbm_min4_" + getTodayISO() + ".json");
+          return;
+        }
+        if (act === "copy-json-clipboard") {
+          var txtCopy = JSON.stringify(buildPortalJsonExportPayload("FULL"), null, 2);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txtCopy).then(function () {
+              showToast("Seluruh data JSON disalin ke clipboard!", "success");
+            }).catch(function () {
+              showToast("Gagal menyalin otomatis. Silakan salin dari kotak teks di bawah.", "warn");
+            });
+          } else {
+            showToast("Silakan salin teks JSON dari kotak teks di bawah.", "info");
+          }
+          return;
+        }
+        if (act === "process-pasted-json") {
+          var taPaste = document.getElementById("textareaJsonImportPaste");
+          var selMode = document.getElementById("selectJsonImportMode");
+          var rawPaste = taPaste ? taPaste.value : "";
+          var impMode = selMode ? selMode.value : "REPLACE_ALL";
+          if (!String(rawPaste || "").trim()) {
+            showToast("Kotak teks JSON masih kosong.", "warn");
+            return;
+          }
+          if (confirm("Impor data JSON sekarang dengan mode " + impMode + "?")) {
+            applyImportedJsonData(rawPaste, impMode);
+          }
+          return;
+        }
+        if (act === "clear-pasted-json") {
+          var taClr = document.getElementById("textareaJsonImportPaste");
+          if (taClr) taClr.value = "";
+          return;
+        }
                 if (act === "export-json-backup") {
           var curEntry = findPtkById(state.activePtkId);
           var curRole = getRoleKeyOfPtk(curEntry);
