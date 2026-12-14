@@ -10801,6 +10801,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
           absensiGuru: state.absensiGuru || {},
           absensiGuruPertemuan: state.absensiGuruPertemuan || {},
           absensiSiswa: state.absensiSiswa || {},
+          absensiSiswaVerified: state.absensiSiswaVerified || {},
           jurnalKbc: state.jurnalKbc || [],
           nilaiRdm: state.nilaiRdm || {},
           rdmMateri: state.rdmMateri || {},
@@ -11000,6 +11001,9 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
           if (parsed.absensiSiswa && typeof parsed.absensiSiswa === "object") {
             state.absensiSiswa = parsed.absensiSiswa;
             updatedSections.push("Presensi Siswa");
+          }
+          if (parsed.absensiSiswaVerified && typeof parsed.absensiSiswaVerified === "object") {
+            state.absensiSiswaVerified = parsed.absensiSiswaVerified;
           }
           if (Array.isArray(parsed.jurnalKbc)) {
             state.jurnalKbc = parsed.jurnalKbc;
@@ -12438,6 +12442,28 @@ function buildFormattedWaAnnouncementText(pgmObj) {
               refreshMainMenuCardsByRole();
       }
 
+
+      function isSiswaKelasVerified(tglIso, kelasCode) {
+        if (!tglIso || !kelasCode || !state || !state.absensiSiswaVerified || typeof state.absensiSiswaVerified !== "object") return false;
+        var vObj = state.absensiSiswaVerified[tglIso + "_" + kelasCode];
+        return Boolean(vObj && vObj.verifiedAt);
+      }
+
+      function markSiswaKelasVerified(tglIso, kelasCode, sourceLabel) {
+        if (!tglIso || !kelasCode || !state) return;
+        if (!state.absensiSiswaVerified || typeof state.absensiSiswaVerified !== "object") {
+          state.absensiSiswaVerified = {};
+        }
+        var curP = (findPtkById(state.activePtkId) || {}).data || {};
+        state.absensiSiswaVerified[tglIso + "_" + kelasCode] = {
+          tanggal: tglIso,
+          kelas: kelasCode,
+          verifiedAt: new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }) + " WIB",
+          verifiedBy: curP.nama || "Guru",
+          source: sourceLabel || "manual"
+        };
+      }
+
       function renderSessionSiswaShortcut(j, tglIso, rec) {
         if (!j || !rec || (rec.status !== "Hadir" && rec.status !== "Tugas")) return "";
         var clsStudents = (state.siswaList || []).filter(function (st) { return st.kelas === j.kelas; });
@@ -12450,14 +12476,26 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           else if (v === "I") iCnt++;
           else if (v === "A") aCnt++;
         });
-        return '<div class="pt-1.5 border-t border-emerald-200/80 flex items-center justify-between gap-2 text-[11px]">' +
-          '<span class="font-bold text-emerald-950 truncate">👥 Siswa Kelas ' + esc(j.kelas) + ': <b>' + hCnt + 'H</b> • ' + sCnt + 'S • ' + iCnt + 'I • ' + aCnt + 'A</span>' +
-          '<button type="button" data-open-siswa-kelas="' + esc(j.kelas) + '" data-siswa-tgl="' + esc(tglIso) + '" ' +
-            'class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-[10.5px] shrink-0 border border-sky-200">' +
-            'Lihat / Koreksi Siswa →' +
+        var isVerified = isSiswaKelasVerified(tglIso, j.kelas);
+        var statusBadge = isVerified
+          ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9.5px] font-black">✅ Sudah Diperiksa</span>'
+          : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 text-[9.5px] font-black">⚠️ Belum Diperiksa (Auto-Hadir)</span>';
+        var btnCls = isVerified
+          ? 'px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-[10.5px] shrink-0 border border-sky-200'
+          : 'px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-[10.5px] shrink-0 border border-amber-500/60 shadow-2xs';
+        var btnLbl = isVerified ? 'Lihat / Edit Siswa →' : 'Periksa / Koreksi Siswa →';
+
+        return '<div class="pt-1.5 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+          '<div class="min-w-0 flex flex-wrap items-center gap-1.5">' +
+            '<span class="font-bold text-emerald-950 truncate">👥 Siswa Kelas ' + esc(j.kelas) + ': <b>' + hCnt + 'H</b> • ' + sCnt + 'S • ' + iCnt + 'I • ' + aCnt + 'A</span>' +
+            statusBadge +
+          '</div>' +
+          '<button type="button" data-open-siswa-kelas="' + esc(j.kelas) + '" data-siswa-tgl="' + esc(tglIso) + '" class="' + btnCls + '">' +
+            btnLbl +
           '</button>' +
         '</div>';
       }
+
 
 function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idleCls) {
         return '<button type="button" data-quick-presensi="' + esc(jadwalId) + '" data-presensi-tgl="' + esc(tgl) + '" data-presensi-status="' + esc(status) + '" ' +
@@ -14081,17 +14119,30 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             if (!jd || jd.kelas !== sKelas || jd.hari !== dayNameForSiswa) return false;
             return Boolean(state.absensiGuruPertemuan && getValidGuruAbsRecord(sDate + "_" + jd.id));
           });
+          var isKelasSudahDiperiksa = isSiswaKelasVerified(sDate, sKelas);
+          var verInfoObj = (state.absensiSiswaVerified && state.absensiSiswaVerified[sDate + "_" + sKelas]) || null;
+          var verifyStripHtml = isKelasSudahDiperiksa
+            ? ('<div class="mt-2 pt-2 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+                '<span class="font-extrabold text-emerald-900">✅ Absensi siswa Kelas ' + esc(sKelas) + ' sudah diperiksa' + (verInfoObj && verInfoObj.verifiedAt ? (' (' + esc(verInfoObj.verifiedAt) + ')') : '') + '.</span>' +
+              '</div>')
+            : ('<div class="mt-2 pt-2 border-t border-amber-300/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
+                '<span class="font-extrabold text-amber-950">⚠️ Absensi Kelas ' + esc(sKelas) + ' masih status otomatis (Auto-Hadir) dan belum dikonfirmasi.</span>' +
+                '<button type="button" data-action="verify-siswa-kelas" class="px-3 py-1 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold shadow-2xs shrink-0">✓ Konfirmasi Sudah Diperiksa</button>' +
+              '</div>');
+
           var autoBannerHtml = matchedSessionsForSiswa.length > 0
-            ? ('<div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-950">' +
+            ? ('<div class="p-2.5 rounded-2xl ' + (isKelasSudahDiperiksa ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-amber-50/90 border-amber-300 text-amber-950') + ' border text-[11px] font-bold">' +
                 '⚡ Otomatis dari presensi mengajar (' + esc(dayNameForSiswa) + ', ' + esc(sDate) + '): ' +
                 matchedSessionsForSiswa.map(function (ms) {
                   var gNm = findPtkById(ms.pengampuId).data.nama;
-                  return '<span class="inline-block bg-white border border-emerald-200 rounded-lg px-2 py-0.5 mr-1 my-0.5">' +
+                  return '<span class="inline-block bg-white border border-emerald-200 rounded-lg px-2 py-0.5 mr-1 my-0.5 text-slate-900">' +
                     esc(ms.mapel) + ' • Jam ' + esc(ms.jamStr || "-") + ' (' + esc(gNm) + ')</span>';
                 }).join("") +
+                verifyStripHtml +
               '</div>')
             : ('<div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-600">' +
                 '💡 Saat guru mengisi presensi mengajar (Hadir/Tugas) pada kelas & jam jadwalnya, siswa rombel tersebut otomatis tercatat Hadir (S/I/A yang sudah diinput tetap dipertahankan).' +
+                (isKelasSudahDiperiksa ? verifyStripHtml : '') +
               '</div>');
 
           var teacherSessionChipsHtml = "";
@@ -18419,6 +18470,7 @@ function openF4Preview(reportType) {
           if (!state.absensiSiswa[dt]) state.absensiSiswa[dt] = {};
           state.absensiSiswa[dt][sid] = val;
           var sObj = state.siswaList.find(function (x) { return x.id === sid; });
+          markSiswaKelasVerified(dt, (sObj && sObj.kelas) || uiState.siswaKelas || "", "koreksi_siswa");
           enqueueSyncEvent("presensi_siswa", {
             tanggal: dt,
             siswaId: sid,
@@ -19156,9 +19208,24 @@ function openF4Preview(reportType) {
               renderModalContent("piketGuru");
               showToast("Catatan harian guru piket tanggal " + dtHapus + " dihapus.", "success");
             }
+          } else if (act === "verify-siswa-kelas") {
+            var vDt = uiState.siswaDate || getTodayISO();
+            var vKls = uiState.siswaKelas || "6A";
+            if (!state.absensiSiswa[vDt]) state.absensiSiswa[vDt] = {};
+            state.siswaList.forEach(function (s) {
+              if (s.kelas === vKls && !state.absensiSiswa[vDt][s.id]) {
+                state.absensiSiswa[vDt][s.id] = "H";
+              }
+            });
+            markSiswaKelasVerified(vDt, vKls, "konfirmasi_guru");
+            saveState();
+            renderDashboard();
+            renderModalContent("presensiSiswa");
+            showToast("Absensi siswa Kelas " + vKls + " (" + vDt + ") dikonfirmasi sudah diperiksa.", "success");
           } else if (act === "siswa-semua-hadir") {
             var sDt = uiState.siswaDate || getTodayISO();
             if (!state.absensiSiswa[sDt]) state.absensiSiswa[sDt] = {};
+            markSiswaKelasVerified(sDt, uiState.siswaKelas || "6A", "semua_hadir");
             var hadirCount = 0;
             state.siswaList.forEach(function (s) {
               if (s.kelas === uiState.siswaKelas) {
