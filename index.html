@@ -11323,7 +11323,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
               nama: ptk.nama,
               mapel: j.mapel,
               kelas: j.kelas,
-              jamStr: j.jamStr,
+              jamStr: j.jamStr || (typeof computeJamStrByDay === "function" ? computeJamStrByDay(j.hari, j.jamKeMulai, j.jtm) : ("Jam ke-" + (j.jamKeMulai || "-"))),
               deadlineStr: timing.deadlineStr
             };
             newlyAlerted.push({ jadwal: j, ptk: ptk, timing: timing, message: msgText });
@@ -11717,13 +11717,18 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           fonnteToken: String((state.settings && state.settings.fonnteToken) || "").trim()
         };
 
-        if (isIndividualSchedule && validRecs.length > 0) {
+        if (validRecs.length > 0) {
           var promises = validRecs.map(function (r) {
-            var personalMsg = buildPersonalizedJadwalWaMessage(r, pgmObj);
+            var msgForRec = isIndividualSchedule ? buildPersonalizedJadwalWaMessage(r, pgmObj) : fullText;
             var singleWa = String(r.wa).trim();
             var singlePayload = Object.assign({}, basePayload, {
+              waGuru: singleWa,
+              noWa: singleWa,
+              message: msgForRec,
+              judul: basePayload.announcement.judul,
+              tanggalTarget: basePayload.announcement.tanggalTarget,
               announcement: Object.assign({}, basePayload.announcement, {
-                pesan: personalMsg
+                pesan: msgForRec
               }),
               recipients: [{
                 id: r.id || "",
@@ -11740,17 +11745,29 @@ function buildFormattedWaAnnouncementText(pgmObj) {
                 mode: "no-cors",
                 headers: { "Content-Type": "text/plain;charset=utf-8" },
                 body: JSON.stringify(singlePayload)
-              }).then(function () { return true; }).catch(function () {
-                sendSilentGasPayload(Object.assign({}, singlePayload, { action: "pengumuman_wa_guru", message: personalMsg }));
+              }).then(function () {
+                return true;
+              }).catch(function () {
+                sendSilentGasPayload(Object.assign({}, singlePayload, {
+                  action: "pengumuman_wa_guru",
+                  waGuru: singleWa,
+                  noWa: singleWa,
+                  message: msgForRec
+                }));
                 return true;
               });
             } catch (eSingle) {
-              sendSilentGasPayload(Object.assign({}, singlePayload, { action: "pengumuman_wa_guru", message: personalMsg }));
+              sendSilentGasPayload(Object.assign({}, singlePayload, {
+                action: "pengumuman_wa_guru",
+                waGuru: singleWa,
+                noWa: singleWa,
+                message: msgForRec
+              }));
               return Promise.resolve(true);
             }
           });
           return Promise.all(promises).then(function () {
-            return { ok: true, mode: "post_no_cors_individual", totalTargets: validRecs.length };
+            return { ok: true, mode: isIndividualSchedule ? "post_no_cors_individual" : "post_no_cors_per_recipient", totalTargets: validRecs.length };
           });
         }
 
@@ -11972,15 +11989,25 @@ function buildFormattedWaAnnouncementText(pgmObj) {
             qs.set("status", d.status || "Hadir");
             qs.set("waktu", d.waktu || getNowHHMM());
             qs.set("materi", d.materi || "-");
+            if (waGuru) qs.set("noWa", waGuru);
+            if (payloadObj.message || d.message) {
+              qs.set("message", payloadObj.message || d.message);
+            }
           } else if (act === "alert_belum_absen" && payloadObj.message) {
             qs.set("message", payloadObj.message);
           } else if (act === "pengumuman_wa_guru") {
             if (payloadObj.message) qs.set("message", payloadObj.message);
             if (payloadObj.judul) qs.set("judul", payloadObj.judul);
             if (payloadObj.tanggalTarget) qs.set("tanggalTarget", payloadObj.tanggalTarget);
+            if (waGuru) {
+              qs.set("waGuru", waGuru);
+              qs.set("noWa", waGuru);
+            }
             if (Array.isArray(payloadObj.waGuruList) && payloadObj.waGuruList.length) {
               qs.set("waGuruList", payloadObj.waGuruList.join(","));
-              qs.set("waGuru", payloadObj.waGuruList.join(","));
+              if (!waGuru) {
+                qs.set("waGuru", payloadObj.waGuruList.join(","));
+              }
             }
           }
           qs.set("_ts", String(Date.now()));
@@ -12464,35 +12491,95 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         };
       }
 
+      function getSessionSiswaStatusMap(j, tglIso) {
+        var sesKey = (tglIso || getTodayISO()) + "_" + (j && j.id ? j.id : "");
+        var sesObj = (state && state.absensiSiswaSesi && state.absensiSiswaSesi[sesKey]) || null;
+        var dayMap = (state && state.absensiSiswa && state.absensiSiswa[tglIso]) || {};
+        var mapOut = {};
+        var clsStudents = (state.siswaList || []).filter(function (st) { return st.kelas === (j && j.kelas); });
+        clsStudents.forEach(function (st) {
+          var v = (sesObj && sesObj.records && sesObj.records[st.id]) || dayMap[st.id] || "H";
+          if (["H", "S", "I", "A"].indexOf(v) === -1) v = "H";
+          mapOut[st.id] = v;
+        });
+        return mapOut;
+      }
+
       function renderSessionSiswaShortcut(j, tglIso, rec) {
-        if (!j || !rec || (rec.status !== "Hadir" && rec.status !== "Tugas")) return "";
+        if (!j || !j.kelas) return "";
         var clsStudents = (state.siswaList || []).filter(function (st) { return st.kelas === j.kelas; });
-        var dayMap = (state.absensiSiswa && state.absensiSiswa[tglIso]) || {};
+        var stMap = getSessionSiswaStatusMap(j, tglIso);
         var hCnt = 0, sCnt = 0, iCnt = 0, aCnt = 0;
         clsStudents.forEach(function (st) {
-          var v = dayMap[st.id] || "H";
+          var v = stMap[st.id] || "H";
           if (v === "H") hCnt++;
           else if (v === "S") sCnt++;
           else if (v === "I") iCnt++;
           else if (v === "A") aCnt++;
         });
-        var isVerified = isSiswaKelasVerified(tglIso, j.kelas);
-        var statusBadge = isVerified
-          ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9.5px] font-black">✅ Sudah Diperiksa</span>'
-          : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 text-[9.5px] font-black">⚠️ Belum Diperiksa (Auto-Hadir)</span>';
-        var btnCls = isVerified
-          ? 'px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-[10.5px] shrink-0 border border-sky-200'
-          : 'px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 font-extrabold text-[10.5px] shrink-0 border border-amber-500/60 shadow-2xs';
-        var btnLbl = isVerified ? 'Lihat / Edit Siswa →' : 'Periksa / Koreksi Siswa →';
 
-        return '<div class="pt-1.5 border-t border-emerald-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">' +
-          '<div class="min-w-0 flex flex-wrap items-center gap-1.5">' +
-            '<span class="font-bold text-emerald-950 truncate">👥 Siswa Kelas ' + esc(j.kelas) + ': <b>' + hCnt + 'H</b> • ' + sCnt + 'S • ' + iCnt + 'I • ' + aCnt + 'A</span>' +
-            statusBadge +
+        var hasGuruRecord = Boolean(rec && (rec.status === "Hadir" || rec.status === "Tugas"));
+        var isVerified = isSiswaKelasVerified(tglIso, j.kelas);
+        var statusBadge = !hasGuruRecord
+          ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-[9.5px] font-black">🕒 Menunggu Presensi Guru</span>'
+          : (isVerified
+              ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9.5px] font-black">✅ Sudah Diperiksa</span>'
+              : '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 border border-amber-300 text-[9.5px] font-black">⚠️ Belum Diperiksa (Auto-Hadir)</span>');
+
+        var jamLabel = j.jamStr ? ("Jam " + j.jamStr) : ("Jam ke-" + (j.jamKeMulai || "-"));
+        var listPanelId = "sesSiswaBox_" + esc(tglIso) + "_" + esc(j.id);
+        var isExpanded = Boolean(uiState && uiState.expandedSessionSiswaKey === (tglIso + "_" + j.id));
+
+        var rowsHtml = clsStudents.map(function (st, idx) {
+          var curSt = stMap[st.id] || "H";
+          var opts = ["H", "S", "I", "A"].map(function (code) {
+            var activeSt = curSt === code;
+            var clsBtn = activeSt
+              ? (code === "H" ? "bg-emerald-700 text-white border-emerald-700"
+                : (code === "S" ? "bg-sky-700 text-white border-sky-700"
+                : (code === "I" ? "bg-amber-500 text-emerald-950 border-amber-500" : "bg-rose-700 text-white border-rose-700")))
+              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100";
+            return '<button type="button" data-ses-siswa-jadwal="' + esc(j.id) + '" data-ses-siswa-tgl="' + esc(tglIso) + '" data-ses-siswa-id="' + esc(st.id) + '" data-ses-siswa-val="' + code + '" ' +
+              'class="w-6 h-6 rounded-md border text-[10px] font-black ' + clsBtn + '">' + code + '</button>';
+          }).join("");
+          return '<div class="flex items-center justify-between gap-2 py-1 px-2 rounded-lg bg-white border border-slate-100 text-[11px]">' +
+            '<span class="font-bold text-slate-800 truncate">' + (idx + 1) + '. ' + esc(st.nama) + '</span>' +
+            '<div class="flex items-center gap-1 shrink-0">' + opts + '</div>' +
+          '</div>';
+        }).join("");
+
+        return '<div class="pt-2 mt-1.5 border-t border-emerald-200/80 space-y-2 text-[11px]">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="min-w-0 flex flex-wrap items-center gap-1.5">' +
+              '<span class="font-extrabold text-emerald-950">👥 Presensi Siswa Kelas ' + esc(j.kelas) + ' (' + esc(jamLabel) + '):</span>' +
+              '<span class="font-bold text-slate-700"><b>' + hCnt + 'H</b> • ' + sCnt + 'S • ' + iCnt + 'I • ' + aCnt + 'A (' + clsStudents.length + ' siswa)</span>' +
+              statusBadge +
+            '</div>' +
+            '<div class="flex items-center gap-1.5 shrink-0">' +
+              '<button type="button" data-toggle-ses-siswa="' + esc(tglIso + "_" + j.id) + '" ' +
+                'class="px-2.5 py-1 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold text-[10.5px]">' +
+                (isExpanded ? 'Sembunyikan Daftar ▲' : 'Atur Per Siswa (' + clsStudents.length + ') ▼') +
+              '</button>' +
+              '<button type="button" data-open-siswa-kelas="' + esc(j.kelas) + '" data-siswa-tgl="' + esc(tglIso) + '" ' +
+                'class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-[10.5px] border border-sky-200">' +
+                'Form Kelas →' +
+              '</button>' +
+            '</div>' +
           '</div>' +
-          '<button type="button" data-open-siswa-kelas="' + esc(j.kelas) + '" data-siswa-tgl="' + esc(tglIso) + '" class="' + btnCls + '">' +
-            btnLbl +
-          '</button>' +
+          '<div id="' + listPanelId + '" class="' + (isExpanded ? 'block' : 'hidden') + ' p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<span class="text-[10.5px] font-extrabold text-slate-700">Sesi ' + esc(j.mapel) + ' • Kelas ' + esc(j.kelas) + ' • ' + esc(jamLabel) + '</span>' +
+              '<div class="flex items-center gap-1.5">' +
+                '<button type="button" data-ses-all-hadir="' + esc(j.id) + '" data-ses-tgl="' + esc(tglIso) + '" ' +
+                  'class="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-extrabold">✓ Semua Hadir</button>' +
+                '<button type="button" data-ses-confirm-verified="' + esc(j.id) + '" data-ses-tgl="' + esc(tglIso) + '" ' +
+                  'class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[10px] font-extrabold">✓ Konfirmasi Sesi</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="max-h-52 overflow-y-auto space-y-1 pr-0.5">' +
+              (rowsHtml || '<p class="text-[11px] text-slate-500">Belum ada data siswa di kelas ' + esc(j.kelas) + '.</p>') +
+            '</div>' +
+          '</div>' +
         '</div>';
       }
 
@@ -12634,18 +12721,36 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         renderDashboard();
         if (uiState.activeModal) renderModalContent(uiState.activeModal);
 
+        var waGuruTarget = normalizeWaNumber((ptk && ptk.noWa) || getSeedWaById(ptk && ptk.id) || "");
+        var waLaporanGuruText =
+          "LAPORAN PRESENSI MENGAJAR -\n" +
+          ((state.settings && state.settings.namaMadrasah) || "MIN 4 BATANG HARI").toUpperCase() + "\n" +
+          "Tanggal: " + tglIso + "\n" +
+          "Nama: " + (ptk && ptk.nama ? ptk.nama : "-") + "\n" +
+          "Kelas / Mapel: " + (j.kelas || "-") + " • " + (j.mapel || "-") + "\n" +
+          "Jam KBM: " + (j.jamStr || ("Jam ke-" + (j.jamKeMulai || "-"))) + " (" + waktuNow + " WIB)\n" +
+          "Status: " + status + "\n" +
+          "Materi/Catatan: " + materiText;
+
         sendSilentGasPayload({
           action: "presensi_guru",
+          waGuru: waGuruTarget,
+          message: waLaporanGuruText,
           detail: {
+            pengampuId: ptk.id,
+            jadwalId: j.id,
             tanggal: tglIso,
             nama: ptk.nama,
             nip: ptk.nip,
+            noWa: waGuruTarget,
+            waGuru: waGuruTarget,
             mapel: j.mapel,
             kelas: j.kelas,
             jamStr: j.jamStr,
             status: status,
             waktu: waktuNow,
-            materi: materiText
+            materi: materiText,
+            message: waLaporanGuruText
           }
         });
 
@@ -18459,6 +18564,105 @@ function openF4Preview(reportType) {
         if (siswaModeBtn) {
           uiState.siswaMode = siswaModeBtn.getAttribute("data-siswa-mode");
           renderModalContent("presensiSiswa");
+          return;
+        }
+
+        var toggleSesSiswaBtn = target.closest("[data-toggle-ses-siswa]");
+        if (toggleSesSiswaBtn) {
+          var tKey = toggleSesSiswaBtn.getAttribute("data-toggle-ses-siswa") || "";
+          uiState.expandedSessionSiswaKey = (uiState.expandedSessionSiswaKey === tKey) ? "" : tKey;
+          if (uiState.activeModal) renderModalContent(uiState.activeModal);
+          else renderDashboard();
+          return;
+        }
+
+        var sesSiswaBtn = target.closest("[data-ses-siswa-id]");
+        if (sesSiswaBtn) {
+          var sJadId = sesSiswaBtn.getAttribute("data-ses-siswa-jadwal");
+          var sTgl = sesSiswaBtn.getAttribute("data-ses-siswa-tgl") || getTodayISO();
+          var sId = sesSiswaBtn.getAttribute("data-ses-siswa-id");
+          var sVal = sesSiswaBtn.getAttribute("data-ses-siswa-val") || "H";
+          var jObjS = (state.jadwalList || []).find(function (x) { return x && x.id === sJadId; });
+          if (jObjS && sId) {
+            if (!state.absensiSiswa) state.absensiSiswa = {};
+            if (!state.absensiSiswa[sTgl]) state.absensiSiswa[sTgl] = {};
+            state.absensiSiswa[sTgl][sId] = sVal;
+
+            if (!state.absensiSiswaSesi) state.absensiSiswaSesi = {};
+            var sesK = sTgl + "_" + jObjS.id;
+            var curSes = state.absensiSiswaSesi[sesK] || {
+              jadwalId: jObjS.id,
+              tanggal: sTgl,
+              hari: jObjS.hari || getDayNameIndo(sTgl),
+              jamKeMulai: jObjS.jamKeMulai || "",
+              jamStr: jObjS.jamStr || "",
+              kelas: jObjS.kelas,
+              mapel: jObjS.mapel,
+              records: getSessionSiswaStatusMap(jObjS, sTgl)
+            };
+            if (!curSes.records) curSes.records = {};
+            curSes.records[sId] = sVal;
+            state.absensiSiswaSesi[sesK] = curSes;
+
+            markSiswaKelasVerified(sTgl, jObjS.kelas, "presensi_sesi");
+            uiState.expandedSessionSiswaKey = sesK;
+            saveState();
+            renderDashboard();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+          }
+          return;
+        }
+
+        var sesAllHadirBtn = target.closest("[data-ses-all-hadir]");
+        if (sesAllHadirBtn) {
+          var aJadId = sesAllHadirBtn.getAttribute("data-ses-all-hadir");
+          var aTgl = sesAllHadirBtn.getAttribute("data-ses-tgl") || getTodayISO();
+          var jObjA = (state.jadwalList || []).find(function (x) { return x && x.id === aJadId; });
+          if (jObjA) {
+            if (!state.absensiSiswa) state.absensiSiswa = {};
+            if (!state.absensiSiswa[aTgl]) state.absensiSiswa[aTgl] = {};
+            if (!state.absensiSiswaSesi) state.absensiSiswaSesi = {};
+            var sesKeyA = aTgl + "_" + jObjA.id;
+            var recMapA = {};
+            (state.siswaList || []).forEach(function (st) {
+              if (st.kelas === jObjA.kelas) {
+                state.absensiSiswa[aTgl][st.id] = "H";
+                recMapA[st.id] = "H";
+              }
+            });
+            state.absensiSiswaSesi[sesKeyA] = {
+              jadwalId: jObjA.id,
+              tanggal: aTgl,
+              hari: jObjA.hari || getDayNameIndo(aTgl),
+              jamKeMulai: jObjA.jamKeMulai || "",
+              jamStr: jObjA.jamStr || "",
+              kelas: jObjA.kelas,
+              mapel: jObjA.mapel,
+              records: recMapA
+            };
+            markSiswaKelasVerified(aTgl, jObjA.kelas, "sesi_semua_hadir");
+            uiState.expandedSessionSiswaKey = sesKeyA;
+            saveState();
+            renderDashboard();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            showToast("Semua siswa Kelas " + jObjA.kelas + " pada sesi " + (jObjA.jamStr || jObjA.mapel) + " ditandai Hadir.", "success");
+          }
+          return;
+        }
+
+        var sesConfirmBtn = target.closest("[data-ses-confirm-verified]");
+        if (sesConfirmBtn) {
+          var cJadId = sesConfirmBtn.getAttribute("data-ses-confirm-verified");
+          var cTgl = sesConfirmBtn.getAttribute("data-ses-tgl") || getTodayISO();
+          var jObjC = (state.jadwalList || []).find(function (x) { return x && x.id === cJadId; });
+          if (jObjC) {
+            markSiswaKelasVerified(cTgl, jObjC.kelas, "sesi_konfirmasi");
+            uiState.expandedSessionSiswaKey = cTgl + "_" + jObjC.id;
+            saveState();
+            renderDashboard();
+            if (uiState.activeModal) renderModalContent(uiState.activeModal);
+            showToast("Presensi siswa sesi Kelas " + jObjC.kelas + " (" + cTgl + ") dikonfirmasi.", "success");
+          }
           return;
         }
 
