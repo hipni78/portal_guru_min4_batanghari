@@ -12791,6 +12791,125 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
       }
 
+
+      /* ============================================================================
+       * AUTO-UPDATE DETECTOR VIA version.json + MODAL UPDATE APLIKASI (INTERNAL APK/WEB)
+       * ============================================================================ */
+      var APP_CURRENT_VERSION = "14.9.38";
+      var VERSION_DISMISS_KEY = "MIN4_DISMISSED_APP_VERSION";
+
+      function compareAppVersions_(remoteVer, localVer) {
+        var rParts = String(remoteVer || "").trim().replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+        var lParts = String(localVer || "").trim().replace(/^v/i, "").split(/[^0-9]+/).filter(Boolean).map(Number);
+        var len = Math.max(rParts.length, lParts.length);
+        for (var i = 0; i < len; i++) {
+          var rv = rParts[i] || 0;
+          var lv = lParts[i] || 0;
+          if (rv > lv) return 1;
+          if (rv < lv) return -1;
+        }
+        return 0;
+      }
+
+      function resolveVersionJsonUrl_() {
+        try {
+          if (state && state.settings && state.settings.versionJsonUrl) {
+            var customUrl = String(state.settings.versionJsonUrl).trim();
+            if (customUrl.indexOf("http") === 0 || customUrl.indexOf("./") === 0 || customUrl.indexOf("/") === 0) {
+              return customUrl;
+            }
+          }
+        } catch (eC) {}
+        try {
+          if (window.location && /^https?:$/i.test(window.location.protocol)) {
+            return new URL("./version.json", window.location.href).href;
+          }
+        } catch (eU) {}
+        return "./version.json";
+      }
+
+      function showAppUpdateModal_(info) {
+        var data = info || {};
+        var remoteVer = String(data.version || "").trim() || "Terbaru";
+        var releaseDate = String(data.releaseDate || data.tanggal || "").trim();
+        var notes = String(data.notes || data.catatan || "Pembaruan sistem dan stabilitas Portal Guru MIN 4 Batang Hari telah tersedia di server.").trim();
+        var updateUrl = String(data.updateUrl || data.url || "").trim();
+        var wajib = Boolean(data.wajib || data.force);
+
+        var notesLines = notes.split(/\n+/).map(function (ln) {
+          return '<li class="flex items-start gap-2"><span class="text-emerald-700 font-black">•</span><span>' + esc(ln.trim()) + '</span></li>';
+        }).join("");
+
+        var html = '' +
+          '<div class="space-y-3.5">' +
+            '<div class="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-950 to-emerald-800 text-white flex items-center justify-between gap-3">' +
+              '<div>' +
+                '<span class="px-2 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Pembaruan Server Tersedia</span>' +
+                '<p class="text-base font-black mt-1">Versi ' + esc(remoteVer) + ' <span class="text-xs font-semibold text-emerald-200">(Terpasang: ' + esc(APP_CURRENT_VERSION) + ')</span></p>' +
+                (releaseDate ? '<p class="text-[11px] text-amber-200 font-semibold mt-0.5">Tanggal Rilis: ' + esc(releaseDate) + '</p>' : '') +
+              '</div>' +
+              '<div class="w-11 h-11 rounded-2xl bg-amber-400 text-emerald-950 font-black text-lg flex items-center justify-center shrink-0">⬆</div>' +
+            '</div>' +
+            '<div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">' +
+              '<p class="text-xs font-black text-slate-800 uppercase">Catatan Pembaruan:</p>' +
+              '<ul class="text-xs font-semibold text-slate-700 space-y-1">' + notesLines + '</ul>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center justify-end gap-2 pt-1">' +
+              (!wajib
+                ? '<button type="button" data-action="dismiss-app-update" data-update-ver="' + esc(remoteVer) + '" class="px-3.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-extrabold">Nanti Saja</button>'
+                : '') +
+              '<button type="button" data-action="apply-app-update" data-update-url="' + esc(updateUrl) + '" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-amber-300 text-xs font-extrabold shadow">🔄 Perbarui / Muat Ulang Sekarang</button>' +
+            '</div>' +
+          '</div>';
+
+        if (typeof openSubModal === "function") {
+          openSubModal("Update Aplikasi Tersedia", "Portal Guru MIN 4 Batang Hari • Server Check", html);
+        }
+      }
+
+      function checkServerVersionUpdate(opts) {
+        var options = opts || {};
+        var forceShow = Boolean(options.forceShow);
+        var baseUrl = resolveVersionJsonUrl_();
+        if (!baseUrl || baseUrl.indexOf("file://") === 0) {
+          return Promise.resolve({ ok: false, reason: "LOCAL_FILE_SCHEME" });
+        }
+        var sep = baseUrl.indexOf("?") === -1 ? "?" : "&";
+        var reqUrl = baseUrl + sep + "_v=" + Date.now();
+
+        return fetch(reqUrl, {
+          method: "GET",
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" }
+        })
+          .then(function (resp) {
+            if (!resp || !resp.ok) throw new Error("HTTP " + (resp ? resp.status : 0));
+            return resp.json();
+          })
+          .then(function (verData) {
+            if (!verData || !verData.version) return { ok: true, hasUpdate: false };
+            var cmp = compareAppVersions_(verData.version, APP_CURRENT_VERSION);
+            if (cmp > 0) {
+              var dismissed = "";
+              try { dismissed = localStorage.getItem(VERSION_DISMISS_KEY) || ""; } catch (eD) {}
+              if (forceShow || dismissed !== String(verData.version).trim()) {
+                showAppUpdateModal_(verData);
+              }
+              return { ok: true, hasUpdate: true, remoteVersion: verData.version, data: verData };
+            }
+            if (!options.silent) {
+              showToast("Aplikasi sudah versi terbaru (v" + APP_CURRENT_VERSION + ").", "success");
+            }
+            return { ok: true, hasUpdate: false, currentVersion: APP_CURRENT_VERSION };
+          })
+          .catch(function (err) {
+            if (!options.silent) {
+              showToast("Tidak dapat memeriksa version.json server (" + (err && err.message ? err.message : "offline") + ").", "warn");
+            }
+            return { ok: false, error: err };
+          });
+      }
+
       function openSubModal(title, subtitle, htmlContent) {
         var bd = document.getElementById("subModalBackdrop");
         var tEl = document.getElementById("subModalTitle");
@@ -19033,6 +19152,28 @@ function openF4Preview(reportType) {
             if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
             showToast(hasAny ? ("Sinkronisasi Cloud dikirim & diperbarui...") : "URL Google Apps Script belum valid.", hasAny ? "success" : "warn");
             if (hasAny) { setTimeout(function () { syncFromCloud({ silent: true }); }, 1200); }
+            checkServerVersionUpdate({ silent: true, forceShow: true });
+          } else if (act === "check-app-update") {
+            checkServerVersionUpdate({ silent: false, forceShow: true });
+          } else if (act === "dismiss-app-update") {
+            var dVer = btnAct ? String(btnAct.getAttribute("data-update-ver") || "").trim() : "";
+            try { if (dVer) localStorage.setItem(VERSION_DISMISS_KEY, dVer); } catch (eLs) {}
+            if (typeof closeSubModal === "function") closeSubModal();
+          } else if (act === "apply-app-update") {
+            var uUrl = btnAct ? String(btnAct.getAttribute("data-update-url") || "").trim() : "";
+            try {
+              if ("caches" in window && caches && typeof caches.keys === "function") {
+                caches.keys().then(function (keys) {
+                  keys.forEach(function (k) { caches.delete(k); });
+                });
+              }
+            } catch (eCache) {}
+            if (uUrl && /^https?:\/\//i.test(uUrl)) {
+              var uSep = uUrl.indexOf("?") === -1 ? "?" : "&";
+              window.location.href = uUrl + uSep + "_reload=" + Date.now();
+            } else {
+              window.location.reload(true);
+            }
           } else if (act === "pull-cloud") {
             syncFromCloud({ silent: false, forceReplaceFromCloud: true });
           } else if (act === "ai-compose-wa-pesan") {
@@ -21512,6 +21653,11 @@ function openF4Preview(reportType) {
           setTimeout(function () {
             try { syncFromCloud({ silent: true }); } catch (eAutoPull) {}
           }, 450);
+        }
+        if (typeof checkServerVersionUpdate === "function") {
+          setTimeout(function () {
+            try { checkServerVersionUpdate({ silent: true, forceShow: false }); } catch (eVer) {}
+          }, 900);
         }
       } catch (errInit) {
         console.error("Init fallback error:", errInit);
