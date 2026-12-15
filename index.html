@@ -11364,24 +11364,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
             );
           }
 
-          newlyAlerted.forEach(function (item) {
-            sendSilentGasPayload({
-              action: "alert_belum_absen",
-              waGuru: (item.ptk && item.ptk.noWa) ? String(item.ptk.noWa).trim() : "",
-              message: item.message,
-              detail: {
-                pengampuId: item.ptk.id,
-                tanggal: todayIso,
-                nama: item.ptk.nama,
-                nip: item.ptk.nip || "-",
-                mapel: item.jadwal.mapel,
-                kelas: item.jadwal.kelas,
-                jamStr: item.jadwal.jamStr,
-                status: "Belum Presensi (Lewat Toleransi " + item.timing.deadlineStr + ")",
-                waktu: getNowHHMM()
-              }
-            });
-          });
+          // Pengiriman WA otomatis berulang dinonaktifkan agar tidak mengirim pesan berulang.
 
           if (uiState.activeModal === "pantauAbsen" || uiState.activeModal === "presensiGuru") {
             renderModalContent(uiState.activeModal);
@@ -11732,57 +11715,25 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         };
 
         if (validRecs.length > 0) {
-          var promises = validRecs.map(function (r) {
-            var msgForRec = isIndividualSchedule ? buildPersonalizedJadwalWaMessage(r, pgmObj) : fullText;
-            var singleWa = String(r.wa).trim();
-            var singlePayload = Object.assign({}, basePayload, {
-              waGuru: singleWa,
-              noWa: singleWa,
-              message: msgForRec,
-              judul: basePayload.announcement.judul,
-              tanggalTarget: basePayload.announcement.tanggalTarget,
-              announcement: Object.assign({}, basePayload.announcement, {
-                pesan: msgForRec
-              }),
-              recipients: [{
-                id: r.id || "",
-                nama: r.nama || "",
-                nip: r.nip || "",
-                noWa: singleWa,
-                wa: singleWa
-              }],
-              waGuruList: [singleWa]
+          var batchPayload = Object.assign({}, basePayload, {
+            message: fullText,
+            judul: basePayload.announcement.judul,
+            tanggalTarget: basePayload.announcement.tanggalTarget
+          });
+          try {
+            return fetch(gasUrl, {
+              method: "POST",
+              mode: "no-cors",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify(batchPayload)
+            }).then(function () {
+              return { ok: true, mode: "single_batch_post", totalTargets: validRecs.length };
+            }).catch(function () {
+              return { ok: false, mode: "single_batch_post_err", totalTargets: validRecs.length };
             });
-            try {
-              return fetch(gasUrl, {
-                method: "POST",
-                mode: "no-cors",
-                headers: { "Content-Type": "text/plain;charset=utf-8" },
-                body: JSON.stringify(singlePayload)
-              }).then(function () {
-                return true;
-              }).catch(function () {
-                sendSilentGasPayload(Object.assign({}, singlePayload, {
-                  action: "pengumuman_wa_guru",
-                  waGuru: singleWa,
-                  noWa: singleWa,
-                  message: msgForRec
-                }));
-                return true;
-              });
-            } catch (eSingle) {
-              sendSilentGasPayload(Object.assign({}, singlePayload, {
-                action: "pengumuman_wa_guru",
-                waGuru: singleWa,
-                noWa: singleWa,
-                message: msgForRec
-              }));
-              return Promise.resolve(true);
-            }
-          });
-          return Promise.all(promises).then(function () {
-            return { ok: true, mode: isIndividualSchedule ? "post_no_cors_individual" : "post_no_cors_per_recipient", totalTargets: validRecs.length };
-          });
+          } catch (eBatch) {
+            return Promise.resolve({ ok: false, mode: "single_batch_post_err", totalTargets: validRecs.length });
+          }
         }
 
         try {
@@ -11985,96 +11936,37 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         }
         var act = payloadObj && payloadObj.action ? payloadObj.action : "sync_full_state";
 
-        if (act === "presensi_guru" || act === "tes_wa" || act === "alert_belum_absen" || act === "pengumuman_wa_guru") {
-          var qs = new URLSearchParams();
-          qs.set("action", act);
-          qs.set("waKepala", waKepala);
-          qs.set("waWaka", waWaka);
-          if (waGuru) qs.set("waGuru", waGuru);
-
-          if (act === "presensi_guru" && payloadObj.detail) {
-            var d = payloadObj.detail;
-            qs.set("tanggal", d.tanggal || getTodayISO());
-            qs.set("nama", d.nama || "-");
-            qs.set("nip", d.nip || "-");
-            qs.set("mapel", d.mapel || "-");
-            qs.set("kelas", d.kelas || "-");
-            qs.set("jamStr", d.jamStr || "-");
-            qs.set("status", d.status || "Hadir");
-            qs.set("waktu", d.waktu || getNowHHMM());
-            qs.set("materi", d.materi || "-");
-            if (waGuru) qs.set("noWa", waGuru);
-            if (payloadObj.message || d.message) {
-              qs.set("message", payloadObj.message || d.message);
-            }
-          } else if (act === "alert_belum_absen" && payloadObj.message) {
-            qs.set("message", payloadObj.message);
-          } else if (act === "pengumuman_wa_guru") {
-            if (payloadObj.message) qs.set("message", payloadObj.message);
-            if (payloadObj.judul) qs.set("judul", payloadObj.judul);
-            if (payloadObj.tanggalTarget) qs.set("tanggalTarget", payloadObj.tanggalTarget);
-            if (waGuru) {
-              qs.set("waGuru", waGuru);
-              qs.set("noWa", waGuru);
-            }
-            if (Array.isArray(payloadObj.waGuruList) && payloadObj.waGuruList.length) {
-              qs.set("waGuruList", payloadObj.waGuruList.join(","));
-              if (!waGuru) {
-                qs.set("waGuru", payloadObj.waGuruList.join(","));
-              }
-            }
-          }
-          qs.set("_ts", String(Date.now()));
-
-          var sep = gasUrl.indexOf("?") === -1 ? "?" : "&";
-          var getEndpoint = gasUrl + sep + qs.toString();
-
-          try {
-            fetch(getEndpoint, {
-              method: "GET",
-              mode: "no-cors",
-              keepalive: true,
-              cache: "no-store"
-            }).catch(function () {});
-          } catch (eFetchGet) {}
-        }
-
+        // Kirim satu kali per pemicu dengan kunci anti-ganda 15 detik
         try {
+          window.__min4LastSendMap = window.__min4LastSendMap || {};
+          var dedupSig = act + "|" + String((payloadObj && payloadObj.message) || "") + "|" + waGuru;
+          var nowMs = Date.now();
+          if (window.__min4LastSendMap[dedupSig] && (nowMs - window.__min4LastSendMap[dedupSig]) < 15000) {
+            return true;
+          }
+          window.__min4LastSendMap[dedupSig] = nowMs;
+
           var pinNow = getRestrictedSwitchPin();
-          var targetAction = (act === "presensi_guru" || act === "alert_belum_absen" || act === "tes_wa") ? "push_state" : (act === "sync_full_state" ? "push_state" : act);
-          var fullPayload = Object.assign({}, payloadObj, {
-            action: targetAction,
+          var singlePayload = Object.assign({}, payloadObj, {
+            action: act,
             waKepala: waKepala,
             waWaka: waWaka,
             waGuru: waGuru,
             restrictedSwitchPin: pinNow,
-            settingsUpdatedAt: Number(state.settingsUpdatedAt || state.lastMasterUpdatedAt || Date.now()),
-            state: state,
-            fullState: state
+            settingsUpdatedAt: Number(state.settingsUpdatedAt || state.lastMasterUpdatedAt || nowMs)
           });
+          if (act === "sync_full_state") {
+            singlePayload.state = state;
+            singlePayload.fullState = state;
+          }
           fetch(gasUrl, {
             method: "POST",
             mode: "no-cors",
             keepalive: true,
             redirect: "follow",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(fullPayload)
+            body: JSON.stringify(singlePayload)
           }).catch(function () {});
-
-          if (targetAction === "push_state" || payloadObj && payloadObj.detail && payloadObj.detail.type === "settings_pin") {
-            var sepPush = gasUrl.indexOf("?") === -1 ? "?" : "&";
-            var qsPush = new URLSearchParams();
-            qsPush.set("action", "push_state");
-            qsPush.set("restrictedSwitchPin", pinNow);
-            qsPush.set("settingsUpdatedAt", String(fullPayload.settingsUpdatedAt));
-            qsPush.set("_ts", String(Date.now()));
-            fetch(gasUrl + sepPush + qsPush.toString(), {
-              method: "GET",
-              mode: "no-cors",
-              keepalive: true,
-              cache: "no-store"
-            }).catch(function () {});
-          }
         } catch (ePost) {}
 
         return true;
@@ -20556,13 +20448,13 @@ function openF4Preview(reportType) {
       renderDashboard();
       setTimeout(function () {
         try { checkScheduleAlertsAndNotify(true); } catch (eAlert) {}
-        try { runScheduledWaAnnouncements(); } catch (ePgmInit) {}
+        /* runScheduledWaAnnouncements otomatis dimatikan agar tidak kirim berulang */
         try { syncFromCloud({ silent: true }); } catch (ePullInit) {}
       }, 600);
       setInterval(function () {
         try { if (typeof refreshMainMenuCardsByRole === 'function') refreshMainMenuCardsByRole(); } catch (eRmc) {}
 
-        try { runScheduledWaAnnouncements(); } catch (ePgmTick) {}
+        /* runScheduledWaAnnouncements tick otomatis dimatikan */
       }, 60000);
 
       document.addEventListener("visibilitychange", function () {
