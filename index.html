@@ -5098,6 +5098,7 @@
       function buildDefaultState() {
         return {
           activePtkId: "GR-08",
+          stableBaselineLocked: true,
           settings: {
             namaMadrasah: "MIN 4 Batang Hari",
             alamatMadrasah: "Jalan. Jendral Sudirman RT. 25 RW. 07 Kelurahan Muara Bulian • Email: min4batangharijambi@gmail.com",
@@ -9837,7 +9838,8 @@
               nilaiRdm: (srcData.nilaiRdm && typeof srcData.nilaiRdm === "object") ? srcData.nilaiRdm : (state.nilaiRdm || {}),
               rdmMateri: (srcData.rdmMateri && typeof srcData.rdmMateri === "object") ? srcData.rdmMateri : (state.rdmMateri || {}),
               rdmKatrol: (srcData.rdmKatrol && typeof srcData.rdmKatrol === "object") ? srcData.rdmKatrol : (state.rdmKatrol || {}),
-              jurnalKbc: Array.isArray(srcData.jurnalKbc) ? srcData.jurnalKbc : (state.jurnalKbc || [])
+              jurnalKbc: Array.isArray(srcData.jurnalKbc) ? srcData.jurnalKbc : (state.jurnalKbc || []),
+              pengumumanList: Array.isArray(srcData.pengumumanList) ? srcData.pengumumanList : (Array.isArray(state.pengumumanList) ? state.pengumumanList : [])
             });
 
             if (!state.syncMeta) state.syncMeta = { lastSyncAt: "", lastSyncStatus: "Siap", lastError: "" };
@@ -10097,7 +10099,7 @@
             base.rdmMateri = parsed.rdmMateri || {};
             base.rdmKatrol = parsed.rdmKatrol || {};
             base.jurnalKbc = Array.isArray(parsed.jurnalKbc) ? parsed.jurnalKbc : [];
-            if (Array.isArray(parsed.pengumumanList) && parsed.pengumumanList.length) {
+            if (Array.isArray(parsed.pengumumanList)) {
               base.pengumumanList = parsed.pengumumanList.map(function (pIt) {
                 var cp = Object.assign({}, pIt);
                 var validGrps = ["GURU_KELAS", "GURU_MAPEL", "SEMUA_GURU", "TENDIK", "SISWA_WALI_MURID"];
@@ -10343,16 +10345,34 @@
         return { allowed: isMenuAllowedForRole(modalId, entry) };
       }
 
+      function isTendikAccount_(ptkEntry) {
+        if (!ptkEntry) return false;
+        var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
+        if (!p || typeof p !== "object") return false;
+        if (ptkEntry.type === "tendik") return true;
+        var idStr = String(p.id || "").trim().toUpperCase();
+        if (idStr.indexOf("TK-") === 0) return true;
+        var jbtn = String(p.jabatan || "").toLowerCase();
+        var jGuru = String(p.jenisGuru || "").toLowerCase();
+        if (
+          jbtn.indexOf("penata layanan operasional") !== -1 ||
+          jbtn.indexOf("operator layanan operasional") !== -1 ||
+          jbtn.indexOf("layanan operasional") !== -1 ||
+          jbtn.indexOf("tendik") !== -1
+        ) return true;
+        if (jGuru.indexOf("non-mengajar") !== -1 || jGuru.indexOf("tendik") !== -1) return true;
+        return false;
+      }
+
       function hasFullPtkAccess(ptkEntry) {
         if (!ptkEntry) return false;
+        if (isTendikAccount_(ptkEntry)) return false;
         var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
         if (!p || typeof p !== "object") return false;
         if (p.aksesPenuh === true || p.fullAccess === true) return true;
         var idStr = String(p.id || "").trim();
-        var nameStr = String(p.nama || "").trim().toLowerCase();
         var list = (state && Array.isArray(state.fullAccessPtkIds)) ? state.fullAccessPtkIds : [];
         if (idStr && list.indexOf(idStr) !== -1) return true;
-        
         return false;
       }
 
@@ -10433,6 +10453,9 @@
         if (!ptkEntry) return "GURU";
         var p = ptkEntry.data ? ptkEntry.data : ptkEntry;
         if (!p || typeof p !== "object") return "GURU";
+        if (typeof isTendikAccount_ === "function" && isTendikAccount_(ptkEntry)) {
+          return "TENDIK";
+        }
         var idStr = String(p.id || "").trim();
         var tugasArr = Array.isArray(p.tugasTambahan) ? p.tugasTambahan : [];
         var tugasLower = tugasArr.join(" ").toLowerCase();
@@ -10608,12 +10631,19 @@
           }
         }
       
+        var isTendikNow = isTendikAccount_(activeEntry);
         var ugNodes = document.querySelectorAll('[data-open-modal="unduhanGuru"]');
         for (var u = 0; u < ugNodes.length; u++) {
-          ugNodes[u].style.display = "";
-          ugNodes[u].classList.remove("hidden");
+          var ugEl = ugNodes[u];
+          if (isTendikNow && !isFullAdmin) {
+            ugEl.classList.add("hidden");
+            ugEl.style.display = "none";
+          } else {
+            ugEl.style.display = "";
+            ugEl.classList.remove("hidden");
+          }
         }
-}
+      }
 
 var WALI_KELAS_EKUIVALENSI_JTM = 6;
 
@@ -12708,6 +12738,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
        * AUTO-UPDATE DETECTOR VIA version.json + MODAL UPDATE APLIKASI (INTERNAL APK/WEB)
        * ============================================================================ */
       var APP_CURRENT_VERSION = "14.9.38";
+      var STABLE_BASELINE_LOCKED = true;
       var VERSION_DISMISS_KEY = "MIN4_DISMISSED_APP_VERSION";
 
       function compareAppVersions_(remoteVer, localVer) {
@@ -12800,6 +12831,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           })
           .then(function (verData) {
             if (!verData || !verData.version) return { ok: true, hasUpdate: false };
+            if (STABLE_BASELINE_LOCKED && !forceShow) {
+              return { ok: true, hasUpdate: false, lockedStable: true, currentVersion: APP_CURRENT_VERSION };
+            }
             var cmp = compareAppVersions_(verData.version, APP_CURRENT_VERSION);
             if (cmp > 0) {
               var dismissed = "";
@@ -13369,6 +13403,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             return (parseInt(a.jamKeMulai, 10) || 0) - (parseInt(b.jamKeMulai, 10) || 0);
           });
 
+          var canEditKu = canEditScheduleRole_(activePtk);
           var totalKuJtm = 0;
           kuItems.forEach(function (j) { totalKuJtm += (parseInt(j.jtm, 10) || 0); });
 
@@ -13418,7 +13453,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<td class="p-2.5 text-center font-black text-slate-900">' + esc(j.kelas) + '</td>' +
               '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
               '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
-              '<td class="p-2.5 text-center"><button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10px] font-extrabold">✏️ Edit</button></td>' +
+              '<td class="p-2.5 text-center">' + (canEditKu
+                ? ('<button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10px] font-extrabold">✏️ Edit</button>')
+                : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-bold">🔒 Khusus Wakakur</span>') + '</td>' +
             '</tr>';
           });
           kuHtml += '</tbody></table></div>';
@@ -13711,7 +13748,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<td class="p-2.5 font-bold text-slate-900">' + esc(j.mapel) + '</td>' +
               '<td class="p-2.5 font-semibold text-slate-700">' + esc(pg.nama) + '</td>' +
               '<td class="p-2.5 text-center font-extrabold text-amber-800">' + esc(j.jtm) + '</td>' +
-              '<td class="p-2.5 text-center whitespace-nowrap"><button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 text-[10px] font-extrabold">✏️ Edit</button></td>' +
+              '<td class="p-2.5 text-center whitespace-nowrap">' + (canEditScheduleRole_(findPtkById(state.activePtkId))
+                ? ('<button type="button" data-edit-jadwal-id="' + esc(j.id) + '" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 text-[10px] font-extrabold">✏️ Edit</button>')
+                : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-bold">🔒 Khusus Wakakur</span>') + '</td>' +
             '</tr>';
           });
           klsHtml += '</tbody></table></div>';
@@ -18372,11 +18411,19 @@ function openF4Preview(reportType) {
         }
         var editJadBtn = target.closest("[data-edit-jadwal-id]");
         if (editJadBtn) {
+          if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+            showToast("Perubahan jadwal hanya dapat dilakukan oleh akun Wakakur.", "warn");
+            return;
+          }
           openEditJadwalSubModal(editJadBtn.getAttribute("data-edit-jadwal-id"));
           return;
         }
         var delJadBtn = target.closest("[data-delete-jadwal-id]");
         if (delJadBtn) {
+          if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+            showToast("Penghapusan jadwal hanya dapat dilakukan oleh akun Wakakur.", "warn");
+            return;
+          }
           var delId = delJadBtn.getAttribute("data-delete-jadwal-id");
           state.jadwalList = (state.jadwalList || []).filter(function (x) { return x.id !== delId; });
           state.lastMasterUpdatedAt = Date.now();
@@ -18519,6 +18566,7 @@ function openF4Preview(reportType) {
           state.pengumumanList = (state.pengumumanList || []).filter(function (x) { return x.id !== pgmIdDel; });
           state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "pengumuman_deleted" }, fullState: state }); } catch (eSyncDel) {}
           renderModalContent("pengumumanWa");
           showToast("Pengumuman tersimpan berhasil dihapus!", "success");
           return;
@@ -18547,6 +18595,7 @@ function openF4Preview(reportType) {
           state.pengumumanList = [];
           state.lastMasterUpdatedAt = Date.now();
           saveState();
+          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "pengumuman_deleted" }, fullState: state }); } catch (eSyncDel) {}
           renderModalContent("pengumumanWa");
           showToast("Semua pengumuman tersimpan telah dihapus!", "success");
           return;
@@ -21335,7 +21384,24 @@ function openF4Preview(reportType) {
         return { parsed: parsed, errors: errors };
       }
 
+      function canEditScheduleRole_(ptkEntry) {
+        var p = (ptkEntry && ptkEntry.data) ? ptkEntry.data : ptkEntry;
+        if (!p || typeof p !== "object") return false;
+        var tugasArr = Array.isArray(p.tugasTambahan) ? p.tugasTambahan : [];
+        var isWaka = tugasArr.some(function (t) {
+          var tl = String(t || "").toLowerCase();
+          return tl.indexOf("wakakur") !== -1 || tl.indexOf("waka kurikulum") !== -1;
+        });
+        if (isWaka) return true;
+        var jbtn = String(p.jabatan || "").toLowerCase();
+        return jbtn.indexOf("wakakur") !== -1 || jbtn.indexOf("waka kurikulum") !== -1;
+      }
+
       function openEditJadwalSubModal(jadwalId, presetObj) {
+        if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+          showToast("Akses edit jadwal dikunci khusus Wakakur.", "warn");
+          return;
+        }
         var item = (state.jadwalList || []).find(function (j) { return j.id === jadwalId; });
         var isNew = !item;
         var pre = (presetObj && typeof presetObj === "object") ? presetObj : {};
