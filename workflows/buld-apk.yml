@@ -1,0 +1,61 @@
+name: Build Android APK - Portal Guru MIN 4
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-webview-app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Verify Android Project
+        shell: bash
+        run: |
+          FILES=(
+            "settings.gradle"
+            "build.gradle"
+            "app/build.gradle"
+            "app/src/main/AndroidManifest.xml"
+          )
+          for FILE in "${FILES[@]}"; do
+            if [ -f "$FILE" ]; then
+              echo "OK: $FILE"
+            else
+              echo "::error::FILE TIDAK DITEMUKAN: android-webview-app/$FILE"
+              exit 1
+            fi
+          done
+
+      - name: Copy root index.html to assets if present
+        shell: bash
+        run: |
+          if [ -f "../index.html" ]; then
+            mkdir -p app/src/main/assets
+            cp "../index.html" "app/src/main/assets/index.html"
+          fi
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Portal-Guru-MIN4-APK
+          path: app/build/outputs/apk/debug/*.apk
