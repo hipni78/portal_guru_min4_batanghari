@@ -1,7 +1,26 @@
 plugins {
-    id 'com.android.application' version '8.2.2' apply false
+    id 'com.android.application'
 }
 
-tasks.register('clean', Delete) {
-    delete rootProject.layout.buildDirectory
+android {
+    namespace 'com.min4batanghari.portal'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.min4batanghari.portal"
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName "14.9.40-STABIL"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'androidx.webkit:webkit:1.10.0'
 }
