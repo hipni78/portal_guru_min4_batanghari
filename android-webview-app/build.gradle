@@ -1,2 +1,7 @@
-rootProject.name = 'portal-guru-min4-batanghari'
-include ':app'
+plugins {
+    id 'com.android.application' version '8.2.2' apply false
+}
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
+}
