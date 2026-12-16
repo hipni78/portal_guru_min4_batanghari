@@ -1,4 +1,4 @@
-name: Build Android APK with Auto-Update - Portal Guru MIN 4 Batang Hari
+name: Build Android APK - Portal Guru MIN 4 Batang Hari
 
 on:
   workflow_dispatch:
@@ -19,33 +19,40 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Gradle 8.2.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.2.1"
+
       - name: Prepare Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         run: |
-          export ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
-          export ANDROID_HOME=/usr/local/lib/android/sdk
-          SDKMANAGER=$(find "$ANDROID_SDK_ROOT" -path "*/bin/sdkmanager" 2>/dev/null | head -n 1)
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Prepare Web Assets for Android WebView
         run: |
+          test -f index.html || {
+            echo "::error::index.html tidak ditemukan di root repository."
+            exit 1
+          }
           mkdir -p android-webview-app/app/src/main/assets
           cp index.html android-webview-app/app/src/main/assets/index.html
 
       - name: Build Debug APK
+        working-directory: android-webview-app
         run: |
-          cd android-webview-app
-          if [ ! -f gradlew ]; then
-            cat << 'EOF' > gradlew
-          #!/usr/bin/env sh
-          exec gradle "$@"
-          EOF
-          fi
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon 
+          gradle --version
+          gradle --no-daemon :app:assembleDebug
+
+      - name: Verify APK
+        run: |
+          test -f android-webview-app/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Portal-Guru-MIN4-AutoUpdate-APK
-          path: android-webview-app/app/build/outputs/apk/debug/*.apk
+          path: android-webview-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
