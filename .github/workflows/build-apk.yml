@@ -1,0 +1,40 @@
+name: Build Android APK with Auto-Update - Portal Guru MIN 4 Batang Hari
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Prepare Web Assets for Android WebView
+        run: |
+          mkdir -p android-webview-app/app/src/main/assets
+          cp index.html android-webview-app/app/src/main/assets/index.html
+
+      - name: Build Debug APK
+        run: |
+          cd android-webview-app
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Installer Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Portal-Guru-MIN4-AutoUpdate-APK
+          path: android-webview-app/app/build/outputs/apk/debug/*.apk
