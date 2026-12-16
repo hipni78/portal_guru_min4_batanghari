@@ -1,3 +1,4 @@
+
 package id.kemenag.min4batanghari.portal;
 
 import android.Manifest;
@@ -69,14 +70,22 @@ public class MainActivity extends AppCompatActivity {
         settings.setAllowContentAccess(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setMediaPlaybackRequiresUserGesture(false);
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            settings.setMixedContentMode(
+                WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            );
         }
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            public void onReceivedError(
+                WebView view,
+                WebResourceRequest request,
+                WebResourceError error
+            ) {
                 super.onReceivedError(view, request, error);
+
                 if (request != null && request.isForMainFrame()) {
                     loadBundledOrCachedFallback();
                 }
@@ -99,8 +108,7 @@ public class MainActivity extends AppCompatActivity {
 
         loadInitialBundle();
 
-        // Pemeriksaan jaringan berjalan setelah tampilan siap dan tidak boleh
-        // menjatuhkan aplikasi bila layanan jaringan tidak tersedia.
+        // Pemeriksaan jaringan berjalan setelah tampilan siap.
         checkServerUpdateInBackground();
     }
 
@@ -111,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         List<String> androidPermissions = new ArrayList<>();
+
         for (String resource : request.getResources()) {
             if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)) {
                 if (!androidPermissions.contains(Manifest.permission.CAMERA)) {
@@ -127,8 +136,10 @@ public class MainActivity extends AppCompatActivity {
         }
 
         boolean allGranted = true;
+
         for (String permission : androidPermissions) {
-            if (ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED) {
+            if (ContextCompat.checkSelfPermission(this, permission)
+                != PackageManager.PERMISSION_GRANTED) {
                 allGranted = false;
                 break;
             }
@@ -140,7 +151,9 @@ public class MainActivity extends AppCompatActivity {
             if (pendingWebPermissionRequest != null) {
                 pendingWebPermissionRequest.deny();
             }
+
             pendingWebPermissionRequest = request;
+
             ActivityCompat.requestPermissions(
                 this,
                 androidPermissions.toArray(new String[0]),
@@ -155,10 +168,19 @@ public class MainActivity extends AppCompatActivity {
         @NonNull String[] permissions,
         @NonNull int[] grantResults
     ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != PERM_REQUEST_CODE || pendingWebPermissionRequest == null) return;
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
+        );
+
+        if (requestCode != PERM_REQUEST_CODE
+            || pendingWebPermissionRequest == null) {
+            return;
+        }
 
         boolean granted = grantResults.length > 0;
+
         for (int result : grantResults) {
             if (result != PackageManager.PERMISSION_GRANTED) {
                 granted = false;
@@ -177,12 +199,18 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void loadInitialBundle() {
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        SharedPreferences prefs =
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+
         String cachedHtml = prefs.getString(KEY_CACHED_HTML, null);
+
         if (isUsableHtml(cachedHtml)) {
             webView.loadDataWithBaseURL(
                 "https://hipni78.github.io/portal-guru-min4/",
-                cachedHtml, "text/html", "UTF-8", null
+                cachedHtml,
+                "text/html",
+                "UTF-8",
+                null
             );
         } else {
             webView.loadUrl("file:///android_asset/index.html");
@@ -191,12 +219,19 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadBundledOrCachedFallback() {
         if (webView == null) return;
-        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+
+        SharedPreferences prefs =
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+
         String cachedHtml = prefs.getString(KEY_CACHED_HTML, null);
+
         if (isUsableHtml(cachedHtml)) {
             webView.loadDataWithBaseURL(
                 "https://hipni78.github.io/portal-guru-min4/",
-                cachedHtml, "text/html", "UTF-8", null
+                cachedHtml,
+                "text/html",
+                "UTF-8",
+                null
             );
         } else {
             webView.loadUrl("file:///android_asset/index.html");
@@ -204,27 +239,40 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private boolean isUsableHtml(String html) {
-        return html != null && html.length() > 50000 && html.contains("bootPortalApp");
+        return html != null
+            && html.length() > 50000
+            && html.contains("bootPortalApp");
     }
 
     private boolean isNetworkAvailable() {
         try {
             ConnectivityManager cm =
-                (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                (ConnectivityManager) getSystemService(
+                    Context.CONNECTIVITY_SERVICE
+                );
+
             if (cm == null) return false;
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 Network activeNetwork = cm.getActiveNetwork();
+
                 if (activeNetwork == null) return false;
-                NetworkCapabilities capabilities = cm.getNetworkCapabilities(activeNetwork);
+
+                NetworkCapabilities capabilities =
+                    cm.getNetworkCapabilities(activeNetwork);
+
                 return capabilities != null
-                    && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+                    && capabilities.hasCapability(
+                        NetworkCapabilities.NET_CAPABILITY_INTERNET
+                    );
             }
 
             @SuppressWarnings("deprecation")
             NetworkInfo active = cm.getActiveNetworkInfo();
+
             return active != null && active.isConnected();
-        } catch (SecurityException | RuntimeException ignored) {
+
+        } catch (RuntimeException ignored) {
             return false;
         }
     }
@@ -234,14 +282,24 @@ public class MainActivity extends AppCompatActivity {
 
         new Thread(() -> {
             try {
-                String remoteVer = fetchFirstAvailableText(VERSION_URLS);
-                String extractedVer = extractJsonVersion(remoteVer);
-                SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-                String lastSavedVer = prefs.getString(KEY_CACHED_VER, CURRENT_VERSION);
+                String remoteVer =
+                    fetchFirstAvailableText(VERSION_URLS);
 
-                if (extractedVer != null && !extractedVer.isEmpty()
+                String extractedVer = extractJsonVersion(remoteVer);
+
+                SharedPreferences prefs =
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+
+                String lastSavedVer =
+                    prefs.getString(KEY_CACHED_VER, CURRENT_VERSION);
+
+                if (extractedVer != null
+                    && !extractedVer.isEmpty()
                     && !extractedVer.equals(lastSavedVer)) {
-                    String latestHtml = fetchFirstAvailableText(HTML_URLS);
+
+                    String latestHtml =
+                        fetchFirstAvailableText(HTML_URLS);
+
                     if (isUsableHtml(latestHtml)) {
                         prefs.edit()
                             .putString(KEY_CACHED_HTML, latestHtml)
@@ -252,12 +310,16 @@ public class MainActivity extends AppCompatActivity {
                             if (!isFinishing() && webView != null) {
                                 webView.loadDataWithBaseURL(
                                     "https://hipni78.github.io/portal-guru-min4/",
-                                    latestHtml, "text/html", "UTF-8", null
+                                    latestHtml,
+                                    "text/html",
+                                    "UTF-8",
+                                    null
                                 );
                             }
                         });
                     }
                 }
+
             } catch (Exception ignored) {
                 // Kegagalan server update tidak boleh menutup aplikasi.
             }
@@ -266,45 +328,68 @@ public class MainActivity extends AppCompatActivity {
 
     private String extractJsonVersion(String jsonStr) {
         if (jsonStr == null) return null;
+
         int idx = jsonStr.indexOf("\"version\"");
         if (idx == -1) return null;
+
         int colon = jsonStr.indexOf(":", idx);
         if (colon == -1) return null;
+
         int q1 = jsonStr.indexOf("\"", colon);
         if (q1 == -1) return null;
+
         int q2 = jsonStr.indexOf("\"", q1 + 1);
         if (q2 == -1) return null;
+
         return jsonStr.substring(q1 + 1, q2).trim();
     }
 
     private String fetchFirstAvailableText(String[] urls) {
         for (String baseUrl : urls) {
             HttpURLConnection conn = null;
+
             try {
                 String sep = baseUrl.contains("?") ? "&" : "?";
-                URL url = new URL(baseUrl + sep + "_ts=" + System.currentTimeMillis());
+
+                URL url = new URL(
+                    baseUrl + sep + "_ts=" + System.currentTimeMillis()
+                );
+
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(8000);
                 conn.setRequestMethod("GET");
                 conn.setRequestProperty("Cache-Control", "no-cache");
+
                 if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
                     try (BufferedReader br = new BufferedReader(
-                        new InputStreamReader(conn.getInputStream(), "UTF-8"))) {
+                        new InputStreamReader(
+                            conn.getInputStream(),
+                            "UTF-8"
+                        )
+                    )) {
                         StringBuilder sb = new StringBuilder();
                         String line;
+
                         while ((line = br.readLine()) != null) {
                             sb.append(line).append("\n");
                         }
-                        if (sb.length() > 0) return sb.toString();
+
+                        if (sb.length() > 0) {
+                            return sb.toString();
+                        }
                     }
                 }
+
             } catch (Exception ignored) {
                 // Coba URL berikutnya.
             } finally {
-                if (conn != null) conn.disconnect();
+                if (conn != null) {
+                    conn.disconnect();
+                }
             }
         }
+
         return null;
     }
 
@@ -323,6 +408,7 @@ public class MainActivity extends AppCompatActivity {
             pendingWebPermissionRequest.deny();
             pendingWebPermissionRequest = null;
         }
+
         if (webView != null) {
             webView.stopLoading();
             webView.setWebChromeClient(null);
@@ -331,6 +417,7 @@ public class MainActivity extends AppCompatActivity {
             webView.destroy();
             webView = null;
         }
+
         super.onDestroy();
     }
 }
