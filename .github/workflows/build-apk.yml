@@ -42,7 +42,7 @@ jobs:
           EOF
           fi
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --no-build-cache --rerun-tasks
+          ./gradlew assembleDebug --no-daemon 
 
       - name: Upload APK Installer Artifact
         uses: actions/upload-artifact@v4
