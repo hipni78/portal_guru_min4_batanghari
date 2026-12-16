@@ -35,8 +35,14 @@ jobs:
       - name: Build Debug APK
         run: |
           cd android-webview-app
+          if [ ! -f gradlew ]; then
+            cat << 'EOF' > gradlew
+          #!/usr/bin/env sh
+          exec gradle "$@"
+          EOF
+          fi
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK Installer Artifact
         uses: actions/upload-artifact@v4
