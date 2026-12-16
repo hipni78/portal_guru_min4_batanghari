@@ -1,3 +1,4 @@
+
 name: Build Android APK - Portal Guru MIN 4 Batang Hari
 
 on:
@@ -9,6 +10,7 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,11 +27,21 @@ jobs:
           gradle-version: "8.2.1"
 
       - name: Prepare Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
+
+      - name: Verify Android SDK
+        run: |
+          sdkmanager --list_installed
+          echo "Android SDK siap digunakan"
 
       - name: Prepare Web Assets for Android WebView
         run: |
@@ -37,8 +49,16 @@ jobs:
             echo "::error::index.html tidak ditemukan di root repository."
             exit 1
           }
+
           mkdir -p android-webview-app/app/src/main/assets
           cp index.html android-webview-app/app/src/main/assets/index.html
+
+      - name: Verify Android Project
+        run: |
+          test -f android-webview-app/settings.gradle
+          test -f android-webview-app/build.gradle
+          test -f android-webview-app/app/build.gradle
+          test -f android-webview-app/app/src/main/AndroidManifest.xml
 
       - name: Build Debug APK
         working-directory: android-webview-app
@@ -49,6 +69,7 @@ jobs:
       - name: Verify APK
         run: |
           test -f android-webview-app/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh android-webview-app/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK Installer Artifact
         uses: actions/upload-artifact@v4
@@ -56,3 +77,4 @@ jobs:
           name: Portal-Guru-MIN4-AutoUpdate-APK
           path: android-webview-app/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
