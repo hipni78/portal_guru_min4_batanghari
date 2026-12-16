@@ -32,7 +32,7 @@ jobs:
           mkdir -p android-webview-app/app/src/main/assets
           cp index.html android-webview-app/app/src/main/assets/index.html
 
-      - name: Build Debug APK
+            - name: Build Debug APK
         run: |
           cd android-webview-app
           if [ ! -f gradlew ]; then
@@ -42,7 +42,7 @@ jobs:
           EOF
           fi
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon --no-build-cache --rerun-tasks
 
       - name: Upload APK Installer Artifact
         uses: actions/upload-artifact@v4
