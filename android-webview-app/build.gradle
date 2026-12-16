@@ -1,16 +1,7 @@
-pluginManagement {
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
+plugins {
+    id 'com.android.application' version '8.2.2' apply false
 }
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
-    }
+
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
 }
-rootProject.name = 'portal-guru-min4-batanghari'
-include ':app'
