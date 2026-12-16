@@ -32,7 +32,7 @@ jobs:
           mkdir -p android-webview-app/app/src/main/assets
           cp index.html android-webview-app/app/src/main/assets/index.html
 
-            - name: Build Debug APK
+      - name: Build Debug APK
         run: |
           cd android-webview-app
           if [ ! -f gradlew ]; then
