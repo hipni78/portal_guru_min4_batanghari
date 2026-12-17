@@ -36,6 +36,9 @@ function doGet(e) {
   var action = String(params.action || "pull_state").trim();
 
   try {
+    if (action === "event_pull") {
+      return jsonResponse_(readPortalEvents_(params));
+    }
     if (action === "pull_state") {
       var fullState = readFullPortalState_();
       return jsonResponse_({
@@ -108,6 +111,10 @@ function doPost(e) {
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
     var payload = JSON.parse(rawBody);
     var action = String(payload.action || "push_state").trim();
+
+    if (action === "event_append") {
+      return jsonResponse_(appendPortalEvent_(payload));
+    }
 
     if (action === "presensi_guru" && payload.detail) {
       var det = Object.assign({}, payload.detail, {
@@ -251,6 +258,87 @@ function writeFullPortalState_(stateObj, opts) {
   } finally {
     if (ownsLock && lock) lock.releaseLock();
   }
+}
+
+/*
+ * EVENT LEDGER v1 — tahap persiapan.
+ * Catatan: actorId/actorName pada payload masih klaim dari klien, BUKAN autentikasi.
+ * Jangan gunakan endpoint ini untuk otorisasi atau data sensitif sebelum identitas
+ * diverifikasi melalui mekanisme login server-side.
+ */
+var SHEET_EVENTS = "TB_SYNC_EVENTS";
+var EVENT_ENTITY_TYPES = ["guru", "tendik", "siswa", "jadwal", "absensi_guru", "absensi_siswa", "nilai", "jurnal", "settings"];
+var EVENT_OPERATIONS = ["create", "update", "delete", "upsert"];
+
+function appendPortalEvent_(payload) {
+  var eventId = String(payload.eventId || "").trim();
+  var entityType = String(payload.entityType || "").trim().toLowerCase();
+  var entityId = String(payload.entityId || "").trim();
+  var operation = String(payload.operation || "").trim().toLowerCase();
+  var actorId = String(payload.actorId || "").trim();
+  var actorName = String(payload.actorName || "").trim();
+  var baseVersion = Number(payload.baseVersion || 0);
+  var eventData = payload.data;
+  if (!eventId || eventId.length > 120) throw new Error("eventId wajib diisi (maksimal 120 karakter).");
+  if (EVENT_ENTITY_TYPES.indexOf(entityType) === -1) throw new Error("entityType tidak diizinkan.");
+  if (!entityId || entityId.length > 180) throw new Error("entityId wajib diisi (maksimal 180 karakter).");
+  if (EVENT_OPERATIONS.indexOf(operation) === -1) throw new Error("operation tidak diizinkan.");
+  if (!actorId || actorId.length > 120 || !actorName || actorName.length > 160) throw new Error("Identitas pencatat wajib diisi.");
+  if (!eventData || typeof eventData !== "object") throw new Error("data perubahan wajib berupa objek.");
+  var dataJson = JSON.stringify(eventData);
+  if (dataJson.length > 30000) throw new Error("Data perubahan melebihi batas 30.000 karakter.");
+  if (!isFinite(baseVersion) || baseVersion < 0 || Math.floor(baseVersion) !== baseVersion) throw new Error("baseVersion tidak valid.");
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = getOrCreateSheet_(getTargetSpreadsheet_(), SHEET_EVENTS);
+    var headers = ["EVENT_ID","SERVER_TIME","ACTOR_ID_CLAIMED","ACTOR_NAME_CLAIMED","ENTITY_TYPE","ENTITY_ID","OPERATION","BASE_VERSION","ENTITY_VERSION","DATA_JSON","STATUS"];
+    if (sh.getLastRow() === 0) sh.appendRow(headers);
+    var lastRow = sh.getLastRow();
+    if (lastRow >= 2) {
+      var rows = sh.getRange(2, 1, lastRow - 1, headers.length).getValues();
+      for (var i = 0; i < rows.length; i++) {
+        if (String(rows[i][0]) === eventId) {
+          return { ok: true, duplicate: true, eventId: eventId, entityVersion: Number(rows[i][8]), status: String(rows[i][10]), warning: "Actor masih merupakan klaim klien." };
+        }
+      }
+      var currentVersion = 0;
+      for (var j = 0; j < rows.length; j++) {
+        if (String(rows[j][4]) === entityType && String(rows[j][5]) === entityId) {
+          currentVersion = Math.max(currentVersion, Number(rows[j][8]) || 0);
+        }
+      }
+      if (currentVersion !== baseVersion) {
+        return { ok: false, conflict: true, eventId: eventId, currentVersion: currentVersion, expectedBaseVersion: baseVersion };
+      }
+      var nextVersion = currentVersion + 1;
+    } else {
+      if (baseVersion !== 0) return { ok: false, conflict: true, eventId: eventId, currentVersion: 0, expectedBaseVersion: baseVersion };
+      var nextVersion = 1;
+    }
+    var now = new Date();
+    sh.appendRow([eventId, now, actorId, actorName, entityType, entityId, operation, baseVersion, nextVersion, dataJson, "ACCEPTED_UNAUTHENTICATED"]);
+    return { ok: true, duplicate: false, eventId: eventId, serverTime: now.toISOString(), entityVersion: nextVersion, status: "ACCEPTED_UNAUTHENTICATED", warning: "Identitas belum diverifikasi server; event hanya untuk pengujian." };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function readPortalEvents_(params) {
+  var after = String(params.after || "").trim();
+  var limit = Math.min(500, Math.max(1, Number(params.limit || 100)));
+  var sh = getTargetSpreadsheet_().getSheetByName(SHEET_EVENTS);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, events: [], count: 0 };
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var time = rows[i][1] instanceof Date ? rows[i][1].toISOString() : String(rows[i][1]);
+    if (after && time <= after) continue;
+    out.push({ eventId: String(rows[i][0]), serverTime: time, actorIdClaimed: String(rows[i][2]), actorNameClaimed: String(rows[i][3]), entityType: String(rows[i][4]), entityId: String(rows[i][5]), operation: String(rows[i][6]), baseVersion: Number(rows[i][7]), entityVersion: Number(rows[i][8]), data: JSON.parse(String(rows[i][9] || "{}")), status: String(rows[i][10]) });
+  }
+  if (out.length > limit) out = out.slice(out.length - limit);
+  return { ok: true, events: out, count: out.length, warning: "Actor pada event belum diverifikasi server; endpoint ini masih tahap pengujian." };
 }
 
 function writeChunksToSheet_(sh, jsonStr) {
