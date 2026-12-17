@@ -52,3 +52,18 @@ Token Fonnte tidak boleh ditulis di source code atau dikirim ke klien. Simpan se
 
 ## Catatan
 File `Code.gs` pada folder ini adalah baseline pengembangan yang sudah disanitasi dari token tertanam. Ini bukan deployment produksi dan belum mengubah spreadsheet.
+
+
+## Implementasi awal event ledger (belum produksi)
+File Code.gs kini memiliki endpoint uji:
+- POST action=event_append: menerima event dengan eventId, entityType, entityId, operation, baseVersion, data, actorId, actorName.
+- GET action=event_pull: membaca event setelah timestamp tertentu dengan batas maksimum 500.
+- Tabel baru dibuat otomatis bernama TB_SYNC_EVENTS.
+- eventId bersifat idempoten; baseVersion diperiksa di bawah ScriptLock; versi entitas bertambah satu saat event diterima.
+
+### Batasan keamanan dan kelengkapan
+- Actor ID/nama saat ini hanya klaim dari klien. Status event ditandai ACCEPTED_UNAUTHENTICATED. Ini BUKAN autentikasi dan tidak boleh dipakai sebagai bukti siapa yang benar-benar mengubah data.
+- event_pull belum dibatasi peran dan saat ini tidak boleh dipublikasikan untuk penggunaan data nyata.
+- Event ledger belum menerapkan perubahan ke tabel utama maupun DB_PORTAL_STATE. Endpoint ini hanya menerima dan mencatat event untuk pengujian konkurensi.
+- Belum ada pengujian langsung ke Apps Script dan spreadsheet salinan. Jangan deploy atau hubungkan endpoint ini ke aplikasi pengguna.
+- Sebelum produksi, wajib tambahkan autentikasi server-side, otorisasi per entitas, validasi skema per jenis data, pembatasan akses pull, mekanisme retensi/paginasi, dan proses apply event atomik ke data utama.
