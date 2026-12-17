@@ -1300,7 +1300,12 @@
             timeStr: (state.jamConfig && state.jamConfig.jamMulai) || "07:30",
             desc: "Pengingat waktu masuk pelajaran, istirahat, dan pulang MIN 4 Batang Hari"
           };
-          showToast("🔔 " + sampleEv.title + " (" + sampleEv.timeStr + " WIB) — " + sampleEv.desc, "info");
+          showToast("🔔 Menguji speaker Android: " + sampleEv.title, "info");
+          if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
+            window.AndroidBell.testNow();
+          } else {
+            showToast("Jembatan audio Android tidak tersedia. Periksa instalasi APK DEV.", "error");
+          }
           playReminderChimeAndVoice(sampleEv.title + " pukul " + sampleEv.timeStr + " WIB.");
           return;
         }
