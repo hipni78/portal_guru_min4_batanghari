@@ -1277,7 +1277,7 @@
         if(!window.AndroidBell||typeof window.AndroidBell.testEvent!=="function"){
           min4LogAudio("Native Android: "+item.title,"TIDAK DIDUKUNG","Jembatan native tidak ditemukan pada APK ini.");return;
         }
-        try{window.AndroidBell.testEvent(key,item.title,item.text);min4LogAudio("Native Android: "+item.title,"BERHASIL","Perintah dikirim ke ToneGenerator STREAM_ALARM dan Android TextToSpeech. Dengarkan hasilnya langsung pada HP.");}
+        try{window.AndroidBell.testEvent(key,item.title,"Tes native audio untuk "+item.title+".");min4LogAudio("Native Android: "+item.title,"BERHASIL","Perintah dikirim ke ToneGenerator STREAM_ALARM dan Android TextToSpeech. Dengarkan hasilnya langsung pada HP.");}
         catch(e){min4LogAudio("Native Android: "+item.title,"GAGAL",e.message||String(e));}
       }
       async function runMin4AudioTest(id){
@@ -1368,7 +1368,7 @@
           if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
             window.AndroidBell.testNow();
           }
-          playReminderChimeAndVoice(sampleEv.title + " pukul " + sampleEv.timeStr + " WIB.");
+          playReminderChimeAndVoice(buildReminderNarration(sampleEv), sampleEv);
           return;
         }
 
@@ -1386,7 +1386,7 @@
               state.pengingatWaktu.lastTriggeredKey = trigKey;
               saveState();
               showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
-              playReminderChimeAndVoice(ev.title + " pukul " + ev.timeStr + " WIB.");
+              playReminderChimeAndVoice(buildReminderNarration(ev), ev);
             }
           }
         }
