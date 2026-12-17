@@ -1,6 +1,6 @@
 {
-  "version": "14.9.46-BEL-ANDROID-DEV",
-  "appName": "Portal Guru MIN 4 Batang Hari",
-  "updatedAt": "2026-12-17",
-  "notes": "Cabang pengembangan terpisah. Integrasi notifikasi bel Android tahap awal; jadwal bel sumber tidak diubah. Belum dinyatakan siap produksi."
+  "version": "14.9.47-DEV",
+  "appName": "Portal Guru MIN4 DEV",
+  "updatedAt": "2026-12-18",
+  "notes": "Pengembangan identitas DEV dan sinkronisasi jadwal bel Android; versi stabil tidak diubah."
 }
