@@ -1,6 +1,6 @@
 {
-  "version": "14.9.47-DEV",
+  "version": "14.9.48-DEV",
   "appName": "Portal Guru MIN4 DEV",
   "updatedAt": "2026-12-18",
-  "notes": "Pengembangan identitas DEV dan sinkronisasi jadwal bel Android; versi stabil tidak diubah."
+  "notes": "Perbaikan narasi TTS bel Android, kanal notifikasi baru, dan identitas versi build yang diselaraskan; versi stabil tidak diubah."
 }
