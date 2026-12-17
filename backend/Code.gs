@@ -89,7 +89,7 @@ function doGet(e) {
           stGet.restrictedSwitchPin = pinParam;
           stGet.settingsUpdatedAt = tsParam;
           stGet.lastMasterUpdatedAt = Math.max(Number(stGet.lastMasterUpdatedAt || 0), tsParam);
-          writeFullPortalState_(stGet, { force: true });
+          writeFullPortalState_(stGet, { force: true, lockAlreadyHeld: true });
         } finally {
           lockGet.releaseLock();
         }
@@ -193,8 +193,10 @@ function writeFullPortalState_(stateObj, opts) {
   if (!stateObj || typeof stateObj !== "object") {
     throw new Error("Payload state kosong.");
   }
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  // Hindari meminta ScriptLock dua kali dari fungsi pemanggil yang sudah memegang lock.
+  var ownsLock = !options.lockAlreadyHeld;
+  var lock = ownsLock ? LockService.getScriptLock() : null;
+  if (ownsLock) lock.waitLock(20000);
   try {
     var ss = getTargetSpreadsheet_();
     var sh = getOrCreateSheet_(ss, SHEET_STATE);
@@ -247,7 +249,7 @@ function writeFullPortalState_(stateObj, opts) {
       restrictedSwitchPin: resolvedPin
     };
   } finally {
-    lock.releaseLock();
+    if (ownsLock && lock) lock.releaseLock();
   }
 }
 
@@ -335,7 +337,7 @@ function applySinglePtkUpdate_(action, params) {
       stateObj[listKey].push(patch);
     }
     stateObj.lastMasterUpdatedAt = Date.now();
-    writeFullPortalState_(stateObj, { force: true });
+    writeFullPortalState_(stateObj, { force: true, lockAlreadyHeld: true });
     return true;
   } finally {
     lock.releaseLock();
