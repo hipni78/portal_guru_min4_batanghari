@@ -36,8 +36,9 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             "Waktunya kegiatan sekolah.");
         final String id = valueOr(intent == null ? null : intent.getStringExtra("id"), "bell");
 
+        final BroadcastReceiver.PendingResult pending = goAsync();
         showNotification(context, title, message, id);
-        playNativeAlarmChime(id, () -> speakNarration(context, title, message, id));
+        playNativeAlarmChime(id, () -> speakNarration(context, title, message, id, pending));
     }
 
     private static String valueOr(String value, String fallback) {
@@ -185,8 +186,8 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         return script;
     }
 
-    private void speakNarration(Context context, String title, String message, String id) {
-        final BroadcastReceiver.PendingResult pending = goAsync();
+    private void speakNarration(Context context, String title, String message, String id,
+                                BroadcastReceiver.PendingResult pending) {
         final AtomicBoolean finished = new AtomicBoolean(false);
         final PowerManager.WakeLock wakeLock;
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
