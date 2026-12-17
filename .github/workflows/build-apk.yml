@@ -3,7 +3,7 @@ name: Build Android APK - Portal Guru MIN 4
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "pengembangan-bel-otomatis-v1"]
   workflow_dispatch:
 
 jobs:
@@ -24,10 +24,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Gradle 9.5.1
+      - name: Set up Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.5.1"
+          gradle-version: "8.13"
 
       - name: Verify Android Project
         shell: bash

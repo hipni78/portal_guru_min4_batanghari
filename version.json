@@ -1,6 +1,6 @@
 {
-  "version": "14.9.40-STABIL",
+  "version": "14.9.46-BEL-ANDROID-DEV",
   "appName": "Portal Guru MIN 4 Batang Hari",
-  "updatedAt": "2026-12-16",
-  "notes": "Baseline stabil v14.9.38-STABIL terkunci dengan sinkronisasi pembaruan otomatis dari server."
+  "updatedAt": "2026-12-17",
+  "notes": "Cabang pengembangan terpisah. Integrasi notifikasi bel Android tahap awal; jadwal bel sumber tidak diubah. Belum dinyatakan siap produksi."
 }

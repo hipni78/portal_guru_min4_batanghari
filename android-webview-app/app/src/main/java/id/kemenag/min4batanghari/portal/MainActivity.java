@@ -6,6 +6,10 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -43,7 +47,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
     private static final String KEY_CACHED_HTML = "cached_server_html";
     private static final String KEY_CACHED_VER = "cached_server_version";
-    private static final String CURRENT_VERSION = "14.9.38-STABIL";
+    private static final String CURRENT_VERSION = "14.9.46-BEL-ANDROID-DEV";
 
     private PermissionRequest pendingWebPermissionRequest;
 
@@ -62,9 +66,18 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Izin notifikasi diperlukan Android 13+ agar alarm dapat terlihat.
+        if (Build.VERSION.SDK_INT >= 33
+            && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                new String[]{Manifest.permission.POST_NOTIFICATIONS}, 202);
+        }
+
         // Jangan meminta izin kamera/mikrofon sebelum Activity dan WebView siap.
         webView = new WebView(this);
         setContentView(webView);
+        webView.addJavascriptInterface(new NativeBellBridge(this), "AndroidBell");
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -149,9 +162,26 @@ public class MainActivity extends AppCompatActivity {
         });
 
         loadInitialBundle();
+        requestExactAlarmAccessIfNeeded();
 
         // Pemeriksaan jaringan berjalan setelah tampilan siap.
         checkServerUpdateInBackground();
+    }
+
+    private void requestExactAlarmAccessIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            android.app.AlarmManager alarmManager =
+                (android.app.AlarmManager) getSystemService(Context.ALARM_SERVICE);
+            if (alarmManager != null && !alarmManager.canScheduleExactAlarms()) {
+                try {
+                    Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                    intent.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(intent);
+                } catch (Exception ignored) {
+                    // Jika layar izin tidak tersedia, scheduler memakai alarm inexact.
+                }
+            }
+        }
     }
 
     private void handleWebPermissionRequest(PermissionRequest request) {
@@ -320,6 +350,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void checkServerUpdateInBackground() {
+        // APK cabang pengembangan harus memakai HTML yang dibundel; jangan ditimpa
+        // otomatis oleh versi produksi dari GitHub Pages.
+        if (CURRENT_VERSION.contains("-DEV")) return;
         if (!isNetworkAvailable()) return;
 
         new Thread(() -> {
