@@ -52,5 +52,15 @@ public class NativeBellBridge {
             });
         });
     }
+    @JavascriptInterface public void testEvent(String eventId, String title, String message) {
+        // Tes native memakai BroadcastReceiver yang sama dengan alarm terjadwal.
+        Intent test = new Intent(appContext, BellAlarmReceiver.class);
+        test.setAction("id.kemenag.min4batanghari.portal.BELL_TEST");
+        test.putExtra("id", "test-" + (eventId == null ? "MASUK" : eventId));
+        test.putExtra("title", title == null ? "Tes Audio MIN4" : title);
+        test.putExtra("message", message == null ? "Uji nada dan narasi native Android." : message);
+        appContext.sendBroadcast(test);
+    }
+
     @JavascriptInterface public String platform() { return "android-native-alarm"; }
 }
