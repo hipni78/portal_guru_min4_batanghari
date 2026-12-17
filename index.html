@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.48-DEV • Rilis Stabil & Aman)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.50-DEV • Rilis Stabil & Aman)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -234,7 +234,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.48-DEV</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.50-DEV</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -10857,7 +10857,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         var curP = (curEntry && curEntry.data) ? curEntry.data : {};
         var baseMeta = {
           app: "Portal Guru MIN 4 Batang Hari",
-          version: "v14.9.48-DEV",
+          version: "v14.9.50-DEV",
           exportMode: mode,
           exportedAt: new Date().toISOString(),
           exportedBy: curP.nama || "Admin",
@@ -16425,7 +16425,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.48-DEV</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.50-DEV</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
@@ -22088,68 +22088,7 @@ function openF4Preview(reportType) {
 </script>
 
 
-<script id="min4-android-native-bell-sync">
-(function () {
-  "use strict";
-  var lastPayload = "";
-  function makeLocalDateTime(isoDate, hhmm) {
-    var d = String(isoDate || "").split("-");
-    var t = String(hhmm || "").split(":");
-    if (d.length !== 3 || t.length !== 2) return 0;
-    var y = parseInt(d[0], 10), mo = parseInt(d[1], 10) - 1;
-    var day = parseInt(d[2], 10), hour = parseInt(t[0], 10), minute = parseInt(t[1], 10);
-    if ([y, mo, day, hour, minute].some(function (v) { return !Number.isFinite(v); })) return 0;
-    return new Date(y, mo, day, hour, minute, 0, 0).getTime();
-  }
-  function sync() {
-    try {
-      if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return;
-      if (typeof state !== "undefined" && state && state.pengingatWaktu && state.pengingatWaktu.enabled === false) {
-        if (lastPayload !== "[]") { window.AndroidBell.replaceSchedule("[]"); lastPayload = "[]"; }
-        return;
-      }
-      if (typeof getDailyBellTimeline !== "function" || typeof getDayNameIndo !== "function" || typeof getTodayISO !== "function") return;
-      var today = getTodayISO();
-      var parts = String(today).split("-");
-      if (parts.length !== 3) return;
-      var base = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-      var items = [];
-      for (var offset = 0; offset < 7; offset++) {
-        var date = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
-        var iso = date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
-        var dayName = getDayNameIndo(iso);
-        var timeline = getDailyBellTimeline(dayName);
-        if (!timeline || !timeline.isKbm || !Array.isArray(timeline.events)) continue;
-        timeline.events.forEach(function (ev) {
-          var at = makeLocalDateTime(iso, ev.timeStr);
-          if (!at || at <= Date.now() + 15000) return;
-          items.push({
-            id: "school-" + iso + "-" + String(ev.id || "event"),
-            at: at,
-            title: ev.title || "Pengingat MIN 4 Batang Hari",
-            message: (ev.desc || ev.title || "Waktunya kegiatan sekolah.") + " — " + ev.timeStr + " WIB"
-          });
-        });
-      }
-      var payload = JSON.stringify(items);
-      if (payload !== lastPayload) {
-        window.AndroidBell.replaceSchedule(payload);
-        lastPayload = payload;
-      }
-    } catch (e) {
-      // Kegagalan sinkronisasi native tidak boleh mengganggu portal utama.
-    }
-  }
-  function start() {
-    sync();
-    window.setInterval(sync, 60000);
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) sync(); });
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
-  else start();
-  window.addEventListener("load", function () { window.setTimeout(sync, 2500); });
-})();
-</script>
+
 
 </body>
 </html>
