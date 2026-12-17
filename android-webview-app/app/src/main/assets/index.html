@@ -1284,18 +1284,28 @@
         var labels={"bell-short":"Bel pendek 1 detik","bell-medium":"Bel sedang 3 detik","bell-long":"Bel panjang 5 detik","bell-repeat":"Bel berulang 3 kali","tts-short":"Narasi pendek","tts-medium":"Narasi sedang","tts-full":"Narasi lengkap","bell-then-tts":"Bel lalu narasi","tts-then-bell":"Narasi lalu bel","queue":"Antrean 3 narasi","diagnostic":"Diagnostik perangkat","stop":"Hentikan audio"};
         var label=labels[id]||id,t=Date.now();
         try{
-          if(id==="stop"){if(window.speechSynthesis)window.speechSynthesis.cancel();if(__min4AudioCtx&&__min4AudioCtx.state==="running")await __min4AudioCtx.suspend();__min4AudioBusy=false;min4LogAudio(label,"BERHASIL","Perintah berhenti dikirim.");return;}
-          if(id==="diagnostic"){
+          if(id==="stop"){
+            if(window.speechSynthesis)window.speechSynthesis.cancel();
+            if(__min4AudioCtx&&__min4AudioCtx.state==="running")await __min4AudioCtx.suspend();
+            __min4AudioBusy=false;min4LogAudio(label,"BERHASIL","Perintah berhenti dikirim.");return;
+          } else if(id==="diagnostic"){
             var ac=!!(window.AudioContext||window.webkitAudioContext),tts=!!window.speechSynthesis,vs=tts?window.speechSynthesis.getVoices():[],idv=vs.filter(function(v){return /^id(-|_|$)/i.test(v.lang||"");});
             var notif=("Notification"in window)?Notification.permission:"API tidak tersedia";
             min4LogAudio(label,ac&&tts?"BERHASIL":"GAGAL","AudioContext="+ac+"; TTS="+tts+"; suara Indonesia="+idv.length+"; AndroidBell="+(window.AndroidBell?"ada":"tidak ada")+"; izin notifikasi="+notif+"; tab="+document.visibilityState+". Volume fisik, layar terkunci, dan optimasi baterai perlu dicek pada HP.");return;
+          } else if(id==="bell-then-tts"){
+            await min4PlayBell(2.8,"MASUK");await new Promise(function(r){setTimeout(r,450);});await min4Speak(MIN4_REMINDER_AUDIO.MASUK.text);
+          } else if(id==="tts-then-bell"){
+            await min4Speak("Ini adalah uji narasi terlebih dahulu. Setelah pengumuman selesai, nada bel akan dibunyikan.");await min4PlayBell(2.8,"MASUK");
+          } else if(id==="queue"){
+            await min4Speak(MIN4_REMINDER_AUDIO.MASUK.text);await min4Speak(MIN4_REMINDER_AUDIO.ISTIRAHAT_1.text);await min4Speak(MIN4_REMINDER_AUDIO.MULAI_KBM.text);
+          } else if(id.indexOf("bell-")===0){
+            var d=id==="bell-short"?1:id==="bell-medium"?3:id==="bell-long"?5:1.6,n=id==="bell-repeat"?3:1;
+            for(var bi=0;bi<n;bi++){await min4PlayBell(d,"MASUK");if(bi<n-1)await new Promise(function(r){setTimeout(r,450);});}
+          } else if(id.indexOf("tts-")===0){
+            var txt=id==="tts-short"?"Perhatian. Waktunya kegiatan belajar mengajar.":id==="tts-medium"?"Perhatian kepada Bapak dan Ibu guru. Kegiatan belajar mengajar akan segera dimulai. Mohon bersiap menuju kelas masing-masing.":MIN4_REMINDER_AUDIO.MASUK.text;
+            await min4Speak(txt);
           }
-          if(id.indexOf("bell-")===0){var d=id==="bell-short"?1:id==="bell-medium"?3:id==="bell-long"?5:1.6,n=id==="bell-repeat"?3:1;for(var b=0;b<n;b++){await min4PlayBell(d,"MASUK");if(b<n-1)await new Promise(function(r){setTimeout(r,450);});}}
-          else if(id.indexOf("tts-")===0){var txt=id==="tts-short"?"Perhatian. Waktunya kegiatan belajar mengajar.":id==="tts-medium"?"Perhatian kepada Bapak dan Ibu guru. Kegiatan belajar mengajar akan segera dimulai. Mohon bersiap menuju kelas masing-masing.":MIN4_REMINDER_AUDIO.MASUK.text;await min4Speak(txt);}
-          else if(id==="bell-then-tts"){await min4PlayBell(2.8,"MASUK");await new Promise(function(r){setTimeout(r,450);});await min4Speak(MIN4_REMINDER_AUDIO.MASUK.text);}
-          else if(id==="tts-then-bell"){await min4Speak("Ini adalah uji narasi terlebih dahulu. Setelah pengumuman selesai, nada bel akan dibunyikan.");await min4PlayBell(2.8,"MASUK");}
-          else if(id==="queue"){await min4Speak(MIN4_REMINDER_AUDIO.MASUK.text);await min4Speak(MIN4_REMINDER_AUDIO.ISTIRAHAT_1.text);await min4Speak(MIN4_REMINDER_AUDIO.MULAI_KBM.text);}
-          min4LogAudio(label,"BERHASIL","Selesai dalam "+((Date.now()-t)/1000).toFixed(1)+" detik. Suara wajib didengar langsung untuk konfirmasi."); 
+          min4LogAudio(label,"BERHASIL","Selesai dalam "+((Date.now()-t)/1000).toFixed(1)+" detik. Dengarkan langsung untuk memastikan suara terdengar utuh.");
         }catch(e){min4LogAudio(label,"GAGAL",e.message||String(e));}
       }
       function recordMin4ManualTest(id){
