@@ -1,0 +1,629 @@
+/**
+ * ============================================================================
+ * GOOGLE APPS SCRIPT (Code.gs) - PORTAL GURU DIGITAL MIN 4 BATANG HARI v14.9.38
+ * Terintegrasi Permanen dengan Google Sheets & Fonnte WhatsApp Gateway
+ * ============================================================================
+ */
+
+// Token disimpan di Apps Script Script Properties: FONNTE_TOKEN.
+var FONNTE_TOKEN_DEFAULT = "";
+var WA_WAKA_DEFAULT = "6282227097005";
+
+var SHEET_STATE = "DB_PORTAL_STATE";
+var SHEET_GURU = "TB_GURU";
+var SHEET_TENDIK = "TB_TENDIK";
+var SHEET_SISWA = "TB_SISWA";
+var SHEET_JADWAL = "TB_JADWAL";
+var SHEET_ABSEN_GURU = "TB_PRESENSI_GURU";
+var SHEET_ABSEN_SISWA = "TB_PRESENSI_SISWA";
+var SHEET_NILAI_RDM = "TB_NILAI_RDM";
+var SHEET_JURNAL_KBC = "TB_JURNAL_KBC";
+var SHEET_LOG_WA = "TB_LOG_WA";
+
+function getTargetSpreadsheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) return ss;
+  var props = PropertiesService.getScriptProperties();
+  var savedId = String(props.getProperty("PORTAL_SPREADSHEET_ID") || "").trim();
+  if (savedId) {
+    try { return SpreadsheetApp.openById(savedId); } catch (e) {}
+  }
+  throw new Error("Spreadsheet aktif tidak ditemukan. Buka skrip ini dari Extensions > Apps Script di file Google Sheets.");
+}
+
+function doGet(e) {
+  var params = (e && e.parameter) ? e.parameter : {};
+  var action = String(params.action || "pull_state").trim();
+
+  try {
+    if (action === "pull_state") {
+      var fullState = readFullPortalState_();
+      return jsonResponse_({
+        ok: true,
+        action: "pull_state",
+        timestamp: new Date().toISOString(),
+        fullState: fullState,
+        data: fullState
+      });
+    }
+
+    if (action === "update_guru" || action === "update_tendik") {
+      var updated = applySinglePtkUpdate_(action, params);
+      return jsonResponse_({ ok: true, action: action, updated: updated });
+    }
+
+    if (action === "presensi_guru") {
+      appendLogAbsenGuru_(params);
+      var msgAbsen = buildPresensiWaMessage_(params);
+      var targets = collectTargets_([params.waGuru, params.noWa, params.waKepala, params.waWaka]);
+      var waRes = sendFonnteBatch_(targets, msgAbsen, params.fonnteToken, "ABSEN_" + (params.tanggal || "") + "_" + (params.nama || "") + "_" + (params.kelas || "") + "_" + (params.jamKe || ""));
+      return jsonResponse_({ ok: true, action: action, wa: waRes });
+    }
+
+    if (action === "tes_wa" || action === "alert_belum_absen" || action === "pengumuman_wa_guru" || action === "dispatch_wa") {
+      var textMsg = String(params.message || "Tes Koneksi Notifikasi WA Portal Guru MIN 4 Batang Hari berhasil.").trim();
+      var rawGetTargets = [];
+      if (params.waGuruList) rawGetTargets.push(params.waGuruList);
+      if (params.waGuru) rawGetTargets.push(params.waGuru);
+      if (params.noWa) rawGetTargets.push(params.noWa);
+      if (action !== "pengumuman_wa_guru" && action !== "dispatch_wa") {
+        if (params.waKepala) rawGetTargets.push(params.waKepala);
+        if (params.waWaka) rawGetTargets.push(params.waWaka);
+      }
+      var targetList = collectTargets_(rawGetTargets);
+      var dedupKey = String(params.judul || action) + "_" + textMsg.slice(0, 24);
+      var sentRes = sendFonnteBatch_(targetList, textMsg, params.fonnteToken, dedupKey);
+      return jsonResponse_({ ok: true, action: action, wa: sentRes });
+    }
+
+    if (action === "push_state" || action === "update_pin") {
+      var pinParam = String(params.restrictedSwitchPin || "").trim();
+      var tsParam = Number(params.settingsUpdatedAt || params.lastMasterUpdatedAt || Date.now());
+      if (pinParam) {
+        var lockGet = LockService.getScriptLock();
+        lockGet.waitLock(20000);
+        try {
+          var stGet = readFullPortalState_() || {};
+          if (!stGet.settings || typeof stGet.settings !== "object") stGet.settings = {};
+          stGet.settings.restrictedSwitchPin = pinParam;
+          stGet.restrictedSwitchPin = pinParam;
+          stGet.settingsUpdatedAt = tsParam;
+          stGet.lastMasterUpdatedAt = Math.max(Number(stGet.lastMasterUpdatedAt || 0), tsParam);
+          writeFullPortalState_(stGet, { force: true });
+        } finally {
+          lockGet.releaseLock();
+        }
+      }
+      return jsonResponse_({ ok: true, action: action, restrictedSwitchPin: pinParam || null });
+    }
+
+    return jsonResponse_({ ok: true, action: action, info: "Endpoint aktif v14.9.38" });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+function doPost(e) {
+  try {
+    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
+    var payload = JSON.parse(rawBody);
+    var action = String(payload.action || "push_state").trim();
+
+    if (action === "presensi_guru" && payload.detail) {
+      var det = Object.assign({}, payload.detail, {
+        waGuru: payload.waGuru,
+        waKepala: payload.waKepala,
+        waWaka: payload.waWaka,
+        fonnteToken: payload.fonnteToken
+      });
+      appendLogAbsenGuru_(det);
+      var msgDet = String(payload.message || det.message || buildPresensiWaMessage_(det)).trim();
+      var tDet = collectTargets_([det.waGuru, det.noWa, det.waKepala, det.waWaka]);
+      sendFonnteBatch_(tDet, msgDet, det.fonnteToken, "ABSEN_" + (det.tanggal || "") + "_" + (det.nama || "") + "_" + (det.kelas || "") + "_" + (det.jamKe || ""));
+    }
+
+    if (action === "push_state" || action === "sync_full_state" || action === "presensi_guru") {
+      var incomingState = payload.fullState || payload.state || (payload.settings || payload.guruList || payload.jadwalList ? payload : null);
+      if (incomingState && typeof incomingState === "object") {
+        if (payload.restrictedSwitchPin) {
+          if (!incomingState.settings || typeof incomingState.settings !== "object") incomingState.settings = {};
+          incomingState.settings.restrictedSwitchPin = String(payload.restrictedSwitchPin).trim();
+          incomingState.restrictedSwitchPin = String(payload.restrictedSwitchPin).trim();
+        }
+        if (payload.settingsUpdatedAt) {
+          incomingState.settingsUpdatedAt = Number(payload.settingsUpdatedAt);
+        }
+        var savedMeta = writeFullPortalState_(incomingState, { force: Boolean(payload.force) });
+        return jsonResponse_({
+          ok: true,
+          action: action,
+          savedAt: savedMeta.savedAt,
+          lastMasterUpdatedAt: savedMeta.lastMasterUpdatedAt,
+          restrictedSwitchPin: savedMeta.restrictedSwitchPin
+        });
+      }
+    }
+
+    if (
+      action === "dispatch_wa" ||
+      action === "pengumuman_wa_guru" ||
+      action === "tes_wa" ||
+      action === "alert_belum_absen"
+    ) {
+      var msg = String(
+        (payload.announcement && payload.announcement.pesan) ||
+        payload.message ||
+        ""
+      ).trim();
+
+      var recips = Array.isArray(payload.waGuruList) ? payload.waGuruList.slice() : [];
+      if (Array.isArray(payload.recipients)) {
+        payload.recipients.forEach(function (r) {
+          if (r && (r.noWa || r.wa)) recips.push(r.noWa || r.wa);
+        });
+      }
+      if (payload.waGuru) recips.push(payload.waGuru);
+      if (payload.noWa) recips.push(payload.noWa);
+      if (action !== "pengumuman_wa_guru" && action !== "dispatch_wa") {
+        if (payload.waKepala) recips.push(payload.waKepala);
+        if (payload.waWaka) recips.push(payload.waWaka);
+      }
+
+      var targets = collectTargets_(recips);
+      var dedupId = String((payload.announcement && (payload.announcement.id || payload.announcement.judul)) || payload.judul || action) + "_" + msg.slice(0, 24);
+      var waResult = sendFonnteBatch_(targets, msg, payload.fonnteToken, dedupId);
+      return jsonResponse_({ ok: true, action: action, wa: waResult });
+    }
+
+    if (payload.fullState || payload.state) {
+      writeFullPortalState_(payload.fullState || payload.state, { force: Boolean(payload.force) });
+    }
+
+    return jsonResponse_({ ok: true, action: action });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: String(err && err.message ? err.message : err) });
+  }
+}
+
+/* ============================================================================
+ * PENYIMPANAN & PEMBACAAN STATE PERMANEN (CHUNK-SAFE > 50.000 KARAKTER PER SEL)
+ * ============================================================================ */
+function writeFullPortalState_(stateObj, opts) {
+  var options = opts || {};
+  if (!stateObj || typeof stateObj !== "object") {
+    throw new Error("Payload state kosong.");
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var ss = getTargetSpreadsheet_();
+    var sh = getOrCreateSheet_(ss, SHEET_STATE);
+
+    var existingState = readFullPortalState_();
+    if (!stateObj.settings || typeof stateObj.settings !== "object") {
+      stateObj.settings = (existingState && existingState.settings && typeof existingState.settings === "object")
+        ? Object.assign({}, existingState.settings)
+        : {};
+    }
+    var incomingPin = String(
+      (stateObj.settings && stateObj.settings.restrictedSwitchPin) ||
+      stateObj.restrictedSwitchPin ||
+      ""
+    ).trim();
+    var existingPin = String(
+      (existingState && existingState.settings && existingState.settings.restrictedSwitchPin) ||
+      (existingState && existingState.restrictedSwitchPin) ||
+      ""
+    ).trim();
+    var incomingSetTs = Number(stateObj.settingsUpdatedAt || stateObj.lastMasterUpdatedAt || 0);
+    var existingSetTs = Number((existingState && (existingState.settingsUpdatedAt || existingState.lastMasterUpdatedAt)) || 0);
+    var resolvedPin = incomingPin || existingPin || "4040";
+    if (existingPin && existingPin !== "4040" && (!incomingPin || incomingPin === "4040") && existingSetTs > incomingSetTs) {
+      resolvedPin = existingPin;
+    }
+    stateObj.settings.restrictedSwitchPin = resolvedPin;
+    stateObj.restrictedSwitchPin = resolvedPin;
+    stateObj.settingsUpdatedAt = Math.max(incomingSetTs, existingSetTs, Date.now());
+
+    var oldTs = Number((existingState && existingState.lastMasterUpdatedAt) || 0);
+    var newTs = Number(stateObj.lastMasterUpdatedAt || Date.now());
+    if (!options.force && existingState && oldTs > 0 && newTs > 0 && newTs < oldTs) {
+      if (resolvedPin !== existingPin) {
+        existingState.settings = Object.assign({}, existingState.settings || {}, { restrictedSwitchPin: resolvedPin });
+        existingState.restrictedSwitchPin = resolvedPin;
+        existingState.settingsUpdatedAt = stateObj.settingsUpdatedAt;
+        writeChunksToSheet_(sh, JSON.stringify(existingState));
+      }
+      return { savedAt: new Date().toISOString(), lastMasterUpdatedAt: oldTs, skippedOlder: true, restrictedSwitchPin: resolvedPin };
+    }
+    stateObj.lastMasterUpdatedAt = Math.max(newTs, Date.now());
+
+    writeChunksToSheet_(sh, JSON.stringify(stateObj));
+    syncStructuredTables_(ss, stateObj);
+
+    return {
+      savedAt: Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"),
+      lastMasterUpdatedAt: stateObj.lastMasterUpdatedAt,
+      restrictedSwitchPin: resolvedPin
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function writeChunksToSheet_(sh, jsonStr) {
+  var chunkSize = 45000;
+  var chunks = [];
+  for (var i = 0; i < jsonStr.length; i += chunkSize) {
+    chunks.push([chunks.length + 1, jsonStr.substring(i, i + chunkSize)]);
+  }
+  sh.clearContents();
+  sh.getRange(1, 1, 1, 3).setValues([["CHUNK_INDEX", "JSON_DATA", "UPDATED_AT_WIB"]]);
+  if (chunks.length > 0) {
+    sh.getRange(2, 1, chunks.length, 2).setValues(chunks);
+    sh.getRange(2, 3).setValue(Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"));
+  }
+}
+
+function readFullPortalState_() {
+  var ss = getTargetSpreadsheet_();
+  var sh = ss.getSheetByName(SHEET_STATE);
+  if (sh && sh.getLastRow() >= 2) {
+    var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues();
+    rows.sort(function (a, b) { return Number(a[0]) - Number(b[0]); });
+    var combined = rows.map(function (r) { return String(r[1] || ""); }).join("");
+    if (combined) {
+      try {
+        var parsed = JSON.parse(combined);
+        if (parsed && typeof parsed === "object") {
+          if (!parsed.settings || typeof parsed.settings !== "object") parsed.settings = {};
+          var pPin = String((parsed.settings && parsed.settings.restrictedSwitchPin) || parsed.restrictedSwitchPin || "4040").trim() || "4040";
+          parsed.settings.restrictedSwitchPin = pPin;
+          parsed.restrictedSwitchPin = pPin;
+          return parsed;
+        }
+      } catch (e) {}
+    }
+  }
+  return buildStateFromStructuredTables_(ss);
+}
+
+function applySinglePtkUpdate_(action, params) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var stateObj = readFullPortalState_() || {};
+    var isTendik = (action === "update_tendik");
+    var listKey = isTendik ? "tendikList" : "guruList";
+    if (!Array.isArray(stateObj[listKey])) stateObj[listKey] = [];
+
+    var targetId = String(params.id || "").trim();
+    var targetNama = String(params.nama || "").trim();
+    if (!targetId && !targetNama) return false;
+
+    var idx = stateObj[listKey].findIndex(function (item) {
+      return (targetId && String(item.id).trim() === targetId) ||
+             (targetNama && String(item.nama).trim().toLowerCase() === targetNama.toLowerCase());
+    });
+
+    var mapelArr = (params.mapel !== undefined)
+      ? String(params.mapel).split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+      : null;
+    var tugasArr = (params.tugasTambahan !== undefined)
+      ? String(params.tugasTambahan).split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+      : null;
+
+    var patch = {
+      _editedAt: Date.now(),
+      _mapelEdited: true
+    };
+    if (targetId) patch.id = targetId;
+    if (targetNama) patch.nama = targetNama;
+    if (params.nip !== undefined) patch.nip = String(params.nip).trim() || "-";
+    if (params.statusPegawai !== undefined) patch.statusPegawai = String(params.statusPegawai).trim();
+    if (params.pangkat !== undefined) patch.pangkat = String(params.pangkat).trim();
+    if (params.jabatan !== undefined) patch.jabatan = String(params.jabatan).trim();
+    if (params.jenisGuru !== undefined) patch.jenisGuru = String(params.jenisGuru).trim();
+    if (params.waliKelas !== undefined) patch.waliKelas = String(params.waliKelas).trim();
+    if (params.noWa !== undefined) patch.noWa = normalizeWa_(params.noWa);
+    if (mapelArr !== null) patch.mapel = mapelArr;
+    if (tugasArr !== null) patch.tugasTambahan = tugasArr;
+
+    if (idx !== -1) {
+      stateObj[listKey][idx] = Object.assign({}, stateObj[listKey][idx], patch);
+    } else {
+      stateObj[listKey].push(patch);
+    }
+    stateObj.lastMasterUpdatedAt = Date.now();
+    writeFullPortalState_(stateObj, { force: true });
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function syncStructuredTables_(ss, st) {
+  if (Array.isArray(st.guruList)) {
+    var shG = getOrCreateSheet_(ss, SHEET_GURU);
+    var rowsG = [["ID", "NAMA", "NIP", "STATUS", "PANGKAT", "JENIS_GURU", "WALI_KELAS", "MAPEL_DIAMPU", "TUGAS_TAMBAHAN", "NO_WA", "EDITED_AT"]];
+    st.guruList.forEach(function (g) {
+      if (!g || g.id === "GR-27") return;
+      rowsG.push([
+        g.id || "",
+        g.nama || "",
+        g.nip || "-",
+        g.statusPegawai || "PNS",
+        g.pangkat || "-",
+        g.jenisGuru || "Guru Mapel",
+        g.waliKelas || "",
+        Array.isArray(g.mapel) ? g.mapel.join(", ") : "",
+        Array.isArray(g.tugasTambahan) ? g.tugasTambahan.join(", ") : "",
+        g.noWa || "",
+        g._editedAt || ""
+      ]);
+    });
+    shG.clearContents();
+    shG.getRange(1, 1, rowsG.length, rowsG[0].length).setValues(rowsG);
+  }
+
+  if (Array.isArray(st.tendikList)) {
+    var shT = getOrCreateSheet_(ss, SHEET_TENDIK);
+    var rowsT = [["ID", "NAMA", "NIP", "STATUS", "JABATAN", "RANGKAP_MENGAJAR", "MAPEL_DIAMPU", "TUGAS_TAMBAHAN", "NO_WA", "EDITED_AT"]];
+    st.tendikList.forEach(function (t) {
+      if (!t) return;
+      rowsT.push([
+        t.id || "",
+        t.nama || "",
+        t.nip || "-",
+        t.statusPegawai || "PPPK",
+        t.jabatan || "",
+        t.rangkapMengajar ? "YA" : "TIDAK",
+        Array.isArray(t.mapel) ? t.mapel.join(", ") : "",
+        Array.isArray(t.tugasTambahan) ? t.tugasTambahan.join(", ") : "",
+        t.noWa || "",
+        t._editedAt || ""
+      ]);
+    });
+    shT.clearContents();
+    shT.getRange(1, 1, rowsT.length, rowsT[0].length).setValues(rowsT);
+  }
+
+  if (Array.isArray(st.jadwalList)) {
+    var shJ = getOrCreateSheet_(ss, SHEET_JADWAL);
+    var rowsJ = [["ID", "HARI", "JAM_KE_MULAI", "JTM", "WAKTU", "KELAS", "MAPEL", "PENGAMPU_TYPE", "PENGAMPU_ID", "KOKU_JTM"]];
+    st.jadwalList.forEach(function (j) {
+      if (!j) return;
+      rowsJ.push([
+        j.id || "",
+        j.hari || "",
+        j.jamKeMulai || 1,
+        j.jtm || 1,
+        j.jamStr || "",
+        j.kelas || "",
+        j.mapel || "",
+        j.pengampuType || "guru",
+        j.pengampuId || "",
+        j.kokuJtm || 0
+      ]);
+    });
+    shJ.clearContents();
+    shJ.getRange(1, 1, rowsJ.length, rowsJ[0].length).setValues(rowsJ);
+  }
+
+  if (Array.isArray(st.siswaList)) {
+    var shS = getOrCreateSheet_(ss, SHEET_SISWA);
+    var rowsS = [["ID", "NISN", "NAMA_SISWA", "KELAS", "JK"]];
+    st.siswaList.forEach(function (s) {
+      if (!s) return;
+      rowsS.push([s.id || "", s.nisn || "-", s.nama || "", s.kelas || "", s.jk || "L"]);
+    });
+    shS.clearContents();
+    shS.getRange(1, 1, rowsS.length, rowsS[0].length).setValues(rowsS);
+  }
+
+  if (Array.isArray(st.jurnalKbc) && st.jurnalKbc.length > 0) {
+    var shK = getOrCreateSheet_(ss, SHEET_JURNAL_KBC);
+    var rowsK = [["ID", "TANGGAL", "KELAS", "MAPEL", "JAM_KE", "PERTEMUAN", "GURU_ID", "GURU_NAMA", "TP", "MATERI", "PANCA_CINTA"]];
+    st.jurnalKbc.forEach(function (k) {
+      if (!k) return;
+      rowsK.push([
+        k.id || "",
+        k.tanggal || "",
+        k.kelas || "",
+        k.mapel || "",
+        k.jamKe || "",
+        k.pertemuan || 1,
+        k.guruId || "",
+        k.guru || "",
+        k.tp || "",
+        k.materi || "",
+        Array.isArray(k.pilar) ? k.pilar.join(", ") : ""
+      ]);
+    });
+    shK.clearContents();
+    shK.getRange(1, 1, rowsK.length, rowsK[0].length).setValues(rowsK);
+  }
+}
+
+function buildStateFromStructuredTables_(ss) {
+  var out = {};
+  var shG = ss.getSheetByName(SHEET_GURU);
+  if (shG && shG.getLastRow() >= 2) {
+    var valsG = shG.getRange(2, 1, shG.getLastRow() - 1, 11).getValues();
+    out.guruList = valsG.filter(function (r) { return r[1]; }).map(function (r) {
+      return {
+        id: String(r[0]).trim(),
+        nama: String(r[1]).trim(),
+        nip: String(r[2] || "-").trim(),
+        statusPegawai: String(r[3] || "PNS").trim(),
+        pangkat: String(r[4] || "-").trim(),
+        jenisGuru: String(r[5] || "Guru Mapel").trim(),
+        waliKelas: String(r[6] || "").trim(),
+        mapel: String(r[7] || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+        tugasTambahan: String(r[8] || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+        noWa: normalizeWa_(r[9]),
+        _editedAt: Number(r[10] || 0)
+      };
+    });
+  }
+  var shT = ss.getSheetByName(SHEET_TENDIK);
+  if (shT && shT.getLastRow() >= 2) {
+    var valsT = shT.getRange(2, 1, shT.getLastRow() - 1, 10).getValues();
+    out.tendikList = valsT.filter(function (r) { return r[1]; }).map(function (r) {
+      return {
+        id: String(r[0]).trim(),
+        nama: String(r[1]).trim(),
+        nip: String(r[2] || "-").trim(),
+        statusPegawai: String(r[3] || "PPPK").trim(),
+        jabatan: String(r[4] || "").trim(),
+        rangkapMengajar: String(r[5] || "").toUpperCase() === "YA",
+        mapel: String(r[6] || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+        tugasTambahan: String(r[7] || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+        noWa: normalizeWa_(r[8]),
+        _editedAt: Number(r[9] || 0)
+      };
+    });
+  }
+  var shS = ss.getSheetByName(SHEET_SISWA);
+  if (shS && shS.getLastRow() >= 2) {
+    var valsS = shS.getRange(2, 1, shS.getLastRow() - 1, 5).getValues();
+    out.siswaList = valsS.filter(function (r) { return r[2]; }).map(function (r) {
+      return {
+        id: String(r[0]).trim(),
+        nisn: String(r[1] || "-").trim(),
+        nama: String(r[2]).trim(),
+        kelas: String(r[3] || "").trim(),
+        jk: String(r[4] || "L").trim()
+      };
+    });
+  }
+  var shJ = ss.getSheetByName(SHEET_JADWAL);
+  if (shJ && shJ.getLastRow() >= 2) {
+    var valsJ = shJ.getRange(2, 1, shJ.getLastRow() - 1, 10).getValues();
+    out.jadwalList = valsJ.filter(function (r) { return r[1] && r[5]; }).map(function (r) {
+      return {
+        id: String(r[0]).trim(),
+        hari: String(r[1]).trim(),
+        jamKeMulai: Number(r[2] || 1),
+        jtm: Number(r[3] || 1),
+        jamStr: String(r[4] || "").trim(),
+        kelas: String(r[5]).trim(),
+        mapel: String(r[6] || "").trim(),
+        pengampuType: String(r[7] || "guru").trim(),
+        pengampuId: String(r[8] || "").trim(),
+        kokuJtm: Number(r[9] || 0)
+      };
+    });
+  }
+  return out;
+}
+
+function appendLogAbsenGuru_(params) {
+  var ss = getTargetSpreadsheet_();
+  var sh = getOrCreateSheet_(ss, SHEET_ABSEN_GURU);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(["WAKTU_SERVER", "TANGGAL", "NAMA_GURU", "NIP", "MAPEL", "KELAS", "JAM_KE", "STATUS", "WAKTU_ABSEN", "MATERI"]);
+  }
+  sh.appendRow([
+    Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"),
+    params.tanggal || "",
+    params.nama || "",
+    params.nip || "-",
+    params.mapel || "",
+    params.kelas || "",
+    params.jamKe || "",
+    params.status || "",
+    params.waktu || "",
+    params.materi || "-"
+  ]);
+}
+
+function buildPresensiWaMessage_(d) {
+  return "*LAPORAN PRESENSI MENGAJAR - MIN 4 BATANG HARI*\n" +
+    "Tanggal: " + (d.tanggal || "-") + "\n" +
+    "Nama: *" + (d.nama || "-") + "*\n" +
+    "Kelas / Mapel: " + (d.kelas || "-") + " • " + (d.mapel || "-") + "\n" +
+    "Jam Ke-: " + (d.jamKe || "-") + " (" + (d.waktu || "-") + " WIB)\n" +
+    "Status: *" + (d.status || "-") + "*\n" +
+    "Materi/Catatan: " + (d.materi || "-");
+}
+
+function sendFonnteBatch_(targets, message, customToken, dedupPrefix) {
+  var token = String(customToken || PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN") || FONNTE_TOKEN_DEFAULT || "").trim();
+  if (!token || !message || !targets.length) return { sent: 0, targets: targets };
+
+  var sentCount = 0;
+  var skippedDup = 0;
+  var cache = CacheService.getScriptCache();
+  var ss = getTargetSpreadsheet_();
+  var shLog = getOrCreateSheet_(ss, SHEET_LOG_WA);
+  if (shLog.getLastRow() === 0) {
+    shLog.appendRow(["WAKTU", "TUJUAN", "STATUS_HTTP", "RESPONS"]);
+  }
+
+  targets.forEach(function (targetWa, idx) {
+    var cacheKey = "WA_" + targetWa + "_" + String(dedupPrefix || message.slice(0, 40)).replace(/[^a-zA-Z0-9]/g, "").slice(0, 40);
+    if (cache.get(cacheKey)) {
+      skippedDup++;
+      return;
+    }
+    cache.put(cacheKey, "1", 30);
+
+    try {
+      if (idx > 0) Utilities.sleep(350);
+      var res = UrlFetchApp.fetch("https://api.fonnte.com/send", {
+        method: "post",
+        headers: { "Authorization": token },
+        payload: {
+          target: targetWa,
+          message: message,
+          countryCode: "62"
+        },
+        muteHttpExceptions: true
+      });
+      var code = res.getResponseCode();
+      var body = res.getContentText();
+      shLog.appendRow([Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"), targetWa, code, body.slice(0, 200)]);
+      if (code >= 200 && code < 300) sentCount++;
+    } catch (e) {
+      shLog.appendRow([Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"), targetWa, "ERR", String(e)]);
+    }
+  });
+
+  return { sent: sentCount, skippedDup: skippedDup, total: targets.length };
+}
+
+function collectTargets_(rawArr) {
+  var seen = {};
+  var out = [];
+  (rawArr || []).forEach(function (item) {
+    String(item || "").split(",").forEach(function (part) {
+      var norm = normalizeWa_(part);
+      if (norm && norm.length >= 10 && !seen[norm]) {
+        seen[norm] = true;
+        out.push(norm);
+      }
+    });
+  });
+  return out;
+}
+
+function normalizeWa_(raw) {
+  var digits = String(raw || "").replace(/[^0-9]/g, "");
+  if (!digits) return "";
+  if (digits.indexOf("0") === 0) digits = "62" + digits.slice(1);
+  if (digits.indexOf("8") === 0) digits = "62" + digits;
+  return digits;
+}
+
+function getOrCreateSheet_(ss, name) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  return sh;
+}
+
+function jsonResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
