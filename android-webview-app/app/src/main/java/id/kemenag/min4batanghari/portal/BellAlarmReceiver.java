@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class BellAlarmReceiver extends BroadcastReceiver {
     // ID v2 membuat Android membentuk kanal baru, sehingga pengaturan suara lama
     // dari kanal v1 tidak terus dipakai.
-    private static final String CHANNEL_ID = "min4_school_bells_v2";
+    private static final String CHANNEL_ID = "min4_school_bells_v3";
 
     @Override public void onReceive(Context context, Intent intent) {
         final String title = valueOr(intent == null ? null : intent.getStringExtra("title"),
@@ -37,8 +37,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         final String id = valueOr(intent == null ? null : intent.getStringExtra("id"), "bell");
 
         showNotification(context, title, message, id);
-        playNativeAlarmChime();
-        speakNarration(context, title, message);
+        playNativeAlarmChime(id, () -> speakNarration(context, title, message, id));
     }
 
     private static String valueOr(String value, String fallback) {
@@ -55,10 +54,8 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
                 "Bel dan Narasi MIN4", NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("Suara dan narasi jadwal kegiatan MIN 4 Batang Hari");
-            channel.setSound(sound, new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build());
+            // Suara notifikasi senyap agar tidak bertumpuk dengan pola bel native.
+            channel.setSound(null, null);
             channel.enableVibration(true);
             nm.createNotificationChannel(channel);
         }
@@ -75,7 +72,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(content);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) builder.setSound(sound);
+        // STREAM_ALARM pada ToneGenerator menjadi satu-satunya sumber bunyi bel.
 
         try {
             nm.notify(id.hashCode(), builder.build());
@@ -84,28 +81,118 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         }
     }
 
-    // Bunyi bel native memakai STREAM_ALARM, terpisah dari audio WebView/notifikasi.
-    private void playNativeAlarmChime() {
-        ToneGenerator tone = null;
-        try {
-            tone = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
-            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 1400);
-        } catch (RuntimeException ignored) {
-            if (tone != null) tone.release();
-            return;
-        }
-        final ToneGenerator activeTone = tone;
-        new Handler(Looper.getMainLooper()).postDelayed(activeTone::release, 1600L);
+    // Pola nada khusus per jenis kegiatan; seluruhnya memakai STREAM_ALARM.
+    private int[][] nativeTonePattern(String rawId) {
+        String id = rawId == null ? "" : rawId.toUpperCase(Locale.ROOT);
+        if (id.contains("YASIN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,380},{ToneGenerator.TONE_PROP_ACK,420},{ToneGenerator.TONE_PROP_BEEP2,620}};
+        if (id.contains("UPACARA")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_PROMPT,650}};
+        if (id.contains("KEGIATAN_KEAGAMAAN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,400},{ToneGenerator.TONE_PROP_ACK,400},{ToneGenerator.TONE_PROP_PROMPT,620}};
+        if (id.contains("PERGANTIAN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240}};
+        if (id.contains("SELESAI_ISOMA")) return new int[][]{{ToneGenerator.TONE_PROP_PROMPT,260},{ToneGenerator.TONE_PROP_ACK,260},{ToneGenerator.TONE_PROP_BEEP2,480}};
+        if (id.contains("ISTIRAHAT_2") || id.contains("ISOMA")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,320},{ToneGenerator.TONE_PROP_ACK,320},{ToneGenerator.TONE_PROP_PROMPT,560}};
+        if (id.contains("SELESAI_ISTIRAHAT")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP2,250},{ToneGenerator.TONE_PROP_ACK,250},{ToneGenerator.TONE_PROP_PROMPT,480}};
+        if (id.contains("ISTIRAHAT_1")) return new int[][]{{ToneGenerator.TONE_PROP_PROMPT,280},{ToneGenerator.TONE_PROP_ACK,280},{ToneGenerator.TONE_PROP_BEEP,480}};
+        if (id.contains("MULAI_KBM")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,300},{ToneGenerator.TONE_PROP_ACK,300},{ToneGenerator.TONE_PROP_PROMPT,560}};
+        if (id.contains("BERAKHIR")) return new int[][]{{ToneGenerator.TONE_PROP_PROMPT,300},{ToneGenerator.TONE_PROP_ACK,300},{ToneGenerator.TONE_PROP_BEEP2,300},{ToneGenerator.TONE_PROP_BEEP,520}};
+        if (id.contains("PULANG")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,380},{ToneGenerator.TONE_PROP_ACK,380},{ToneGenerator.TONE_PROP_PROMPT,380},{ToneGenerator.TONE_PROP_BEEP2,700}};
+        return new int[][]{{ToneGenerator.TONE_PROP_BEEP,340},{ToneGenerator.TONE_PROP_ACK,380},{ToneGenerator.TONE_PROP_PROMPT,620}};
     }
 
-    private void speakNarration(Context context, String title, String message) {
+    private void playNativeAlarmChime(String id, Runnable after) {
+        final ToneGenerator tone;
+        try { tone = new ToneGenerator(AudioManager.STREAM_ALARM, 100); }
+        catch (RuntimeException ex) { if (after != null) after.run(); return; }
+        final int[][] pattern = nativeTonePattern(id);
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final int[] index = {0};
+        final Runnable[] next = new Runnable[1];
+        next[0] = () -> {
+            if (index[0] >= pattern.length) {
+                tone.release();
+                if (after != null) after.run();
+                return;
+            }
+            int[] note = pattern[index[0]++];
+            try {
+                tone.startTone(note[0], note[1]);
+                handler.postDelayed(next[0], note[1] + 130L);
+            } catch (RuntimeException ex) {
+                tone.release();
+                if (after != null) after.run();
+            }
+        };
+        next[0].run();
+    }
+
+    private String reminderKey(String rawId) {
+        String id = rawId == null ? "" : rawId.toUpperCase(Locale.ROOT);
+        if (id.contains("YASIN")) return "YASINAN_BERSAMA";
+        if (id.contains("UPACARA")) return "UPACARA_SENIN";
+        if (id.contains("KEGIATAN_KEAGAMAAN")) return "KEGIATAN_KEAGAMAAN";
+        if (id.contains("PERGANTIAN")) return "PERGANTIAN_JAM";
+        if (id.contains("SELESAI_ISOMA")) return "SELESAI_ISOMA";
+        if (id.contains("ISTIRAHAT_2") || id.contains("ISOMA")) return "ISTIRAHAT_2_ISOMA";
+        if (id.contains("SELESAI_ISTIRAHAT")) return "SELESAI_ISTIRAHAT_1";
+        if (id.contains("ISTIRAHAT_1")) return "ISTIRAHAT_1";
+        if (id.contains("MULAI_KBM")) return "MULAI_KBM";
+        if (id.contains("BERAKHIR")) return "BERAKHIR";
+        if (id.contains("PULANG")) return "PULANG";
+        return "MASUK";
+    }
+
+    private String buildFullNarration(String id, String title, String message) {
+        String key = reminderKey(id);
+        String script;
+        switch (key) {
+            case "KEGIATAN_KEAGAMAAN":
+                script = "Perhatian, perhatian. Kegiatan keagamaan hari Jumat dimulai. Seluruh peserta didik dipersilakan mengikuti kegiatan dengan tertib dan khusyuk. Bapak dan Ibu guru dimohon mendampingi peserta didik sesuai tugas masing-masing.";
+                break;
+            case "YASINAN_BERSAMA":
+                script = "Perhatian, perhatian. Kegiatan Yasinan bersama keluarga besar Madrasah Ibtidaiyah Negeri 4 Batang Hari akan segera dimulai. Bapak dan Ibu guru, tenaga kependidikan, serta seluruh peserta didik dipersilakan mengambil tempat dan mengikuti pembacaan Surah Yasin bersama dengan tertib, khusyuk, dan penuh kekhidmatan.";
+                break;
+            case "MULAI_KBM":
+                script = "Perhatian, perhatian. Kegiatan belajar mengajar dimulai. Bapak dan Ibu guru serta seluruh peserta didik dipersilakan melaksanakan pembelajaran dengan tertib. Mari mengikuti kegiatan pembelajaran dengan sungguh-sungguh dan penuh semangat.";
+                break;
+            case "PERGANTIAN_JAM":
+                script = "Perhatian, perhatian. Waktu pergantian jam pelajaran. Bapak dan Ibu guru serta peserta didik dimohon bersiap untuk mengikuti pelajaran berikutnya dengan tertib. Guru yang akan mengajar pada jam berikutnya dipersilakan menuju kelas sesuai jadwal.";
+                break;
+            case "ISTIRAHAT_1":
+                script = "Perhatian, perhatian. Waktu istirahat telah tiba. Silakan beristirahat dengan tertib, menjaga kebersihan, dan kembali ke kelas tepat waktu. Peserta didik dimohon menjaga keselamatan dan ketertiban selama waktu istirahat.";
+                break;
+            case "SELESAI_ISTIRAHAT_1":
+                script = "Perhatian, perhatian. Waktu istirahat telah berakhir. Seluruh peserta didik dimohon kembali ke kelas untuk melanjutkan kegiatan pembelajaran. Bapak dan Ibu guru dipersilakan melanjutkan pembelajaran sesuai jadwal.";
+                break;
+            case "ISTIRAHAT_2_ISOMA":
+                script = "Perhatian, perhatian. Waktu istirahat kedua sekaligus ISOMA telah tiba. Silakan melaksanakan istirahat, makan, dan ibadah dengan tertib. Mari menjaga kebersihan serta ketenangan lingkungan madrasah.";
+                break;
+            case "SELESAI_ISOMA":
+                script = "Perhatian, perhatian. Waktu istirahat dan ISOMA telah berakhir. Seluruh peserta didik dimohon kembali ke kelas dan bersiap melanjutkan pembelajaran. Bapak dan Ibu guru dipersilakan melanjutkan kegiatan sesuai jadwal.";
+                break;
+            case "BERAKHIR":
+                script = "Perhatian, perhatian. Kegiatan pembelajaran hari ini telah berakhir. Bapak dan Ibu guru dimohon menutup pembelajaran dengan tertib dan memastikan peserta didik menerima arahan untuk kegiatan berikutnya. Terima kasih atas kerja sama seluruh warga madrasah.";
+                break;
+            case "UPACARA_SENIN":
+                script = "Perhatian, perhatian. Hari ini adalah hari Senin. Seluruh peserta didik, guru, dan tenaga kependidikan dimohon bersiap mengikuti upacara bendera dengan tertib dan khidmat. Peserta upacara dipersilakan menuju lapangan dan menempati barisan masing-masing. Petugas upacara dimohon mempersiapkan diri.";
+                break;
+            case "PULANG":
+                script = "Perhatian, perhatian. Kegiatan pembelajaran hari ini telah selesai. Seluruh peserta didik dipersilakan pulang dengan tertib. Pastikan kelas tetap bersih dan rapi, berhati-hatilah di perjalanan, dan sampai bertemu kembali. Madrasah Ibtidaiyah Negeri 4 Batang Hari mengucapkan terima kasih.";
+                break;
+            default:
+                script = "Perhatian, perhatian. Waktu masuk sekolah telah tiba. Kepada seluruh guru, tenaga kependidikan, dan peserta didik Madrasah Ibtidaiyah Negeri 4 Batang Hari, silakan bersiap mengikuti kegiatan madrasah dengan tertib. Bapak dan Ibu guru dimohon memastikan peserta didik berada di kelas masing-masing.";
+                break;
+        }
+        if (message != null && !message.trim().isEmpty()) script += " " + message.trim();
+        return script;
+    }
+
+    private void speakNarration(Context context, String title, String message, String id) {
         final BroadcastReceiver.PendingResult pending = goAsync();
         final AtomicBoolean finished = new AtomicBoolean(false);
         final PowerManager.WakeLock wakeLock;
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         if (pm != null) {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MIN4:BellNarration");
-            wakeLock.acquire(25000L);
+            wakeLock.acquire(75000L);
         } else {
             wakeLock = null;
         }
@@ -117,7 +204,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 pending.finish();
             }
         };
-        handler.postDelayed(finish, 22000L);
+        handler.postDelayed(finish, 70000L);
 
         final TextToSpeech[] engine = new TextToSpeech[1];
         engine[0] = new TextToSpeech(context.getApplicationContext(), status -> {
@@ -132,7 +219,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
                 engine[0].setLanguage(Locale.getDefault());
             }
-            engine[0].setSpeechRate(0.95f);
+            engine[0].setSpeechRate(0.90f);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                 engine[0].setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
@@ -161,7 +248,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 }
             });
 
-            String narration = title + ". " + message;
+            String narration = buildFullNarration(id, title, message);
             int result = engine[0].speak(narration, TextToSpeech.QUEUE_FLUSH,
                 null, "MIN4_BELL_" + System.currentTimeMillis());
             if (result == TextToSpeech.ERROR) {
