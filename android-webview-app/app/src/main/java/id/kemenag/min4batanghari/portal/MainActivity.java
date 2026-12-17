@@ -13,6 +13,10 @@ import android.net.NetworkInfo;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.PermissionRequest;
+import android.webkit.JsPromptResult;
+import android.widget.EditText;
+import android.text.InputType;
+import androidx.appcompat.app.AlertDialog;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -93,6 +97,44 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onJsPrompt(
+                WebView view,
+                String url,
+                String message,
+                String defaultValue,
+                JsPromptResult result
+            ) {
+                // Tampilkan dialog native untuk window.prompt() dari portal.
+                EditText pinInput = new EditText(MainActivity.this);
+                pinInput.setSingleLine(true);
+                pinInput.setInputType(
+                    InputType.TYPE_CLASS_NUMBER
+                        | InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                );
+                pinInput.setHint("Masukkan PIN akses");
+                pinInput.setText(defaultValue == null ? "" : defaultValue);
+                pinInput.setPadding(48, 24, 48, 24);
+
+                AlertDialog dialog = new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Verifikasi Akses")
+                    .setMessage(message)
+                    .setView(pinInput)
+                    .setPositiveButton("OK", (d, which) ->
+                        result.confirm(pinInput.getText().toString().trim())
+                    )
+                    .setNegativeButton("Batal", (d, which) -> result.cancel())
+                    .setOnCancelListener(d -> result.cancel())
+                    .create();
+
+                dialog.setOnShowListener(d -> {
+                    pinInput.requestFocus();
+                    pinInput.setSelection(pinInput.getText().length());
+                });
+                dialog.show();
+                return true;
+            }
+
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 runOnUiThread(() -> handleWebPermissionRequest(request));
