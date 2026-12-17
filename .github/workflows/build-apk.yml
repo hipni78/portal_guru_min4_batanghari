@@ -62,9 +62,16 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --stacktrace
 
+      - name: Rename APK to official filename
+        shell: bash
+        run: |
+          APK_DIR="app/build/outputs/apk/debug"
+          test -f "$APK_DIR/app-debug.apk"
+          cp "$APK_DIR/app-debug.apk" "$APK_DIR/Portal-Guru-MIN4-Batang-Hari.apk"
+
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Portal-Guru-MIN4-APK
-          path: android-webview-app/app/build/outputs/apk/debug/*.apk
+          name: Portal-Guru-MIN4-Batang-Hari
+          path: android-webview-app/app/build/outputs/apk/debug/Portal-Guru-MIN4-Batang-Hari.apk
           if-no-files-found: error
