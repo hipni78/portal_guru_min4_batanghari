@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.38-STABIL • Rilis Stabil & Aman)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.47-DEV • Rilis Stabil & Aman)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -234,7 +234,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.38-STABIL</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.47-DEV</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -1324,6 +1324,45 @@
           }
         }
       }
+
+
+      // Sinkronkan jadwal bel yang sudah ada ke AlarmManager Android.
+      // Waktu diambil langsung dari getDailyBellTimeline(); jadwal sekolah tidak diubah.
+      var __min4NativeBellLastSync = "";
+      function syncNativeBellSchedule() {
+        try {
+          if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return;
+          if (!state || !state.pengingatWaktu || state.pengingatWaktu.enabled === false) {
+            if (window.AndroidBell.cancelSchedule) window.AndroidBell.cancelSchedule();
+            return;
+          }
+          var now = new Date(), items = [];
+          var hari = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+          for (var offset = 0; offset < 7; offset++) {
+            var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 0, 0, 0, 0);
+            var timeline = getDailyBellTimeline(hari[d.getDay()]);
+            if (!timeline || !timeline.isKbm || !Array.isArray(timeline.events)) continue;
+            var iso = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+            timeline.events.forEach(function(ev) {
+              if (!ev || !/^\\d{2}:\\d{2}$/.test(String(ev.timeStr || ""))) return;
+              var p = ev.timeStr.split(":");
+              var at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(p[0]), Number(p[1]), 0, 0).getTime();
+              if (at <= Date.now()) return;
+              items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
+                title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
+                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)"});
+            });
+          }
+          var signature = items.map(function(x){return x.id+"@"+x.at;}).join("|");
+          if (signature !== __min4NativeBellLastSync) {
+            window.AndroidBell.replaceSchedule(JSON.stringify(items));
+            __min4NativeBellLastSync = signature;
+          }
+        } catch (err) { console.warn("MIN4 native bell sync:", err); }
+      }
+      setTimeout(function(){ if (state) syncNativeBellSchedule(); }, 3500);
+      setInterval(function(){ if (state && !document.hidden) syncNativeBellSchedule(); }, 60000);
+      document.addEventListener("visibilitychange", function(){ if (!document.hidden && state) syncNativeBellSchedule(); });
 
       function formatRecTimeSuffix(rec) {
         if (!rec || !rec.waktu) return "";
@@ -10818,7 +10857,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         var curP = (curEntry && curEntry.data) ? curEntry.data : {};
         var baseMeta = {
           app: "Portal Guru MIN 4 Batang Hari",
-          version: "v14.9.38-STABIL",
+          version: "v14.9.47-DEV",
           exportMode: mode,
           exportedAt: new Date().toISOString(),
           exportedBy: curP.nama || "Admin",
@@ -16386,7 +16425,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.38-STABIL</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.47-DEV</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
