@@ -8,6 +8,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.RingtoneManager;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -35,6 +37,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         final String id = valueOr(intent == null ? null : intent.getStringExtra("id"), "bell");
 
         showNotification(context, title, message, id);
+        playNativeAlarmChime();
         speakNarration(context, title, message);
     }
 
@@ -81,6 +84,20 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         }
     }
 
+    // Bunyi bel native memakai STREAM_ALARM, terpisah dari audio WebView/notifikasi.
+    private void playNativeAlarmChime() {
+        ToneGenerator tone = null;
+        try {
+            tone = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 900);
+        } catch (RuntimeException ignored) {
+            if (tone != null) tone.release();
+            return;
+        }
+        final ToneGenerator activeTone = tone;
+        new Handler(Looper.getMainLooper()).postDelayed(activeTone::release, 1100L);
+    }
+
     private void speakNarration(Context context, String title, String message) {
         final BroadcastReceiver.PendingResult pending = goAsync();
         final AtomicBoolean finished = new AtomicBoolean(false);
@@ -88,7 +105,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         if (pm != null) {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "MIN4:BellNarration");
-            wakeLock.acquire(20000L);
+            wakeLock.acquire(25000L);
         } else {
             wakeLock = null;
         }
@@ -100,7 +117,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 pending.finish();
             }
         };
-        handler.postDelayed(finish, 18000L);
+        handler.postDelayed(finish, 22000L);
 
         final TextToSpeech[] engine = new TextToSpeech[1];
         engine[0] = new TextToSpeech(context.getApplicationContext(), status -> {
@@ -115,6 +132,12 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 engine[0].setLanguage(Locale.getDefault());
             }
             engine[0].setSpeechRate(0.95f);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                engine[0].setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+            }
             engine[0].setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String utteranceId) { }
                 @Override public void onDone(String utteranceId) {
