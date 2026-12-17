@@ -3,15 +3,18 @@ plugins {
 }
 
 android {
+    // Namespace kode sumber tetap mengikuti proyek utama.
     namespace 'com.min4batanghari.portal'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.min4batanghari.portal"
+        // ID paket khusus pengembangan agar dapat dipasang berdampingan
+        // dengan aplikasi Portal Guru MIN 4 versi stabil.
+        applicationId "com.min4batanghari.portal.dev"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode 14946
+        versionName "14.9.46-DEV"
     }
 
     buildTypes {
