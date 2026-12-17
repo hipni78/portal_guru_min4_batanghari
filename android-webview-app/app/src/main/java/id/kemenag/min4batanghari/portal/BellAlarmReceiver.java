@@ -89,13 +89,13 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         ToneGenerator tone = null;
         try {
             tone = new ToneGenerator(AudioManager.STREAM_ALARM, 100);
-            tone.startTone(ToneGenerator.TONE_PROP_ACK, 900);
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 1400);
         } catch (RuntimeException ignored) {
             if (tone != null) tone.release();
             return;
         }
         final ToneGenerator activeTone = tone;
-        new Handler(Looper.getMainLooper()).postDelayed(activeTone::release, 1100L);
+        new Handler(Looper.getMainLooper()).postDelayed(activeTone::release, 1600L);
     }
 
     private void speakNarration(Context context, String title, String message) {
@@ -122,6 +122,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         final TextToSpeech[] engine = new TextToSpeech[1];
         engine[0] = new TextToSpeech(context.getApplicationContext(), status -> {
             if (status != TextToSpeech.SUCCESS || engine[0] == null) {
+                android.util.Log.e("MIN4Bell", "TTS engine gagal diinisialisasi; status=" + status);
                 finish.run();
                 return;
             }
@@ -164,6 +165,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             int result = engine[0].speak(narration, TextToSpeech.QUEUE_FLUSH,
                 null, "MIN4_BELL_" + System.currentTimeMillis());
             if (result == TextToSpeech.ERROR) {
+                android.util.Log.e("MIN4Bell", "TTS speak() mengembalikan ERROR");
                 engine[0].shutdown();
                 engine[0] = null;
                 finish.run();
