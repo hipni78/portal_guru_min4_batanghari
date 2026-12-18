@@ -10798,6 +10798,9 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
       }
 
       function getScheduleTimingStatus(j, tglIso) {
+        if (!isKaldikKbmActiveForDate(tglIso || getTodayISO())) {
+          return { phase: "NON_KBM", isLate: false, deadlineStr: "-", startMin: 0, endMin: 0 };
+        }
         var todayIso = getTodayISO();
         var win = parseScheduleWindowMinutes(j);
         var tol = parseInt(state.settings && state.settings.toleransiMenit, 10);
@@ -11354,6 +11357,29 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         }
         var modeKey = st.kaldikStatus || "PASCA_SAS";
         return KALDIK_MODE_MAP[modeKey] || KALDIK_MODE_MAP.PASCA_SAS;
+      }
+
+      function getKaldikStatusForDate(dateIso) {
+        var st = (state && state.settings) || {};
+        var modeKey = st.kaldikStatus || "PASCA_SAS";
+        var mode = KALDIK_MODE_MAP[modeKey] || KALDIK_MODE_MAP.PASCA_SAS;
+        var ranges = [
+          [st.kaldikLiburMulai, st.kaldikLiburSelesai],
+          [st.kaldikLiburGanjilMulai, st.kaldikLiburGanjilSelesai],
+          [st.kaldikLiburGenapMulai, st.kaldikLiburGenapSelesai]
+        ];
+        for (var i = 0; i < ranges.length; i++) {
+          var start = ranges[i][0], end = ranges[i][1];
+          if (start && end && dateIso >= start && dateIso <= end) {
+            return KALDIK_MODE_MAP.LIBUR_SEMESTER;
+          }
+        }
+        return mode;
+      }
+
+      function isKaldikKbmActiveForDate(dateIso) {
+        var info = getKaldikStatusForDate(dateIso || getTodayISO());
+        return !!(info && info.code === "KBM_AKTIF" && !info.suppressKbmAlerts);
       }
 
       function renderKaldikNoticeHtml(compact) {
@@ -14445,9 +14471,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             : "Pantau Absen Guru & Siswa";
           subEl.textContent = pScope.isRestricted
             ? ("Disesuaikan Jam Tatap Muka • " + pScope.label)
-            : ("Monitoring Real-Time KBM • Toleransi Terlambat " + state.settings.toleransiMenit + " Menit");
+            : (kaldikPantauAktif
+                ? ("Monitoring Real-Time KBM • Toleransi Terlambat " + state.settings.toleransiMenit + " Menit")
+                : ("Kalender Pendidikan: " + getKaldikStatusForDate(pDate).label + " • Perhitungan keterlambatan dinonaktifkan"));
 
-          var daySchedules = state.jadwalList.filter(function (j) { return j.hari === pDay; }).slice().sort(function (a, b) {
+          var kaldikPantauAktif = isKaldikKbmActiveForDate(pDate);
+          var daySchedules = (kaldikPantauAktif ? state.jadwalList.filter(function (j) { return j.hari === pDay; }) : []).slice().sort(function (a, b) {
             var kCmp = String(a.kelas || "").localeCompare(String(b.kelas || ""));
             if (kCmp !== 0) return kCmp;
             return (parseInt(a.jamKeMulai, 10) || 0) - (parseInt(b.jamKeMulai, 10) || 0);
