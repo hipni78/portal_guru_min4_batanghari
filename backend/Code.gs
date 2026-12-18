@@ -768,7 +768,7 @@ function parseGroupIds_(raw) {
  * Berbeda dari nomor pribadi, ID grup dipertahankan utuh (termasuk @g.us).
  */
 function sendFonnteGroupBatch_(groupIds, message, customToken, dedupPrefix) {
-  var token = String(PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN") || customToken || FONNTE_TOKEN_DEFAULT || "").trim();
+  var token = String(PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN") || "").trim();
   var ids = parseGroupIds_(groupIds || []);
   if (!token) return { sent: 0, total: ids.length, error: "FONNTE_TOKEN belum diatur di Script Properties." , results: [] };
   if (!String(message || "").trim()) return { sent: 0, total: ids.length, error: "Pesan kosong.", results: [] };
