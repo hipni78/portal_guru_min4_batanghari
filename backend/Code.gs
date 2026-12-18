@@ -1,13 +1,15 @@
 /**
  * ============================================================================
- * GOOGLE APPS SCRIPT (Code.gs) - PORTAL GURU DIGITAL MIN 4 BATANG HARI v14.9.38
+ * GOOGLE APPS SCRIPT (Code.gs) - PORTAL GURU DIGITAL MIN 4 BATANG HARI v14.9.59-DEV - WA SAFETY PATCH (based on v14.9.42)
  * Terintegrasi Permanen dengan Google Sheets & Fonnte WhatsApp Gateway
  * ============================================================================
  */
 
-// Token is stored in Apps Script Script Properties under FONNTE_TOKEN.
+// Token disimpan di Apps Script Script Properties: FONNTE_TOKEN.
 var FONNTE_TOKEN_DEFAULT = "";
 var WA_WAKA_DEFAULT = "6282227097005";
+var WA_GROUP_MIN4_ID = "120363400806587268@g.us";
+var WA_GROUP_MIN4_NAME = "MIN 4 Batang Hari-ASN";
 
 var SHEET_STATE = "DB_PORTAL_STATE";
 var SHEET_GURU = "TB_GURU";
@@ -19,6 +21,8 @@ var SHEET_ABSEN_SISWA = "TB_PRESENSI_SISWA";
 var SHEET_NILAI_RDM = "TB_NILAI_RDM";
 var SHEET_JURNAL_KBC = "TB_JURNAL_KBC";
 var SHEET_LOG_WA = "TB_LOG_WA";
+var SHEET_WA_LEDGER = "TB_WA_DELIVERY_LEDGER";
+var WA_TEST_MODE_DEFAULT = true;
 
 function getTargetSpreadsheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -36,6 +40,9 @@ function doGet(e) {
   var action = String(params.action || "pull_state").trim();
 
   try {
+    if (action === "event_pull") {
+      return jsonResponse_(readPortalEvents_(params));
+    }
     if (action === "pull_state") {
       var fullState = readFullPortalState_();
       return jsonResponse_({
@@ -60,7 +67,8 @@ function doGet(e) {
       return jsonResponse_({ ok: true, action: action, wa: waRes });
     }
 
-    if (action === "tes_wa" || action === "alert_belum_absen" || action === "pengumuman_wa_guru" || action === "dispatch_wa") {
+    if (action === "pengumuman_wa_guru" || action === "dispatch_wa") return jsonResponse_({ ok:false, blocked:true, error:"Pengiriman pengumuman melalui GET dinonaktifkan." });
+    if (action === "tes_wa" || action === "alert_belum_absen") {
       var textMsg = String(params.message || "Tes Koneksi Notifikasi WA Portal Guru MIN 4 Batang Hari berhasil.").trim();
       var rawGetTargets = [];
       if (params.waGuruList) rawGetTargets.push(params.waGuruList);
@@ -73,7 +81,7 @@ function doGet(e) {
       var targetList = collectTargets_(rawGetTargets);
       var dedupKey = String(params.judul || action) + "_" + textMsg.slice(0, 24);
       var sentRes = sendFonnteBatch_(targetList, textMsg, params.fonnteToken, dedupKey);
-      return jsonResponse_({ ok: true, action: action, wa: sentRes });
+      return jsonResponse_({ ok:true, action:action, wa:sentRes, waGroup:{sent:0,total:0,blocked:true} });
     }
 
     if (action === "push_state" || action === "update_pin") {
@@ -89,7 +97,7 @@ function doGet(e) {
           stGet.restrictedSwitchPin = pinParam;
           stGet.settingsUpdatedAt = tsParam;
           stGet.lastMasterUpdatedAt = Math.max(Number(stGet.lastMasterUpdatedAt || 0), tsParam);
-          writeFullPortalState_(stGet, { force: true });
+          writeFullPortalState_(stGet, { force: true, lockAlreadyHeld: true });
         } finally {
           lockGet.releaseLock();
         }
@@ -97,7 +105,7 @@ function doGet(e) {
       return jsonResponse_({ ok: true, action: action, restrictedSwitchPin: pinParam || null });
     }
 
-    return jsonResponse_({ ok: true, action: action, info: "Endpoint aktif v14.9.38" });
+    return jsonResponse_({ ok: true, action: action, info: "Endpoint aktif v14.9.42 - WA GROUP" });
   } catch (err) {
     return jsonResponse_({ ok: false, error: String(err && err.message ? err.message : err) });
   }
@@ -108,6 +116,10 @@ function doPost(e) {
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
     var payload = JSON.parse(rawBody);
     var action = String(payload.action || "push_state").trim();
+
+    if (action === "event_append") {
+      return jsonResponse_(appendPortalEvent_(payload));
+    }
 
     if (action === "presensi_guru" && payload.detail) {
       var det = Object.assign({}, payload.detail, {
@@ -144,6 +156,16 @@ function doPost(e) {
       }
     }
 
+    if (action === "wa_test_wakur") {
+      var testMessage=String(payload.message||"").trim();
+      if(!testMessage) return jsonResponse_({ok:false,blocked:true,error:"Pesan uji kosong."});
+      var testToken=String(PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN")||"").trim();
+      if(!testToken) return jsonResponse_({ok:false,blocked:true,error:"Fonnte belum diaktifkan pada Script Properties."});
+      var wakur=normalizeWa_(PropertiesService.getScriptProperties().getProperty("WA_TEST_WAKUR")||WA_WAKA_DEFAULT);
+      if(!wakur) return jsonResponse_({ok:false,blocked:true,error:"Nomor uji Wakur belum dikonfigurasi."});
+      var testResult=sendFonnteBatch_([wakur],testMessage,testToken,"TEST_WAKUR_"+Utilities.getUuid());
+      return jsonResponse_({ok:true,action:action,recipientScope:"WAKUR_ONLY",wa:testResult});
+    }
     if (
       action === "dispatch_wa" ||
       action === "pengumuman_wa_guru" ||
@@ -169,10 +191,11 @@ function doPost(e) {
         if (payload.waWaka) recips.push(payload.waWaka);
       }
 
-      var targets = collectTargets_(recips);
-      var dedupId = String((payload.announcement && (payload.announcement.id || payload.announcement.judul)) || payload.judul || action) + "_" + msg.slice(0, 24);
-      var waResult = sendFonnteBatch_(targets, msg, payload.fonnteToken, dedupId);
-      return jsonResponse_({ ok: true, action: action, wa: waResult });
+      if(action==="dispatch_wa"||action==="pengumuman_wa_guru") return jsonResponse_(dispatchValidatedAnnouncement_(payload,msg));
+      var targets=collectTargets_(recips);
+      var dedupId=String(payload.judul||action)+"_"+msg.slice(0,24);
+      var waResult=sendFonnteBatch_(targets,msg,payload.fonnteToken,dedupId);
+      return jsonResponse_({ok:true,action:action,wa:waResult,waGroup:{sent:0,total:0,blocked:true}});
     }
 
     if (payload.fullState || payload.state) {
@@ -193,8 +216,10 @@ function writeFullPortalState_(stateObj, opts) {
   if (!stateObj || typeof stateObj !== "object") {
     throw new Error("Payload state kosong.");
   }
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  // Hindari meminta ScriptLock dua kali dari fungsi pemanggil yang sudah memegang lock.
+  var ownsLock = !options.lockAlreadyHeld;
+  var lock = ownsLock ? LockService.getScriptLock() : null;
+  if (ownsLock) lock.waitLock(20000);
   try {
     var ss = getTargetSpreadsheet_();
     var sh = getOrCreateSheet_(ss, SHEET_STATE);
@@ -247,8 +272,89 @@ function writeFullPortalState_(stateObj, opts) {
       restrictedSwitchPin: resolvedPin
     };
   } finally {
+    if (ownsLock && lock) lock.releaseLock();
+  }
+}
+
+/*
+ * EVENT LEDGER v1 — tahap persiapan.
+ * Catatan: actorId/actorName pada payload masih klaim dari klien, BUKAN autentikasi.
+ * Jangan gunakan endpoint ini untuk otorisasi atau data sensitif sebelum identitas
+ * diverifikasi melalui mekanisme login server-side.
+ */
+var SHEET_EVENTS = "TB_SYNC_EVENTS";
+var EVENT_ENTITY_TYPES = ["guru", "tendik", "siswa", "jadwal", "absensi_guru", "absensi_siswa", "nilai", "jurnal", "settings"];
+var EVENT_OPERATIONS = ["create", "update", "delete", "upsert"];
+
+function appendPortalEvent_(payload) {
+  var eventId = String(payload.eventId || "").trim();
+  var entityType = String(payload.entityType || "").trim().toLowerCase();
+  var entityId = String(payload.entityId || "").trim();
+  var operation = String(payload.operation || "").trim().toLowerCase();
+  var actorId = String(payload.actorId || "").trim();
+  var actorName = String(payload.actorName || "").trim();
+  var baseVersion = Number(payload.baseVersion || 0);
+  var eventData = payload.data;
+  if (!eventId || eventId.length > 120) throw new Error("eventId wajib diisi (maksimal 120 karakter).");
+  if (EVENT_ENTITY_TYPES.indexOf(entityType) === -1) throw new Error("entityType tidak diizinkan.");
+  if (!entityId || entityId.length > 180) throw new Error("entityId wajib diisi (maksimal 180 karakter).");
+  if (EVENT_OPERATIONS.indexOf(operation) === -1) throw new Error("operation tidak diizinkan.");
+  if (!actorId || actorId.length > 120 || !actorName || actorName.length > 160) throw new Error("Identitas pencatat wajib diisi.");
+  if (!eventData || typeof eventData !== "object") throw new Error("data perubahan wajib berupa objek.");
+  var dataJson = JSON.stringify(eventData);
+  if (dataJson.length > 30000) throw new Error("Data perubahan melebihi batas 30.000 karakter.");
+  if (!isFinite(baseVersion) || baseVersion < 0 || Math.floor(baseVersion) !== baseVersion) throw new Error("baseVersion tidak valid.");
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = getOrCreateSheet_(getTargetSpreadsheet_(), SHEET_EVENTS);
+    var headers = ["EVENT_ID","SERVER_TIME","ACTOR_ID_CLAIMED","ACTOR_NAME_CLAIMED","ENTITY_TYPE","ENTITY_ID","OPERATION","BASE_VERSION","ENTITY_VERSION","DATA_JSON","STATUS"];
+    if (sh.getLastRow() === 0) sh.appendRow(headers);
+    var lastRow = sh.getLastRow();
+    if (lastRow >= 2) {
+      var rows = sh.getRange(2, 1, lastRow - 1, headers.length).getValues();
+      for (var i = 0; i < rows.length; i++) {
+        if (String(rows[i][0]) === eventId) {
+          return { ok: true, duplicate: true, eventId: eventId, entityVersion: Number(rows[i][8]), status: String(rows[i][10]), warning: "Actor masih merupakan klaim klien." };
+        }
+      }
+      var currentVersion = 0;
+      for (var j = 0; j < rows.length; j++) {
+        if (String(rows[j][4]) === entityType && String(rows[j][5]) === entityId) {
+          currentVersion = Math.max(currentVersion, Number(rows[j][8]) || 0);
+        }
+      }
+      if (currentVersion !== baseVersion) {
+        return { ok: false, conflict: true, eventId: eventId, currentVersion: currentVersion, expectedBaseVersion: baseVersion };
+      }
+      var nextVersion = currentVersion + 1;
+    } else {
+      if (baseVersion !== 0) return { ok: false, conflict: true, eventId: eventId, currentVersion: 0, expectedBaseVersion: baseVersion };
+      var nextVersion = 1;
+    }
+    var now = new Date();
+    sh.appendRow([eventId, now, actorId, actorName, entityType, entityId, operation, baseVersion, nextVersion, dataJson, "ACCEPTED_UNAUTHENTICATED"]);
+    return { ok: true, duplicate: false, eventId: eventId, serverTime: now.toISOString(), entityVersion: nextVersion, status: "ACCEPTED_UNAUTHENTICATED", warning: "Identitas belum diverifikasi server; event hanya untuk pengujian." };
+  } finally {
     lock.releaseLock();
   }
+}
+
+function readPortalEvents_(params) {
+  var after = String(params.after || "").trim();
+  var limit = Math.min(500, Math.max(1, Number(params.limit || 100)));
+  var sh = getTargetSpreadsheet_().getSheetByName(SHEET_EVENTS);
+  if (!sh || sh.getLastRow() < 2) return { ok: true, events: [], count: 0 };
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 11).getValues();
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var time = rows[i][1] instanceof Date ? rows[i][1].toISOString() : String(rows[i][1]);
+    if (after && time <= after) continue;
+    out.push({ eventId: String(rows[i][0]), serverTime: time, actorIdClaimed: String(rows[i][2]), actorNameClaimed: String(rows[i][3]), entityType: String(rows[i][4]), entityId: String(rows[i][5]), operation: String(rows[i][6]), baseVersion: Number(rows[i][7]), entityVersion: Number(rows[i][8]), data: JSON.parse(String(rows[i][9] || "{}")), status: String(rows[i][10]) });
+  }
+  if (out.length > limit) out = out.slice(out.length - limit);
+  return { ok: true, events: out, count: out.length, warning: "Actor pada event belum diverifikasi server; endpoint ini masih tahap pengujian." };
 }
 
 function writeChunksToSheet_(sh, jsonStr) {
@@ -335,7 +441,7 @@ function applySinglePtkUpdate_(action, params) {
       stateObj[listKey].push(patch);
     }
     stateObj.lastMasterUpdatedAt = Date.now();
-    writeFullPortalState_(stateObj, { force: true });
+    writeFullPortalState_(stateObj, { force: true, lockAlreadyHeld: true });
     return true;
   } finally {
     lock.releaseLock();
@@ -548,6 +654,48 @@ function buildPresensiWaMessage_(d) {
     "Materi/Catatan: " + (d.materi || "-");
 }
 
+function dispatchValidatedAnnouncement_(payload,message) {
+ var props=PropertiesService.getScriptProperties();
+ if(String(props.getProperty("WA_TEST_MODE")||"true").toLowerCase()!=="false") return {ok:false,blocked:true,error:"Mode uji aktif: siaran diblokir; hanya uji Wakur diizinkan."};
+ var ann=payload.announcement||{}, annId=String(ann.id||"").trim();
+ if(!annId) return {ok:false,blocked:true,error:"ID pengumuman wajib ada."};
+ var lock=LockService.getScriptLock(); lock.waitLock(20000);
+ try {
+  var state=readFullPortalState_()||{}, list=Array.isArray(state.pengumumanList)?state.pengumumanList:[], canonical=null;
+  for(var i=0;i<list.length;i++) if(String(list[i]&&list[i].id||"")===annId){canonical=list[i];break;}
+  if(!canonical) return {ok:false,blocked:true,error:"Pengumuman tidak ditemukan di server atau sudah dihapus."};
+  var status=String(canonical.status||"").toUpperCase();
+  if(canonical.deletedAt||canonical.cancelledAt||canonical.dibatalkan||["DIHAPUS","DIBATALKAN","KEDALUWARSA"].indexOf(status)!==-1) return {ok:false,blocked:true,error:"Pengumuman dihapus, dibatalkan, atau kedaluwarsa."};
+  var date=String(canonical.tanggalTarget||"").trim(), time=String(canonical.jamKirim||"07:30").trim();
+  var now=new Date(), today=Utilities.formatDate(now,"Asia/Jakarta","yyyy-MM-dd"), hm=Utilities.formatDate(now,"Asia/Jakarta","HH:mm");
+  if(!date||date!==today||hm<time) return {ok:false,blocked:true,error:date&&date<today?"Pengumuman kedaluwarsa; pengiriman susulan ditolak.":"Belum memasuki jadwal pengiriman."};
+  if(String(canonical.pesan||"").trim()!==message) return {ok:false,blocked:true,error:"Isi pesan tidak cocok dengan data server."};
+  var allowed={}; (state.guruList||[]).concat(state.tendikList||[]).forEach(function(p){var n=normalizeWa_(p&&(p.noWa||p.wa));if(n)allowed[n]=true;});
+  var requested=collectTargets_(payload.waGuruList||(payload.recipients||[]).map(function(r){return r&&(r.noWa||r.wa);}));
+  if(!requested.length) return {ok:false,blocked:true,error:"Penerima kosong."};
+  for(var j=0;j<requested.length;j++) if(!allowed[requested[j]]) return {ok:false,blocked:true,error:"Penerima tidak terdaftar pada data PTK server."};
+  var results=[]; requested.forEach(function(n){
+   var claim=claimAnnouncementRecipient_(annId,n);
+   if(!claim.claimed){results.push({recipient:n,skipped:true,reason:claim.status});return;}
+   var send=sendFonnteBatch_([n],message,"","ANN_"+annId+"_"+n), ok=Number(send.sent||0)===1;
+   finishAnnouncementRecipient_(annId,n,ok?"SENT":"UNKNOWN",JSON.stringify(send));
+   results.push({recipient:n,status:ok?"SENT":"UNKNOWN",result:send});
+  });
+  return {ok:true,action:"dispatch_wa",announcementId:annId,results:results,groupsBlocked:true};
+ } finally {lock.releaseLock();}
+}
+function claimAnnouncementRecipient_(id,number){
+ var sh=getOrCreateSheet_(getTargetSpreadsheet_(),SHEET_WA_LEDGER);
+ if(sh.getLastRow()===0) sh.appendRow(["KEY","ANNOUNCEMENT_ID","RECIPIENT","STATUS","UPDATED_AT","DETAIL"]);
+ var key=id+"|"+number, rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,6).getValues():[];
+ for(var i=0;i<rows.length;i++) if(String(rows[i][0])===key) return {claimed:false,status:String(rows[i][3]||"EXISTS")};
+ sh.appendRow([key,id,number,"CLAIMED",new Date(),"Claimed before provider call"]); return {claimed:true,status:"CLAIMED"};
+}
+function finishAnnouncementRecipient_(id,number,status,detail){
+ var sh=getOrCreateSheet_(getTargetSpreadsheet_(),SHEET_WA_LEDGER), key=id+"|"+number;
+ var rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,6).getValues():[];
+ for(var i=0;i<rows.length;i++) if(String(rows[i][0])===key){sh.getRange(i+2,4,1,3).setValues([[status,new Date(),String(detail||"").slice(0,1000)]]);return;}
+}
 function sendFonnteBatch_(targets, message, customToken, dedupPrefix) {
   var token = String(customToken || PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN") || FONNTE_TOKEN_DEFAULT || "").trim();
   if (!token || !message || !targets.length) return { sent: 0, targets: targets };
@@ -591,6 +739,80 @@ function sendFonnteBatch_(targets, message, customToken, dedupPrefix) {
   });
 
   return { sent: sentCount, skippedDup: skippedDup, total: targets.length };
+}
+
+/**
+ * Mem-parsing ID grup Fonnte tanpa mengubah akhiran @g.us.
+ * Hanya ID grup yang valid dan tidak duplikat yang diteruskan.
+ */
+function parseGroupIds_(raw) {
+  var values = Array.isArray(raw) ? raw : [raw];
+  var seen = {};
+  var out = [];
+  values.forEach(function (value) {
+    String(value || "").split(/[;,\n]/).forEach(function (part) {
+      var id = String(part || "").trim();
+      if (/^[0-9]+-[0-9]+@g\.us$/i.test(id) || /^[0-9]+@g\.us$/i.test(id)) {
+        id = id.toLowerCase();
+        if (!seen[id]) { seen[id] = true; out.push(id); }
+      }
+    });
+  });
+  return out;
+}
+
+/**
+ * Mengirim pesan ke grup melalui endpoint Fonnte yang sama.
+ * Berbeda dari nomor pribadi, ID grup dipertahankan utuh (termasuk @g.us).
+ */
+function sendFonnteGroupBatch_(groupIds, message, customToken, dedupPrefix) {
+  var token = String(PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN") || customToken || FONNTE_TOKEN_DEFAULT || "").trim();
+  var ids = parseGroupIds_(groupIds || []);
+  if (!token) return { sent: 0, total: ids.length, error: "FONNTE_TOKEN belum diatur di Script Properties." , results: [] };
+  if (!String(message || "").trim()) return { sent: 0, total: ids.length, error: "Pesan kosong.", results: [] };
+  if (!ids.length) return { sent: 0, total: 0, results: [] };
+
+  var ss = getTargetSpreadsheet_();
+  var shLog = getOrCreateSheet_(ss, SHEET_LOG_WA);
+  if (shLog.getLastRow() === 0) shLog.appendRow(["WAKTU", "TUJUAN", "STATUS_HTTP", "RESPONS"]);
+  var cache = CacheService.getScriptCache();
+  var sent = 0;
+  var skippedDup = 0;
+  var results = [];
+
+  ids.forEach(function (groupId, index) {
+    var cacheKey = "WAG_" + groupId + "_" + String(dedupPrefix || message.slice(0, 40)).replace(/[^a-zA-Z0-9]/g, "").slice(0, 40);
+    if (cache.get(cacheKey)) {
+      skippedDup++;
+      results.push({ target: groupId, status: "SKIPPED_DUPLICATE" });
+      return;
+    }
+    cache.put(cacheKey, "1", 30);
+    try {
+      if (index > 0) Utilities.sleep(350);
+      var response = UrlFetchApp.fetch("https://api.fonnte.com/send", {
+        method: "post",
+        headers: { "Authorization": token },
+        payload: { target: groupId, message: String(message), countryCode: "62" },
+        muteHttpExceptions: true
+      });
+      var code = response.getResponseCode();
+      var body = response.getContentText();
+      var ok = code >= 200 && code < 300;
+      // Fonnte juga dapat mengembalikan status gagal dalam body meskipun HTTP 200.
+      try {
+        var parsed = JSON.parse(body);
+        if (parsed && parsed.status === false) ok = false;
+      } catch (ignoreJson) {}
+      shLog.appendRow([Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"), "GROUP:" + groupId, code, body.slice(0, 500)]);
+      if (ok) sent++;
+      results.push({ target: groupId, status: ok ? "HTTP_ACCEPTED" : "FAILED", http: code, response: body.slice(0, 300) });
+    } catch (error) {
+      shLog.appendRow([Utilities.formatDate(new Date(), "Asia/Jakarta", "yyyy-MM-dd HH:mm:ss"), "GROUP:" + groupId, "ERR", String(error).slice(0, 500)]);
+      results.push({ target: groupId, status: "ERROR", error: String(error) });
+    }
+  });
+  return { sent: sent, total: ids.length, skippedDup: skippedDup, results: results };
 }
 
 function collectTargets_(rawArr) {
