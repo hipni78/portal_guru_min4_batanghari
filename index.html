@@ -1301,12 +1301,19 @@
             desc: "Pengingat waktu masuk pelajaran, istirahat, dan pulang MIN 4 Batang Hari"
           };
           showToast("🔔 Menguji speaker Android: " + sampleEv.title, "info");
-          if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
-            window.AndroidBell.testNow();
+          if (window.AndroidBell && typeof window.AndroidBell.testEvent === "function") {
+            window.AndroidBell.testEvent(
+              sampleEv.id || "MASUK",
+              sampleEv.title || "Tes Pengingat MIN4",
+              (sampleEv.desc || "Uji nada bel dan narasi") + " Pukul " + sampleEv.timeStr + " WIB."
+            );
           } else {
-            showToast("Jembatan audio Android tidak tersedia. Periksa instalasi APK DEV.", "error");
+            if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
+              window.AndroidBell.testNow();
+            } else {
+              playReminderChimeAndVoice(sampleEv.title + " pukul " + sampleEv.timeStr + " WIB.");
+            }
           }
-          playReminderChimeAndVoice(sampleEv.title + " pukul " + sampleEv.timeStr + " WIB.");
           return;
         }
 
@@ -1315,6 +1322,10 @@
         if (!evList.length) return;
 
         if (state.pengingatWaktu.enabled === false) return;
+        // Pada APK Android, AlarmManager native menjadi satu-satunya pemutar
+        // bel dan narasi. Hindari suara kedua dari timer WebView.
+        if (window.AndroidBell && typeof window.AndroidBell.platform === "function"
+            && window.AndroidBell.platform() === "android-native-alarm") return;
         var nowHm = getNowHHMM();
         for (var i = 0; i < evList.length; i++) {
           var ev = evList[i];
@@ -1355,7 +1366,9 @@
               if (at <= Date.now()) return;
               items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
                 title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
-                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)"});
+                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)",
+                soundEnabled:state.pengingatWaktu.soundEnabled !== false,
+                voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
             });
           }
           var signature = items.map(function(x){return x.id+"@"+x.at;}).join("|");
