@@ -1347,7 +1347,7 @@
         showToast("Uji otomatis selesai. Tes latar belakang, layar terkunci, restart, volume, dan baterai perlu verifikasi langsung pada HP.","success");
       }
       document.addEventListener("click",function(ev){
-        var t=ev.target&&ev.target.closest?ev.target.closest("[data-audio-test],[data-audio-test-all],[data-audio-export],[data-audio-manual],[data-audio-event],[data-audio-native],[data-action='buka-lab-audio']"):null;
+        var t=ev.target&&ev.target.closest?ev.target.closest("[data-pengingat-tes-event],[data-audio-test],[data-audio-test-all],[data-audio-export],[data-audio-manual],[data-audio-event],[data-audio-native],[data-action='buka-lab-audio']"):null;
         if(!t)return;
         if(t.hasAttribute("data-pengingat-tes-event")){
           var testId=t.getAttribute("data-pengingat-tes-event")||"MASUK";
