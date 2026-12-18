@@ -11,8 +11,8 @@ android {
         applicationId "com.min4batanghari.portal.dev"
         minSdk 21
         targetSdk 34
-        versionCode 14959
-        versionName "14.9.59-DEV"
+        versionCode 14960
+        versionName "14.9.60-DEV"
     }
 
     buildTypes {
