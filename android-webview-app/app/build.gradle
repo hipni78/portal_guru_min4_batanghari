@@ -15,11 +15,19 @@ android {
         versionName "14.9.63-DEV"
     }
 
+    signingConfigs {
+        min4DevRelease {
+            storeFile file("min4-dev-release.jks")
+            storePassword System.getenv("MIN4_DEV_STORE_PASSWORD") ?: ""
+            keyAlias System.getenv("MIN4_DEV_KEY_ALIAS") ?: "min4portaldev"
+            keyPassword System.getenv("MIN4_DEV_KEY_PASSWORD") ?: ""
+        }
+    }
+
     buildTypes {
         release {
-            // Varian Release, bukan assembleDebug. Penandatanganan sementara
-            // memakai debug keystore bawaan Gradle agar APK dapat dipasang.
-            signingConfig signingConfigs.debug
+            // Kunci permanen DEV. Build gagal jika workflow tidak memasang keystore/secret.
+            signingConfig signingConfigs.min4DevRelease
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
