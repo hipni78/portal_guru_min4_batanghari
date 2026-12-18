@@ -38,14 +38,19 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         final boolean soundEnabled = intent == null || intent.getBooleanExtra("soundEnabled", true);
         final boolean voiceEnabled = intent == null || intent.getBooleanExtra("voiceEnabled", true);
 
-        final BroadcastReceiver.PendingResult pending = goAsync();
         showNotification(context, title, message, id);
-        Runnable speak = () -> {
-            if (voiceEnabled) speakNarration(context, title, message, id, pending);
-            else pending.finish();
-        };
-        if (soundEnabled) playNativeAlarmChime(id, speak);
-        else speak.run();
+        Intent audio = new Intent(context, BellAudioService.class);
+        audio.putExtra("title", title);
+        audio.putExtra("message", message);
+        audio.putExtra("id", id);
+        audio.putExtra("soundEnabled", soundEnabled);
+        audio.putExtra("voiceEnabled", voiceEnabled);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(audio);
+            else context.startService(audio);
+        } catch (RuntimeException ex) {
+            android.util.Log.e("MIN4Bell", "Tidak dapat memulai layanan audio", ex);
+        }
     }
 
     private static String valueOr(String value, String fallback) {
@@ -97,7 +102,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
     }
 
     // Pola nada khusus per jenis kegiatan; seluruhnya memakai STREAM_ALARM.
-    private int[][] nativeTonePattern(String rawId) {
+    static int[][] nativeTonePattern(String rawId) {
         String id = rawId == null ? "" : rawId.toUpperCase(Locale.ROOT);
         if (id.contains("YASIN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,380},{ToneGenerator.TONE_PROP_ACK,420},{ToneGenerator.TONE_PROP_BEEP2,620}};
         if (id.contains("UPACARA")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_PROMPT,650}};
@@ -139,7 +144,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         next[0].run();
     }
 
-    private String reminderKey(String rawId) {
+    static String reminderKey(String rawId) {
         String id = rawId == null ? "" : rawId.toUpperCase(Locale.ROOT);
         if (id.contains("YASIN")) return "YASINAN_BERSAMA";
         if (id.contains("UPACARA")) return "UPACARA_SENIN";
@@ -155,7 +160,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         return "MASUK";
     }
 
-    private String buildFullNarration(String id, String title, String message) {
+    static String buildFullNarration(String id, String title, String message) {
         String key = reminderKey(id);
         String script;
         switch (key) {
