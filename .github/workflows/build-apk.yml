@@ -3,7 +3,7 @@ name: Build Android APK - Portal Guru MIN 4
 
 on:
   push:
-    branches: ["main", "pengembangan-bel-otomatis-v1"]
+    branches: ["main", "pengembangan-bel-otomatis-v1", "integrasi-azan-audio-background-v14-9-59-dev"]
   workflow_dispatch:
 
 jobs:
