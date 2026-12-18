@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class BellAlarmReceiver extends BroadcastReceiver {
     // ID v2 membuat Android membentuk kanal baru, sehingga pengaturan suara lama
     // dari kanal v1 tidak terus dipakai.
-    private static final String CHANNEL_ID = "min4_school_bells_v3";
+    private static final String CHANNEL_ID = "min4_school_bells_v4";
 
     @Override public void onReceive(Context context, Intent intent) {
         final String title = valueOr(intent == null ? null : intent.getStringExtra("title"),
@@ -62,8 +62,12 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
                 "Bel dan Narasi MIN4", NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("Suara dan narasi jadwal kegiatan MIN 4 Batang Hari");
-            // Suara notifikasi senyap agar tidak bertumpuk dengan pola bel native.
-            channel.setSound(null, null);
+            // Kanal baru dengan suara alarm aktif sebagai lapisan bunyi cadangan.
+            AudioAttributes alarmAttributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+            channel.setSound(sound, alarmAttributes);
             channel.enableVibration(true);
             nm.createNotificationChannel(channel);
         }
@@ -80,6 +84,9 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(content);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            builder.setSound(sound);
+        }
         // STREAM_ALARM pada ToneGenerator menjadi satu-satunya sumber bunyi bel.
 
         try {
@@ -257,8 +264,11 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             });
 
             String narration = buildFullNarration(id, title, message);
+            android.os.Bundle speechParams = new android.os.Bundle();
+            speechParams.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
+            speechParams.putFloat(TextToSpeech.Engine.KEY_PARAM_PAN, 0.0f);
             int result = engine[0].speak(narration, TextToSpeech.QUEUE_FLUSH,
-                null, "MIN4_BELL_" + System.currentTimeMillis());
+                speechParams, "MIN4_BELL_" + System.currentTimeMillis());
             if (result == TextToSpeech.ERROR) {
                 android.util.Log.e("MIN4Bell", "TTS speak() mengembalikan ERROR");
                 engine[0].shutdown();
