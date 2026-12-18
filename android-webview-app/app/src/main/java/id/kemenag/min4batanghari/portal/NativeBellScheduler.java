@@ -39,6 +39,8 @@ public final class NativeBellScheduler {
                 intent.putExtra("id", id);
                 intent.putExtra("title", item.optString("title", "Pengingat MIN 4 Batang Hari"));
                 intent.putExtra("message", item.optString("message", "Waktunya kegiatan sekolah."));
+                intent.putExtra("soundEnabled", item.optBoolean("soundEnabled", true));
+                intent.putExtra("voiceEnabled", item.optBoolean("voiceEnabled", true));
                 int requestCode = id.hashCode();
                 PendingIntent pi = PendingIntent.getBroadcast(app, requestCode, intent,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
