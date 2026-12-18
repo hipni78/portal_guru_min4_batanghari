@@ -5150,7 +5150,7 @@
             nipKepala: "197002051999032005",
             waKepala: "6282283306780",
             waWaka: "6282227097005",
-            fonnteToken: "GQPsts7tSzGKxeF7vxGj",
+            fonnteToken: "",
             toleransiMenit: 10,
             tahunPelajaran: "2026/2027",
             semester: "Ganjil",
@@ -11785,7 +11785,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           waGuruList: waList,
           waKepala: normalizeWaNumber(state.settings && state.settings.waKepala),
           waWaka: normalizeWaNumber((state.settings && state.settings.waWaka) || "6282227097005"),
-          fonnteToken: String((state.settings && state.settings.fonnteToken) || "").trim()
+          fonnteToken: "",
         };
 
         if (validRecs.length > 0) {
