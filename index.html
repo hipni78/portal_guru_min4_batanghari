@@ -11363,6 +11363,20 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         var st = (state && state.settings) || {};
         var modeKey = st.kaldikStatus || "PASCA_SAS";
         var mode = KALDIK_MODE_MAP[modeKey] || KALDIK_MODE_MAP.PASCA_SAS;
+        // Awal Semester Genap mengikuti tanggal kalender yang sudah tersimpan.
+        // Tidak menunggu admin mengganti status manual dari Pasca-SAS Gasal.
+        if (st.kaldikGenapMulai && st.kaldikGenapSelesai
+            && dateIso >= st.kaldikGenapMulai && dateIso <= st.kaldikGenapSelesai) {
+          mode = KALDIK_MODE_MAP.KBM_AKTIF;
+        }
+        if (st.kaldikSatGenapMulai && st.kaldikSatGenapSelesai
+            && dateIso >= st.kaldikSatGenapMulai && dateIso <= st.kaldikSatGenapSelesai) {
+          mode = KALDIK_MODE_MAP.UJIAN_SAS;
+        }
+        if (st.kaldikSasGanjilMulai && st.kaldikSasGanjilSelesai
+            && dateIso >= st.kaldikSasGanjilMulai && dateIso <= st.kaldikSasGanjilSelesai) {
+          mode = KALDIK_MODE_MAP.UJIAN_SAS;
+        }
         var ranges = [
           [st.kaldikLiburMulai, st.kaldikLiburSelesai],
           [st.kaldikLiburGanjilMulai, st.kaldikLiburGanjilSelesai],
