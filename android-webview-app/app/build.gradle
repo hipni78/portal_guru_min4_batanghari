@@ -12,7 +12,7 @@ android {
         minSdk 21
         targetSdk 34
         versionCode 14957
-        versionName "14.9.56-DEV"
+        versionName "14.9.57-DEV"
     }
 
     buildTypes {
