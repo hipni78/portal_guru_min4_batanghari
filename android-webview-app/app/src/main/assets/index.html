@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.54-DEV • Audio Lengkap)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.50-DEV • Rilis Stabil & Aman)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -234,7 +234,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.54-DEV</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.50-DEV</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -1144,237 +1144,147 @@
         };
       }
 
-            // MIN4 AUDIO ENGINE v14.9.53-DEV — pola bel berbeda per jenis pengingat.
-      var __min4AudioCtx=null, __min4AudioBusy=false, __min4AudioLog=[], __min4CurrentUtterance=null;
-      function min4GetAudioContext(){
-        var AC=window.AudioContext||window.webkitAudioContext;
-        if(!AC) throw new Error("AudioContext tidak didukung");
-        if(!__min4AudioCtx||__min4AudioCtx.state==="closed") __min4AudioCtx=new AC();
-        return __min4AudioCtx;
-      }
-      var MIN4_REMINDER_AUDIO={
-        MASUK:{title:"Awal KBM / Masuk Sekolah",profile:"MASUK",text:"Perhatian, perhatian. Waktu masuk sekolah telah tiba. Kepada seluruh guru, tenaga kependidikan, dan peserta didik Madrasah Ibtidaiyah Negeri 4 Batang Hari, silakan bersiap mengikuti kegiatan madrasah dengan tertib. Bapak dan Ibu guru dimohon memastikan peserta didik berada di kelas masing-masing."},
-        KEGIATAN_KEAGAMAAN:{title:"Kegiatan Keagamaan Jumat",profile:"KEGIATAN_KEAGAMAAN",text:"Perhatian, perhatian. Kegiatan keagamaan hari Jumat dimulai. Seluruh peserta didik dipersilakan mengikuti kegiatan dengan tertib dan khusyuk. Bapak dan Ibu guru dimohon mendampingi peserta didik sesuai tugas masing-masing."},
-        YASINAN_BERSAMA:{title:"Yasinan Bersama",profile:"YASINAN_BERSAMA",text:"Perhatian, perhatian. Kegiatan Yasinan bersama keluarga besar Madrasah Ibtidaiyah Negeri 4 Batang Hari akan segera dimulai. Bapak dan Ibu guru, tenaga kependidikan, serta seluruh peserta didik dipersilakan mengambil tempat dan mengikuti pembacaan Surah Yasin bersama dengan tertib, khusyuk, dan penuh kekhidmatan."},
-        MULAI_KBM:{title:"KBM Dimulai",profile:"MULAI_KBM",text:"Perhatian, perhatian. Kegiatan belajar mengajar dimulai. Bapak dan Ibu guru serta seluruh peserta didik dipersilakan melaksanakan pembelajaran dengan tertib. Mari mengikuti kegiatan pembelajaran dengan sungguh-sungguh dan penuh semangat."},
-        PERGANTIAN_JAM:{title:"Pergantian Jam Pelajaran",profile:"PERGANTIAN_JAM",text:"Perhatian, perhatian. Waktu pergantian jam pelajaran. Bapak dan Ibu guru serta peserta didik dimohon bersiap untuk mengikuti pelajaran berikutnya dengan tertib. Guru yang akan mengajar pada jam berikutnya dipersilakan menuju kelas sesuai jadwal."},
-        ISTIRAHAT_1:{title:"Istirahat Pertama",profile:"ISTIRAHAT_1",text:"Perhatian, perhatian. Waktu istirahat telah tiba. Silakan beristirahat dengan tertib, menjaga kebersihan, dan kembali ke kelas tepat waktu. Peserta didik dimohon menjaga keselamatan dan ketertiban selama waktu istirahat."},
-        SELESAI_ISTIRAHAT_1:{title:"Istirahat Pertama Berakhir",profile:"SELESAI_ISTIRAHAT_1",text:"Perhatian, perhatian. Waktu istirahat telah berakhir. Seluruh peserta didik dimohon kembali ke kelas untuk melanjutkan kegiatan pembelajaran. Bapak dan Ibu guru dipersilakan melanjutkan pembelajaran sesuai jadwal."},
-        ISTIRAHAT_2_ISOMA:{title:"Istirahat Kedua sekaligus ISOMA",profile:"ISTIRAHAT_2_ISOMA",text:"Perhatian, perhatian. Waktu istirahat kedua sekaligus ISOMA telah tiba. Silakan melaksanakan istirahat, makan, dan ibadah dengan tertib. Mari menjaga kebersihan serta ketenangan lingkungan madrasah."},
-        SELESAI_ISOMA:{title:"Istirahat Kedua / ISOMA Berakhir",profile:"SELESAI_ISOMA",text:"Perhatian, perhatian. Waktu istirahat dan ISOMA telah berakhir. Seluruh peserta didik dimohon kembali ke kelas dan bersiap melanjutkan pembelajaran. Bapak dan Ibu guru dipersilakan melanjutkan kegiatan sesuai jadwal."},
-        BERAKHIR:{title:"Kegiatan Pembelajaran Berakhir",profile:"BERAKHIR",text:"Perhatian, perhatian. Kegiatan pembelajaran hari ini telah berakhir. Bapak dan Ibu guru dimohon menutup pembelajaran dengan tertib dan memastikan peserta didik menerima arahan untuk kegiatan berikutnya. Terima kasih atas kerja sama seluruh warga madrasah."},
-        UPACARA_SENIN:{title:"Upacara Bendera Hari Senin",profile:"UPACARA_SENIN",text:"Perhatian, perhatian. Hari ini adalah hari Senin. Seluruh peserta didik, guru, dan tenaga kependidikan dimohon bersiap mengikuti upacara bendera dengan tertib dan khidmat. Peserta upacara dipersilakan menuju lapangan dan menempati barisan masing-masing. Petugas upacara dimohon mempersiapkan diri."},
-        PULANG:{title:"Waktu Pulang Sekolah",profile:"PULANG",text:"Perhatian, perhatian. Kegiatan pembelajaran hari ini telah selesai. Seluruh peserta didik dipersilakan pulang dengan tertib. Pastikan kelas tetap bersih dan rapi, berhati-hatilah di perjalanan, dan sampai bertemu kembali. Madrasah Ibtidaiyah Negeri 4 Batang Hari mengucapkan terima kasih."}
-      };
-      function min4EventKey(ev){
-        var raw=String(ev&&(ev.id||ev.title)||"MASUK").toUpperCase();
-        if(raw.indexOf("YASIN")>=0)return "YASINAN_BERSAMA";
-        if(raw.indexOf("UPACARA")>=0)return "UPACARA_SENIN";
-        if(raw.indexOf("KEGIATAN_KEAGAMAAN")>=0)return "KEGIATAN_KEAGAMAAN";
-        if(raw.indexOf("PERGANTIAN")>=0||raw.indexOf("TRANSISI")>=0)return "PERGANTIAN_JAM";
-        if(raw.indexOf("SELESAI_ISOMA")>=0||raw.indexOf("ISOMA BERAKHIR")>=0)return "SELESAI_ISOMA";
-        if(raw.indexOf("ISTIRAHAT_2")>=0||raw.indexOf("ISOMA")>=0)return "ISTIRAHAT_2_ISOMA";
-        if(raw.indexOf("SELESAI_ISTIRAHAT")>=0||raw.indexOf("ISTIRAHAT PERTAMA BERAKHIR")>=0)return "SELESAI_ISTIRAHAT_1";
-        if(raw.indexOf("ISTIRAHAT_1")>=0||raw.indexOf("ISTIRAHAT PERTAMA")>=0||raw.indexOf("WAKTU ISTIRAHAT")>=0)return "ISTIRAHAT_1";
-        if(raw.indexOf("MULAI_KBM")>=0||raw.indexOf("MULAI KBM")>=0)return "MULAI_KBM";
-        if(raw.indexOf("PULANG")>=0)return "PULANG";
-        if(raw.indexOf("BERAKHIR")>=0||raw.indexOf("SELESAI")>=0)return "BERAKHIR";
-        if(raw.indexOf("MASUK")>=0)return "MASUK";
-        return "MULAI_KBM";
-      }
-      function buildReminderNarration(ev){
-        var key=min4EventKey(ev), item=MIN4_REMINDER_AUDIO[key]||MIN4_REMINDER_AUDIO.MASUK;
-        var time=ev&&ev.timeStr?String(ev.timeStr):"";
-        var day=ev&&ev.dayName?String(ev.dayName):"";
-        return item.text+(time?" Waktu kegiatan pukul "+time+" WIB.":"")+(day?" Hari "+day+".":"");
-      }
-      function min4TonePattern(key){
-        var P={
-          MASUK:[[784,.34],[988,.38],[1175,.62]],
-          KEGIATAN_KEAGAMAAN:[[659,.42],[784,.42],[988,.68]],
-          YASINAN_BERSAMA:[[659,.38],[784,.38],[988,.62]],
-          MULAI_KBM:[[988,.30],[988,.30],[1175,.58]],
-          PERGANTIAN_JAM:[[880,.24],[1047,.24],[880,.24]],
-          ISTIRAHAT_1:[[1047,.28],[880,.28],[784,.48]],
-          SELESAI_ISTIRAHAT_1:[[784,.25],[988,.25],[1175,.48]],
-          ISTIRAHAT_2_ISOMA:[[740,.32],[880,.32],[988,.56]],
-          SELESAI_ISOMA:[[988,.26],[880,.26],[784,.26],[988,.48]],
-          BERAKHIR:[[1175,.30],[988,.30],[880,.30],[784,.56]],
-          UPACARA_SENIN:[[784,.24],[988,.24],[1175,.24],[1568,.24],[1175,.62]],
-          PULANG:[[784,.38],[988,.38],[1175,.38],[1568,.78]]
-        };
-        return P[key]||P.MASUK;
-      }
-      function min4PlayBell(duration,key){
-        duration=Math.max(.8,Math.min(5,Number(duration)||2.8));
-        return new Promise(function(resolve,reject){
-          try{
-            var ctx=min4GetAudioContext(),start=ctx.currentTime+.05,end=start+duration,notes=min4TonePattern(key),sum=notes.reduce(function(a,n){return a+n[1]+.12;},0);
-            for(var cycle=0;cycle<Math.ceil(duration/sum);cycle++){
-              var cursor=start+cycle*sum;
-              notes.forEach(function(n){
-                if(cursor>=end)return;
-                var len=Math.min(n[1],Math.max(.04,end-cursor));
-                [1,2].forEach(function(mult,hi){
-                  var osc=ctx.createOscillator(),gain=ctx.createGain();
-                  osc.type=hi?"sine":"triangle";osc.frequency.setValueAtTime(n[0]*mult,cursor);
-                  gain.gain.setValueAtTime(.0001,cursor);gain.gain.exponentialRampToValueAtTime(hi?.055:.17,cursor+.025);
-                  gain.gain.exponentialRampToValueAtTime(.0001,cursor+len);osc.connect(gain);gain.connect(ctx.destination);
-                  osc.start(cursor);osc.stop(cursor+len+.025);
-                });
-                cursor+=n[1]+.12;
-              });
-            }
-            window.setTimeout(function(){resolve({duration:duration,key:key});},duration*1000+180);
-          }catch(e){reject(e);}
-        });
-      }
-      function min4Speak(textToSpeak){
-        return new Promise(function(resolve,reject){
-          try{
-            if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined"){reject(new Error("Mesin TTS tidak tersedia"));return;}
-            var clean=String(textToSpeak||"").trim();if(!clean){reject(new Error("Narasi kosong"));return;}
-            window.speechSynthesis.cancel();
-            var u=new SpeechSynthesisUtterance(clean);__min4CurrentUtterance=u;u.lang="id-ID";u.volume=1;u.rate=.91;u.pitch=1;
-            var voices=window.speechSynthesis.getVoices?window.speechSynthesis.getVoices():[];
-            var v=voices.find(function(x){return /^id(-|_|$)/i.test(x.lang||"");});if(v)u.voice=v;
-            var settled=false,timeout=window.setTimeout(function(){if(!settled){settled=true;__min4CurrentUtterance=null;reject(new Error("TTS tidak menyelesaikan narasi dalam batas waktu"));}},90000);
-            u.onend=function(){if(settled)return;settled=true;clearTimeout(timeout);__min4CurrentUtterance=null;resolve({voice:v?v.name:"suara bawaan",chars:clean.length});};
-            u.onerror=function(e){if(settled)return;settled=true;clearTimeout(timeout);__min4CurrentUtterance=null;reject(new Error("TTS: "+((e&&e.error)||"gagal memutar")));};
-            window.speechSynthesis.speak(u);
-            window.setTimeout(function(){if(window.speechSynthesis&&window.speechSynthesis.paused)window.speechSynthesis.resume();},300);
-          }catch(e){reject(e);}
-        });
-      }
-      async function playReminderChimeAndVoice(spokenText,eventInfo){
-        if(!state||!state.pengingatWaktu||__min4AudioBusy)return;
-        __min4AudioBusy=true;
-        try{
-          if(state.pengingatWaktu.soundEnabled!==false)await min4PlayBell(2.8,min4EventKey(eventInfo));
-          if(state.pengingatWaktu.voiceEnabled!==false&&spokenText){await new Promise(function(r){setTimeout(r,450);});await min4Speak(spokenText);}
-        }catch(e){console.warn("MIN4 audio reminder",e);try{showToast("Audio pengingat: "+(e.message||e),"warn");}catch(_){}}
-        finally{__min4AudioBusy=false;}
-      }
-      function min4LogAudio(name,status,detail){
-        __min4AudioLog.push({waktu:new Date().toLocaleString("id-ID"),tes:name,status:status,detail:detail||""});
-        var out=document.getElementById("min4AudioTestLog");
-        if(out)out.innerHTML=__min4AudioLog.slice(-18).reverse().map(function(x){
-          var c=x.status==="BERHASIL"?"text-emerald-700":x.status==="GAGAL"?"text-rose-700":"text-amber-700";
-          return '<div class="border-b border-slate-100 py-1.5 text-[11px] flex justify-between gap-2"><span><b>'+esc(x.tes)+'</b><br><span class="text-slate-500">'+esc(x.detail)+'</span></span><b class="'+c+'">'+esc(x.status)+'</b></div>';
-        }).join("");
-      }
-      async function runMin4EventAudioTest(key){
-        var item=MIN4_REMINDER_AUDIO[key];if(!item)return;
-        if(__min4AudioBusy){min4LogAudio(item.title,"TIDAK DIDUKUNG","Audio lain masih berjalan.");return;}
-        __min4AudioBusy=true;var t=Date.now();
-        try{await min4PlayBell(2.8,item.profile);await new Promise(function(r){setTimeout(r,450);});await min4Speak(item.text);
-          min4LogAudio(item.title,"BERHASIL","Nada khusus "+item.profile+" dan narasi lengkap selesai. Durasi "+((Date.now()-t)/1000).toFixed(1)+" detik.");}
-        catch(e){min4LogAudio(item.title,"GAGAL",e.message||String(e));}
-        finally{__min4AudioBusy=false;}
-      }
-      function runMin4NativeEventAudioTest(key){
-        var item=MIN4_REMINDER_AUDIO[key];if(!item)return;
-        if(!window.AndroidBell||typeof window.AndroidBell.testEvent!=="function"){
-          min4LogAudio("Native Android: "+item.title,"TIDAK DIDUKUNG","Jembatan native tidak ditemukan pada APK ini.");return;
-        }
-        try{window.AndroidBell.testEvent(key,item.title,"Tes native audio untuk "+item.title+".");min4LogAudio("Native Android: "+item.title,"BERHASIL","Perintah dikirim ke ToneGenerator STREAM_ALARM dan Android TextToSpeech. Dengarkan hasilnya langsung pada HP.");}
-        catch(e){min4LogAudio("Native Android: "+item.title,"GAGAL",e.message||String(e));}
-      }
-      async function runMin4AudioTest(id){
-        var labels={"bell-short":"Bel pendek 1 detik","bell-medium":"Bel sedang 3 detik","bell-long":"Bel panjang 5 detik","bell-repeat":"Bel berulang 3 kali","tts-short":"Narasi pendek","tts-medium":"Narasi sedang","tts-full":"Narasi lengkap","bell-then-tts":"Bel lalu narasi","tts-then-bell":"Narasi lalu bel","queue":"Antrean 3 narasi","diagnostic":"Diagnostik perangkat","stop":"Hentikan audio"};
-        var label=labels[id]||id,t=Date.now();
-        try{
-          if(id==="stop"){
-            if(window.speechSynthesis)window.speechSynthesis.cancel();
-            if(__min4AudioCtx&&__min4AudioCtx.state==="running")await __min4AudioCtx.suspend();
-            __min4AudioBusy=false;min4LogAudio(label,"BERHASIL","Perintah berhenti dikirim.");return;
-          } else if(id==="diagnostic"){
-            var ac=!!(window.AudioContext||window.webkitAudioContext),tts=!!window.speechSynthesis,vs=tts?window.speechSynthesis.getVoices():[],idv=vs.filter(function(v){return /^id(-|_|$)/i.test(v.lang||"");});
-            var notif=("Notification"in window)?Notification.permission:"API tidak tersedia";
-            min4LogAudio(label,ac&&tts?"BERHASIL":"GAGAL","AudioContext="+ac+"; TTS="+tts+"; suara Indonesia="+idv.length+"; AndroidBell="+(window.AndroidBell?"ada":"tidak ada")+"; izin notifikasi="+notif+"; tab="+document.visibilityState+". Volume fisik, layar terkunci, dan optimasi baterai perlu dicek pada HP.");return;
-          } else if(id==="bell-then-tts"){
-            await min4PlayBell(2.8,"MASUK");await new Promise(function(r){setTimeout(r,450);});await min4Speak(MIN4_REMINDER_AUDIO.MASUK.text);
-          } else if(id==="tts-then-bell"){
-            await min4Speak("Ini adalah uji narasi terlebih dahulu. Setelah pengumuman selesai, nada bel akan dibunyikan.");await min4PlayBell(2.8,"MASUK");
-          } else if(id==="queue"){
-            await min4Speak(MIN4_REMINDER_AUDIO.MASUK.text);await min4Speak(MIN4_REMINDER_AUDIO.ISTIRAHAT_1.text);await min4Speak(MIN4_REMINDER_AUDIO.MULAI_KBM.text);
-          } else if(id.indexOf("bell-")===0){
-            var d=id==="bell-short"?1:id==="bell-medium"?3:id==="bell-long"?5:1.6,n=id==="bell-repeat"?3:1;
-            for(var bi=0;bi<n;bi++){await min4PlayBell(d,"MASUK");if(bi<n-1)await new Promise(function(r){setTimeout(r,450);});}
-          } else if(id.indexOf("tts-")===0){
-            var txt=id==="tts-short"?"Perhatian. Waktunya kegiatan belajar mengajar.":id==="tts-medium"?"Perhatian kepada Bapak dan Ibu guru. Kegiatan belajar mengajar akan segera dimulai. Mohon bersiap menuju kelas masing-masing.":MIN4_REMINDER_AUDIO.MASUK.text;
-            await min4Speak(txt);
-          }
-          min4LogAudio(label,"BERHASIL","Selesai dalam "+((Date.now()-t)/1000).toFixed(1)+" detik. Dengarkan langsung untuk memastikan suara terdengar utuh.");
-        }catch(e){min4LogAudio(label,"GAGAL",e.message||String(e));}
-      }
-      function recordMin4ManualTest(id){
-        var guide={
-          background:"Tekan Home dan tunggu jadwal alarm nyata; pastikan bel dan narasi tetap berjalan.",
-          locked:"Kunci layar ketika jadwal pengingat berikutnya tiba; periksa bunyi, narasi, dan notifikasi.",
-          schedule:"Cocokkan waktu Android dengan jadwal madrasah; jangan mengubah jam resmi hanya untuk tes.",
-          reboot:"Mulai ulang HP; pastikan alarm tersimpan kembali setelah boot.",
-          volume:"Periksa volume Alarm dan Media, mode Jangan Ganggu, dan kanal Bel dan Narasi MIN4.",
-          battery:"Periksa izin notifikasi, alarm presisi, aktivitas latar belakang, dan optimasi baterai."
-        };
-        min4LogAudio(id,"TIDAK DIDUKUNG",guide[id]||"Perlu verifikasi langsung pada perangkat Android.");
-      }
-      function exportMin4AudioTestLog(){
-        var rows=[["Waktu","Tes","Status","Keterangan"]].concat(__min4AudioLog.map(function(x){return [x.waktu,x.tes,x.status,x.detail];}));
-        var csv=rows.map(function(r){return r.map(function(v){return '"'+String(v||"").replace(/"/g,'""')+'"';}).join(",");}).join("\r\n");
-        var blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-        a.href=url;a.download="Laporan_Uji_Audio_MIN4_v14.9.53-DEV.csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-      }
-      function openMin4AudioLab(){
-        var keys=["MASUK","KEGIATAN_KEAGAMAAN","YASINAN_BERSAMA","MULAI_KBM","PERGANTIAN_JAM","ISTIRAHAT_1","SELESAI_ISTIRAHAT_1","ISTIRAHAT_2_ISOMA","SELESAI_ISOMA","BERAKHIR","UPACARA_SENIN","PULANG"];
-        var labels=["Awal KBM / Masuk","Kegiatan Keagamaan Jumat","Yasinan Bersama","KBM Dimulai","Pergantian Jam","Istirahat Pertama","Istirahat Pertama Berakhir","Istirahat Kedua / ISOMA","ISOMA Berakhir","Pembelajaran Berakhir","Upacara Senin","Pulang Sekolah"];
-        var html='<div class="space-y-3 text-xs"><div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3"><b>Laboratorium Uji Audio MIN4 v14.9.53-DEV</b><p class="mt-1">Setiap jenis pengingat memiliki pola nada dan narasi lengkap tersendiri. Jalankan satu per satu atau gunakan Uji Semua.</p></div>'+
-        '<div class="space-y-2"><b>A. Nada bel</b><div class="grid grid-cols-2 gap-2"><button data-audio-test="bell-short" class="p-2 rounded-xl bg-amber-100">Bel 1 detik</button><button data-audio-test="bell-medium" class="p-2 rounded-xl bg-amber-100">Bel 3 detik</button><button data-audio-test="bell-long" class="p-2 rounded-xl bg-amber-100">Bel 5 detik</button><button data-audio-test="bell-repeat" class="p-2 rounded-xl bg-amber-100">Bel ulang 3 kali</button></div></div>'+
-        '<div class="space-y-2"><b>B. Narasi pendek, sedang, lengkap</b><div class="grid grid-cols-1 gap-2"><button data-audio-test="tts-short" class="p-2 rounded-xl bg-sky-100">Narasi pendek</button><button data-audio-test="tts-medium" class="p-2 rounded-xl bg-sky-100">Narasi sedang</button><button data-audio-test="tts-full" class="p-2 rounded-xl bg-sky-100">Narasi lengkap</button></div></div>'+
-        '<div class="space-y-2"><b>C. Setiap jenis pengingat — uji WebView dan native Android</b>';
-        keys.forEach(function(k,i){html+='<div class="rounded-xl border border-slate-200 p-2"><b>'+labels[i]+'</b><div class="grid grid-cols-2 gap-2 mt-2"><button data-audio-event="'+k+'" class="p-2 rounded-lg bg-violet-100">Tes nada + narasi</button><button data-audio-native="'+k+'" class="p-2 rounded-lg bg-emerald-100">Tes native Android</button></div></div>';});
-        html+='</div><div class="space-y-2"><b>D. Kombinasi, antrean, dan kontrol</b><div class="grid grid-cols-2 gap-2"><button data-audio-test="bell-then-tts" class="p-2 rounded-xl bg-violet-100">Bel → Narasi</button><button data-audio-test="tts-then-bell" class="p-2 rounded-xl bg-violet-100">Narasi → Bel</button><button data-audio-test="queue" class="p-2 rounded-xl bg-violet-100">Antrean 3 narasi</button><button data-audio-test="stop" class="p-2 rounded-xl bg-rose-100">Hentikan audio</button><button data-audio-test="diagnostic" class="p-2 rounded-xl bg-slate-200 col-span-2">Diagnostik perangkat</button></div></div>'+
-        '<div class="space-y-2"><b>E. Tes Android yang perlu pemeriksaan langsung</b><div class="grid grid-cols-2 gap-2"><button data-audio-manual="background" class="p-2 rounded-xl bg-slate-100">Latar belakang</button><button data-audio-manual="locked" class="p-2 rounded-xl bg-slate-100">Layar terkunci</button><button data-audio-manual="schedule" class="p-2 rounded-xl bg-slate-100">Jadwal otomatis</button><button data-audio-manual="reboot" class="p-2 rounded-xl bg-slate-100">Setelah restart</button><button data-audio-manual="volume" class="p-2 rounded-xl bg-slate-100">Volume / DND</button><button data-audio-manual="battery" class="p-2 rounded-xl bg-slate-100">Izin / baterai</button></div></div>'+
-        '<div class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="grid grid-cols-2 gap-2"><button data-audio-test-all="1" class="p-2 rounded-xl bg-emerald-800 text-white font-bold">UJI SEMUA</button><button data-audio-export="1" class="p-2 rounded-xl bg-slate-800 text-white font-bold">Ekspor CSV</button></div><div id="min4AudioTestLog" class="max-h-56 overflow-y-auto">Belum ada hasil pengujian.</div></div></div>';
-        openSubModal("Laboratorium Uji Audio MIN4","v14.9.53-DEV • Semua Nada & Narasi",html);
-      }
-      async function runAllMin4AudioTests(){
-        var ids=["bell-short","bell-medium","bell-long","bell-repeat","tts-short","tts-medium","tts-full","bell-then-tts","tts-then-bell","queue","diagnostic"];
-        for(var i=0;i<ids.length;i++)await runMin4AudioTest(ids[i]);
-        var keys=["MASUK","KEGIATAN_KEAGAMAAN","YASINAN_BERSAMA","MULAI_KBM","PERGANTIAN_JAM","ISTIRAHAT_1","SELESAI_ISTIRAHAT_1","ISTIRAHAT_2_ISOMA","SELESAI_ISOMA","BERAKHIR","UPACARA_SENIN","PULANG"];
-        for(var j=0;j<keys.length;j++)await runMin4EventAudioTest(keys[j]);
-        ["background","locked","schedule","reboot","volume","battery"].forEach(recordMin4ManualTest);
-        showToast("Uji otomatis selesai. Tes latar belakang, layar terkunci, restart, volume, dan baterai perlu verifikasi langsung pada HP.","success");
-      }
-      document.addEventListener("click",function(ev){
-        var t=ev.target&&ev.target.closest?ev.target.closest("[data-pengingat-tes-event],[data-audio-test],[data-audio-test-all],[data-audio-export],[data-audio-manual],[data-audio-event],[data-audio-native],[data-action='buka-lab-audio']"):null;
-        if(!t)return;
-        if(t.hasAttribute("data-pengingat-tes-event")){
-          var testId=t.getAttribute("data-pengingat-tes-event")||"MASUK";
-          var testTitle=t.getAttribute("data-pengingat-tes-title")||"Tes jadwal MIN4";
-          var testDesc=t.getAttribute("data-pengingat-tes-desc")||"";
-          var testTime=t.getAttribute("data-pengingat-tes-time")||"";
-          var testMessage=(testDesc?testDesc+". ":"")+"Ini adalah uji suara jadwal pukul "+testTime+" WIB.";
-          if(window.AndroidBell&&typeof window.AndroidBell.testEvent==="function"){
-            try{window.AndroidBell.testEvent(testId,testTitle,testMessage);showToast("Tes suara dikirim: "+testTitle,"success");}
-            catch(testErr){showToast("Tes suara gagal: "+(testErr.message||testErr),"warn");}
-          }else{
-            var testKey=min4EventKey({id:testId,title:testTitle,desc:testDesc,timeStr:testTime});
-            var testItem=MIN4_REMINDER_AUDIO[testKey]||MIN4_REMINDER_AUDIO.MASUK;
-            runMin4EventAudioTest(testKey);
-          }
-          return;
-        }
-        if(t.hasAttribute("data-audio-test"))runMin4AudioTest(t.getAttribute("data-audio-test"));
-        else if(t.hasAttribute("data-audio-test-all"))runAllMin4AudioTests();
-        else if(t.hasAttribute("data-audio-export"))exportMin4AudioTestLog();
-        else if(t.hasAttribute("data-audio-manual"))recordMin4ManualTest(t.getAttribute("data-audio-manual"));
-        else if(t.hasAttribute("data-audio-event"))runMin4EventAudioTest(t.getAttribute("data-audio-event"));
-        else if(t.hasAttribute("data-audio-native"))runMin4NativeEventAudioTest(t.getAttribute("data-audio-native"));
-        else if(t.getAttribute("data-action")==="buka-lab-audio")openMin4AudioLab();
-      });
+            function buildChimeWavDataUri() {
+        var sampleRate = 22050;
+        var durationSec = 0.75;
+        var numSamples = Math.floor(sampleRate * durationSec);
+        var dataSize = numSamples * 2;
+        var buf = new ArrayBuffer(44 + dataSize);
+        var view = new DataView(buf);
 
-      function checkDailyBellReminders() {
+        function writeStr(offset, str) {
+          for (var i = 0; i < str.length; i++) {
+            view.setUint8(offset + i, str.charCodeAt(i));
+          }
+        }
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, dataSize, true);
+
+        var tones = [
+          { start: 0.00, end: 0.22, freq: 659.25 },
+          { start: 0.24, end: 0.46, freq: 783.99 },
+          { start: 0.48, end: 0.74, freq: 1046.50 }
+        ];
+
+        for (var n = 0; n < numSamples; n++) {
+          var t = n / sampleRate;
+          var sample = 0;
+          for (var k = 0; k < tones.length; k++) {
+            var tn = tones[k];
+            if (t >= tn.start && t <= tn.end) {
+              var localT = t - tn.start;
+              var localDur = tn.end - tn.start;
+              var env = Math.sin(Math.min(1, localT / 0.02) * (Math.PI / 2)) * Math.max(0, 1 - (localT / localDur));
+              sample += Math.sin(2 * Math.PI * tn.freq * t) * env * 0.55;
+            }
+          }
+          sample = Math.max(-1, Math.min(1, sample));
+          view.setInt16(44 + n * 2, sample * 32767, true);
+        }
+
+        var bytes = new Uint8Array(buf);
+        var binStr = "";
+        for (var j = 0; j < bytes.length; j++) {
+          binStr += String.fromCharCode(bytes[j]);
+        }
+        return "data:audio/wav;base64," + btoa(binStr);
+      }
+
+      var CHIME_WAV_DATA_URI = null;
+      function getChimeWavDataUri() {
+        if (!CHIME_WAV_DATA_URI) {
+          try { CHIME_WAV_DATA_URI = buildChimeWavDataUri(); } catch (eW) { CHIME_WAV_DATA_URI = ''; }
+        }
+        return CHIME_WAV_DATA_URI;
+      }
+
+      function playReminderChimeAndVoice(spokenText) {
+        if (!state || !state.pengingatWaktu) return;
+        var playedAudio = false;
+
+        if (state.pengingatWaktu.soundEnabled !== false) {
+          try {
+            var audioEl = new Audio(getChimeWavDataUri());
+            audioEl.volume = 0.9;
+            var pAud = audioEl.play();
+            if (pAud && typeof pAud.then === "function") {
+              pAud.then(function () { playedAudio = true; }).catch(function () {});
+            } else {
+              playedAudio = true;
+            }
+          } catch (eHtmlAud) {}
+
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              if (!window.__min4BellCtx || window.__min4BellCtx.state === "closed") {
+                window.__min4BellCtx = new AC();
+              }
+              var ctx = window.__min4BellCtx;
+              var runNotes = function () {
+                var notes = [659.25, 783.99, 1046.5];
+                notes.forEach(function (freq, idx) {
+                  var osc = ctx.createOscillator();
+                  var gain = ctx.createGain();
+                  osc.type = "sine";
+                  osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.22);
+                  gain.gain.setValueAtTime(0.001, ctx.currentTime + idx * 0.22);
+                  gain.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + idx * 0.22 + 0.03);
+                  gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.22 + 0.21);
+                  osc.connect(gain);
+                  gain.connect(ctx.destination);
+                  osc.start(ctx.currentTime + idx * 0.22);
+                  osc.stop(ctx.currentTime + idx * 0.22 + 0.22);
+                });
+              };
+              if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+                ctx.resume().then(runNotes).catch(function () {});
+              } else {
+                runNotes();
+              }
+            }
+          } catch (eAud) {}
+        }
+
+        if (state.pengingatWaktu.voiceEnabled !== false && spokenText && "speechSynthesis" in window) {
+          try {
+            var speakNow = function () {
+              try {
+                window.speechSynthesis.cancel();
+                var utter = new SpeechSynthesisUtterance(spokenText);
+                utter.lang = "id-ID";
+                utter.volume = 1.0;
+                utter.rate = 0.96;
+                var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+                if (voices && voices.length) {
+                  var idVoice = voices.find(function (v) { return /^id(-|_|$)/i.test(v.lang || ""); });
+                  if (idVoice) utter.voice = idVoice;
+                }
+                window.speechSynthesis.speak(utter);
+              } catch (eSpkInner) {}
+            };
+            var existingVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            if (!existingVoices || !existingVoices.length) {
+              setTimeout(speakNow, 180);
+            } else {
+              setTimeout(speakNow, playedAudio ? 450 : 80);
+            }
+          } catch (eSpk) {}
+        }
+      }
+
+            function checkDailyBellReminders(forceTestEvent) {
         if (!state) return;
         if (!state.pengingatWaktu || typeof state.pengingatWaktu !== "object") {
           state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true, lastTriggeredKey: "" };
@@ -1383,6 +1293,22 @@
         var dayName = getDayNameIndo(todayIso);
         var timeline = getDailyBellTimeline(dayName);
 
+        if (forceTestEvent) {
+          var testTl = timeline.isKbm ? timeline : getDailyBellTimeline("Senin");
+          var sampleEv = (testTl.events && testTl.events[0]) || {
+            title: "Waktu Masuk Pelajaran",
+            timeStr: (state.jamConfig && state.jamConfig.jamMulai) || "07:30",
+            desc: "Pengingat waktu masuk pelajaran, istirahat, dan pulang MIN 4 Batang Hari"
+          };
+          showToast("🔔 Menguji speaker Android: " + sampleEv.title, "info");
+          if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
+            window.AndroidBell.testNow();
+          } else {
+            showToast("Jembatan audio Android tidak tersedia. Periksa instalasi APK DEV.", "error");
+          }
+          playReminderChimeAndVoice(sampleEv.title + " pukul " + sampleEv.timeStr + " WIB.");
+          return;
+        }
 
         if (!timeline.isKbm) return;
         var evList = timeline.events || [];
@@ -1398,7 +1324,7 @@
               state.pengingatWaktu.lastTriggeredKey = trigKey;
               saveState();
               showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
-              if (!window.AndroidBell) playReminderChimeAndVoice(buildReminderNarration(ev), ev);
+              playReminderChimeAndVoice(ev.title + " pukul " + ev.timeStr + " WIB.");
             }
           }
         }
@@ -1410,11 +1336,10 @@
       var __min4NativeBellLastSync = "";
       function syncNativeBellSchedule() {
         try {
-          if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return -1;
+          if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return;
           if (!state || !state.pengingatWaktu || state.pengingatWaktu.enabled === false) {
             if (window.AndroidBell.cancelSchedule) window.AndroidBell.cancelSchedule();
-            __min4NativeBellLastSync = "";
-            return 0;
+            return;
           }
           var now = new Date(), items = [];
           var hari = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -1430,18 +1355,15 @@
               if (at <= Date.now()) return;
               items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
                 title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
-                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)",
-                soundEnabled:state.pengingatWaktu.soundEnabled !== false,
-                voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
+                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)"});
             });
           }
-          var signature = items.map(function(x){return x.id+"@"+x.at+"@"+x.soundEnabled+"@"+x.voiceEnabled;}).join("|");
+          var signature = items.map(function(x){return x.id+"@"+x.at;}).join("|");
           if (signature !== __min4NativeBellLastSync) {
             window.AndroidBell.replaceSchedule(JSON.stringify(items));
             __min4NativeBellLastSync = signature;
           }
-          return items.length;
-        } catch (err) { console.warn("MIN4 native bell sync:", err); return -1; }
+        } catch (err) { console.warn("MIN4 native bell sync:", err); }
       }
       setTimeout(function(){ if (state) syncNativeBellSchedule(); }, 3500);
       setInterval(function(){ if (state && !document.hidden) syncNativeBellSchedule(); }, 60000);
@@ -1483,7 +1405,7 @@
           '<div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
               '<button type="button" data-action="toggle-pengingat-aktif" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ' + (pw.enabled !== false ? 'bg-emerald-800 text-white' : 'bg-slate-200 text-slate-700') + '">' +
-                (pw.enabled !== false ? '🔔 Pengingat Otomatis: ON' : '🔕 Pengingat Otomatis: OFF') +
+                (pw.enabled !== false ? '🔔 Auto-Ingat: ON' : '🔕 Auto-Ingat: OFF') +
               '</button>' +
               '<button type="button" data-action="toggle-suara-pengingat" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ' + (pw.soundEnabled !== false ? 'bg-amber-400 text-emerald-950' : 'bg-slate-200 text-slate-700') + '">' +
                 (pw.soundEnabled !== false ? '🎵 Nada Bel: ON' : '🔇 Nada Bel: OFF') +
@@ -1492,21 +1414,20 @@
                 (pw.voiceEnabled !== false ? '🗣️ Suara: ON' : '🤐 Suara: OFF') +
               '</button>' +
             '</div>' +
-            '<div class="w-full rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-semibold text-emerald-900">🔔 Pengingat otomatis mengikuti jadwal madrasah dan tetap berjalan saat aplikasi ditutup.</div>' +
+            '<button type="button" data-action="tes-bunyi-pengingat" class="px-3 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-amber-300 text-xs font-extrabold">' +
+              '▶ Tes Pengingat' +
+            '</button>' +
           '</div>' +
           '<div class="space-y-2">' +
-            '<p class="text-xs font-black text-slate-800 uppercase">Jadwal Pengingat Otomatis (' + esc(dayName) + ')</p>' +
+            '<p class="text-xs font-black text-slate-800 uppercase">Daftar Waktu Penting (' + esc(dayName) + ')</p>' +
             (tl.events && tl.events.length
               ? tl.events.map(function (ev, idx) {
-                  return '<div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-2">' +
-                    '<div class="min-w-0 flex-1">' +
+                  return '<div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">' +
+                    '<div>' +
                       '<p class="text-xs font-black text-slate-900">' + (idx + 1) + '. ' + esc(ev.title) + '</p>' +
                       '<p class="text-[11px] font-semibold text-slate-600">' + esc(ev.desc) + '</p>' +
                     '</div>' +
-                    '<div class="flex flex-col items-end gap-1 shrink-0">' +
-                      '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-950 font-mono text-xs font-black">' + esc(ev.timeStr) + ' WIB</span>' +
-                      '<button type="button" data-pengingat-tes-event="' + esc(ev.id) + '" data-pengingat-tes-title="' + esc(ev.title) + '" data-pengingat-tes-desc="' + esc(ev.desc) + '" data-pengingat-tes-time="' + esc(ev.timeStr) + '" class="px-3 py-1.5 rounded-lg bg-violet-100 text-violet-900 text-[11px] font-extrabold active:scale-95">🔊 Tes Suara</button>' +
-                    '</div>' +
+                    '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-950 font-mono text-xs font-black shrink-0">' + esc(ev.timeStr) + ' WIB</span>' +
                   '</div>';
                 }).join("")
               : '<p class="text-xs text-slate-500">Tidak ada jadwal KBM reguler pada hari ' + esc(dayName) + '.</p>') +
@@ -5229,7 +5150,7 @@
             nipKepala: "197002051999032005",
             waKepala: "6282283306780",
             waWaka: "6282227097005",
-            fonnteToken: "GQPsts7tSzGKxeF7vxGj",
+            fonnteToken: "",
             toleransiMenit: 10,
             tahunPelajaran: "2026/2027",
             semester: "Ganjil",
@@ -10941,7 +10862,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         var curP = (curEntry && curEntry.data) ? curEntry.data : {};
         var baseMeta = {
           app: "Portal Guru MIN 4 Batang Hari",
-          version: "v14.9.53-DEV",
+          version: "v14.9.50-DEV",
           exportMode: mode,
           exportedAt: new Date().toISOString(),
           exportedBy: curP.nama || "Admin",
@@ -11864,7 +11785,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           waGuruList: waList,
           waKepala: normalizeWaNumber(state.settings && state.settings.waKepala),
           waWaka: normalizeWaNumber((state.settings && state.settings.waWaka) || "6282227097005"),
-          fonnteToken: String((state.settings && state.settings.fonnteToken) || "").trim()
+          fonnteToken: "",
         };
 
         if (validRecs.length > 0) {
@@ -11907,88 +11828,17 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         }
       }
 
+      // v14.9.59-DEV SAFETY: disable client-originated announcement sends.
+      // The server remains authoritative; no stale client may trigger a broadcast.
       function dispatchPengumumanToWa(pgmObj, opts) {
-        if (!pgmObj) return { sentCount: 0, noWaCount: 0, text: "" };
-        var options = opts || {};
-        var fullText = buildFormattedWaAnnouncementText(pgmObj);
-        var recipients = getTargetGuruWaList(pgmObj.targetKelompok || "SEMUA_GURU");
-        var sentRecipients = recipients.filter(function (r) { return r.hasWa; });
-        var missingRecipients = recipients.filter(function (r) { return !r.hasWa; });
-        var waList = sentRecipients.map(function (r) { return r.wa; });
-        var noWaCount = missingRecipients.length;
-        var sentNames = sentRecipients.map(function (r) { return r.nama + (r.wa ? (" (" + r.wa + ")") : ""); });
-        var missingNames = missingRecipients.map(function (r) { return r.nama; });
-        pgmObj.lastSentNames = sentNames;
-        pgmObj.lastMissingWaNames = missingNames;
-
-        var gasPromise = dispatchWaActionToGas(pgmObj, recipients, options);
-        if (gasPromise && typeof gasPromise.then === "function") {
-          gasPromise.then(function (resGas) {
-            if (!options.silent && uiState.activeModal === "pengumumanWa") {
-              renderModalContent("pengumumanWa");
-            }
-            return resGas;
-          });
-        }
-
-        var nowIso = getTodayISO();
-        if (!Array.isArray(pgmObj.sentDates)) pgmObj.sentDates = [];
-        if (pgmObj.sentDates.indexOf(nowIso) === -1) pgmObj.sentDates.push(nowIso);
-        pgmObj.lastSentAt = nowIso + " " + getNowHHMM();
-        pgmObj.lastSentCount = waList.length;
-
-        if (!Array.isArray(state.pengumumanHistory)) state.pengumumanHistory = [];
-        state.pengumumanHistory.unshift({
-          id: "LOG-" + String(Date.now()).slice(-5),
-          pgmId: pgmObj.id,
-          judul: pgmObj.judul,
-          tanggalTarget: pgmObj.tanggalTarget,
-          sentAt: pgmObj.lastSentAt,
-          mode: options.auto ? "OTOMATIS" : "MANUAL",
-          recipientCount: waList.length,
-          missingWaCount: noWaCount,
-          sentNames: sentNames,
-          missingWaNames: missingNames,
-          dispatched: true,
-          preview: fullText
-        });
-        if (state.pengumumanHistory.length > 50) state.pengumumanHistory.length = 50;
-
-        saveState();
-        if (!options.silent) {
-          showToast(
-            (options.auto ? "🤖 Otomatis Terkirim (dispatch_wa): " : "📤 Pengumuman Dikirim (dispatch_wa): ") +
-            waList.length + " nomor guru" + (noWaCount ? (" (" + noWaCount + " belum isi No. WA)") : ""),
-            "success"
-          );
-        }
-        return { sentCount: waList.length, noWaCount: noWaCount, text: fullText, dispatched: true };
+        var msg = "Pengiriman pengumuman sementara dinonaktifkan untuk pengamanan WA. Uji hanya melalui jalur Wakur setelah persetujuan.";
+        if (typeof showToast === "function") showToast(msg, "warn");
+        return Promise.resolve({ ok: false, blocked: true, reason: "WA_SAFETY_LOCK" });
       }
 
+      // v14.9.59-DEV SAFETY: scheduler is paused until server deployment and Wakur test pass.
       function runScheduledWaAnnouncements() {
-        if (!Array.isArray(state.pengumumanList) || !state.pengumumanList.length) return 0;
-        var todayIso = getTodayISO();
-        var nowHm = getNowHHMM();
-        var triggered = 0;
-
-        state.pengumumanList.forEach(function (pgm) {
-          if (!pgm || !pgm.otomatis) return;
-          if (!Array.isArray(pgm.sentDates)) pgm.sentDates = [];
-          if (pgm.sentDates.indexOf(todayIso) !== -1) return;
-
-          var targetDate = pgm.tanggalTarget || "";
-          var targetTime = pgm.jamKirim || "07:30";
-          // Kirim otomatis pada tanggal target atau hari setelahnya jika belum terkirim, saat jam kirim telah tiba/lewat
-          if (targetDate && todayIso >= targetDate && nowHm >= targetTime) {
-            dispatchPengumumanToWa(pgm, { auto: true, silent: false });
-            triggered++;
-          }
-        });
-
-        if (triggered > 0 && uiState.activeModal === "pengumumanWa") {
-          renderModalContent("pengumumanWa");
-        }
-        return triggered;
+        return 0;
       }
 
       function renderSubmodalAutoSyncBanner(ptkId) {
@@ -16509,7 +16359,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-900 to-emerald-950 text-white space-y-3">' +
                 '<div class="flex flex-wrap items-center justify-between gap-2">' +
                   '<div>' +
-                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.53-DEV</span>' +
+                    '<span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-emerald-950 text-[10px] font-black uppercase">Berkas Aplikasi • v14.9.50-DEV</span>' +
                     '<h4 class="text-sm sm:text-base font-black mt-1">Unduh Berkas Aplikasi Portal Guru MIN 4 Batang Hari</h4>' +
                     '<p class="text-xs text-emerald-100/90 mt-0.5">Akses khusus ' + esc(roleLabelU) + ' untuk distribusi/cadangan berkas HTML aplikasi.</p>' +
                   '</div>' +
@@ -18689,7 +18539,7 @@ function openF4Preview(reportType) {
           state.pengumumanList = (state.pengumumanList || []).filter(function (x) { return x.id !== pgmIdDel; });
           state.lastMasterUpdatedAt = Date.now();
           saveState();
-          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "pengumuman_deleted" }, fullState: state }); } catch (eSyncDel) {}
+          try { sendSilentGasPayload({ action: "delete_announcement", ids: [pgmIdDel] }); } catch (eSyncDel) {}
           renderModalContent("pengumumanWa");
           showToast("Pengumuman tersimpan berhasil dihapus!", "success");
           return;
@@ -18715,10 +18565,11 @@ function openF4Preview(reportType) {
 
         var clearAllPgmBtn = target.closest("[data-clear-all-pgm-wa]");
         if (clearAllPgmBtn) {
+          var idsToDeleteAllPgm = (state.pengumumanList || []).map(function (x) { return String(x && x.id || "").trim(); }).filter(Boolean);
           state.pengumumanList = [];
           state.lastMasterUpdatedAt = Date.now();
           saveState();
-          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "pengumuman_deleted" }, fullState: state }); } catch (eSyncDel) {}
+          try { sendSilentGasPayload({ action: "delete_announcement", ids: idsToDeleteAllPgm }); } catch (eSyncDel) {}
           renderModalContent("pengumumanWa");
           showToast("Semua pengumuman tersimpan telah dihapus!", "success");
           return;
@@ -19405,28 +19256,25 @@ function openF4Preview(reportType) {
             }
           } else if (act === "buka-pengingat-waktu") {
             openPengingatWaktuSubModal();
+          } else if (act === "tes-bunyi-pengingat") {
+            checkDailyBellReminders(true);
           } else if (act === "toggle-pengingat-aktif") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.enabled = !(state.pengingatWaktu.enabled !== false);
             saveState();
-            var nativeScheduled = syncNativeBellSchedule();
             renderDashboard();
             openPengingatWaktuSubModal();
-            showToast(state.pengingatWaktu.enabled
-              ? (nativeScheduled >= 0 ? "Pengingat otomatis AKTIF. " + nativeScheduled + " jadwal Android dipasang." : "Pengingat otomatis AKTIF. Jadwal akan disinkronkan saat layanan Android tersedia.")
-              : "Pengingat otomatis NONAKTIF. Semua alarm Android dibatalkan.", "success");
+            showToast("Pengingat waktu otomatis: " + (state.pengingatWaktu.enabled ? "AKTIF" : "NONAKTIF"), "info");
           } else if (act === "toggle-suara-pengingat") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.soundEnabled = !(state.pengingatWaktu.soundEnabled !== false);
             saveState();
-            syncNativeBellSchedule();
             openPengingatWaktuSubModal();
             showToast("Nada bel pengingat: " + (state.pengingatWaktu.soundEnabled ? "AKTIF" : "NONAKTIF"), "info");
           } else if (act === "toggle-suara-tts-pengingat") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.voiceEnabled = !(state.pengingatWaktu.voiceEnabled !== false);
             saveState();
-            syncNativeBellSchedule();
             openPengingatWaktuSubModal();
             showToast("Suara pengumuman waktu: " + (state.pengingatWaktu.voiceEnabled ? "AKTIF" : "NONAKTIF"), "info");
 } else if (act === "bersihkan-absen-hantu") {
