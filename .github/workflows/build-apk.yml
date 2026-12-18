@@ -59,19 +59,38 @@ jobs:
             cp "../index.html" "app/src/main/assets/index.html"
           fi
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Prepare permanent DEV signing key
+        shell: bash
+        env:
+          MIN4_DEV_KEYSTORE_BASE64: ${{ secrets.MIN4_DEV_KEYSTORE_BASE64 }}
+          MIN4_DEV_STORE_PASSWORD: ${{ secrets.MIN4_DEV_STORE_PASSWORD }}
+          MIN4_DEV_KEY_ALIAS: ${{ secrets.MIN4_DEV_KEY_ALIAS }}
+          MIN4_DEV_KEY_PASSWORD: ${{ secrets.MIN4_DEV_KEY_PASSWORD }}
+        run: |
+          if [ -z "$MIN4_DEV_KEYSTORE_BASE64" ] || [ -z "$MIN4_DEV_STORE_PASSWORD" ] || [ -z "$MIN4_DEV_KEY_PASSWORD" ]; then
+            echo "::error::DEV signing secrets belum diatur. Lihat panduan MIN4-DEV-SIGNING-SETUP.md."
+            exit 1
+          fi
+          echo "$MIN4_DEV_KEYSTORE_BASE64" | base64 --decode > app/min4-dev-release.jks
+          test -s app/min4-dev-release.jks
+
+      - name: Build signed DEV APK
+        env:
+          MIN4_DEV_STORE_PASSWORD: ${{ secrets.MIN4_DEV_STORE_PASSWORD }}
+          MIN4_DEV_KEY_ALIAS: ${{ secrets.MIN4_DEV_KEY_ALIAS }}
+          MIN4_DEV_KEY_PASSWORD: ${{ secrets.MIN4_DEV_KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
 
       - name: Rename APK to official filename
         shell: bash
         run: |
-          APK_DIR="app/build/outputs/apk/debug"
-          test -f "$APK_DIR/app-debug.apk"
-          cp "$APK_DIR/app-debug.apk" "$APK_DIR/Portal-Guru-MIN4-Batang-Hari.apk"
+          APK_DIR="app/build/outputs/apk/release"
+          test -f "$APK_DIR/app-release.apk"
+          cp "$APK_DIR/app-release.apk" "$APK_DIR/Portal-Guru-MIN4-Batang-Hari.apk"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Portal-Guru-MIN4-Batang-Hari
-          path: android-webview-app/app/build/outputs/apk/debug/Portal-Guru-MIN4-Batang-Hari.apk
+          path: android-webview-app/app/build/outputs/apk/release/Portal-Guru-MIN4-Batang-Hari.apk
           if-no-files-found: error
