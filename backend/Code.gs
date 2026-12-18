@@ -733,10 +733,11 @@ function dispatchValidatedAnnouncement_(payload,message) {
   var now=new Date(), today=Utilities.formatDate(now,"Asia/Jakarta","yyyy-MM-dd"), hm=Utilities.formatDate(now,"Asia/Jakarta","HH:mm");
   if(!date||date!==today||hm<time) return {ok:false,blocked:true,error:date&&date<today?"Pengumuman kedaluwarsa; pengiriman susulan ditolak.":"Belum memasuki jadwal pengiriman."};
   if(String(canonical.pesan||"").trim()!==message) return {ok:false,blocked:true,error:"Isi pesan tidak cocok dengan data server."};
-  var allowed={}; (state.guruList||[]).concat(state.tendikList||[]).forEach(function(p){var n=normalizeWa_(p&&(p.noWa||p.wa));if(n)allowed[n]=true;});
-  var requested=collectTargets_(payload.waGuruList||(payload.recipients||[]).map(function(r){return r&&(r.noWa||r.wa);}));
-  if(!requested.length) return {ok:false,blocked:true,error:"Penerima kosong."};
-  for(var j=0;j<requested.length;j++) if(!allowed[requested[j]]) return {ok:false,blocked:true,error:"Penerima tidak terdaftar pada data PTK server."};
+  // Penerima selalu dihitung dari data server dan targetKelompok kanonis; daftar klien diabaikan.
+  var requested=resolveAnnouncementRecipients_(state,canonical);
+  if(!requested.ok) return {ok:false,blocked:true,error:requested.error};
+  requested=requested.targets;
+  if(!requested.length) return {ok:false,blocked:true,error:"Tidak ada nomor WhatsApp valid pada kelompok sasaran server."};
   var results=[]; requested.forEach(function(n){
    var claim=claimAnnouncementRecipient_(annId,n);
    if(!claim.claimed){results.push({recipient:n,skipped:true,reason:claim.status});return;}
@@ -747,6 +748,32 @@ function dispatchValidatedAnnouncement_(payload,message) {
   return {ok:true,action:"dispatch_wa",announcementId:annId,results:results,groupsBlocked:true};
  } finally {lock.releaseLock();}
 }
+function resolveAnnouncementRecipients_(state,announcement) {
+  var group=String(announcement.targetKelompok||"GURU_MAPEL").trim().toUpperCase();
+  var source=[];
+  if(group==="GURU_KELAS") {
+    source=(state.guruList||[]).filter(function(g){return g && g.nama && (String(g.jenisGuru||"").toLowerCase()==="guru kelas" || Boolean(String(g.waliKelas||"").trim()));});
+  } else if(group==="GURU_MAPEL") {
+    source=(state.guruList||[]).filter(function(g){return g && g.nama && !(String(g.jenisGuru||"").toLowerCase()==="guru kelas" || Boolean(String(g.waliKelas||"").trim()));});
+  } else if(group==="SEMUA_GURU") {
+    source=(state.guruList||[]).filter(function(g){return g && g.nama;});
+  } else if(group==="TENDIK") {
+    source=(state.tendikList||[]).filter(function(t){return t && t.nama;});
+  } else if(group==="GROUP_MIN4") {
+    return {ok:false,error:"Pengiriman ke grup WhatsApp belum diizinkan pada jalur pengumuman."};
+  } else if(group==="SISWA_WALI_MURID") {
+    return {ok:false,error:"Kelompok siswa/wali murid belum diizinkan pada jalur pengumuman."};
+  } else {
+    return {ok:false,error:"Kelompok sasaran tidak dikenal oleh server."};
+  }
+  var seen={}, targets=[];
+  source.forEach(function(person){
+    var number=normalizeWa_(person.noWa||person.wa||"");
+    if(number && !seen[number]) { seen[number]=true; targets.push(number); }
+  });
+  return {ok:true,targets:targets,group:group};
+}
+
 function claimAnnouncementRecipient_(id,number){
  var sh=getOrCreateSheet_(getTargetSpreadsheet_(),SHEET_WA_LEDGER);
  if(sh.getLastRow()===0) sh.appendRow(["KEY","ANNOUNCEMENT_ID","RECIPIENT","STATUS","UPDATED_AT","DETAIL"]);
