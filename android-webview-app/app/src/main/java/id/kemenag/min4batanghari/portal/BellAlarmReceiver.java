@@ -35,10 +35,17 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         final String message = valueOr(intent == null ? null : intent.getStringExtra("message"),
             "Waktunya kegiatan sekolah.");
         final String id = valueOr(intent == null ? null : intent.getStringExtra("id"), "bell");
+        final boolean soundEnabled = intent == null || intent.getBooleanExtra("soundEnabled", true);
+        final boolean voiceEnabled = intent == null || intent.getBooleanExtra("voiceEnabled", true);
 
         final BroadcastReceiver.PendingResult pending = goAsync();
         showNotification(context, title, message, id);
-        playNativeAlarmChime(id, () -> speakNarration(context, title, message, id, pending));
+        Runnable speak = () -> {
+            if (voiceEnabled) speakNarration(context, title, message, id, pending);
+            else pending.finish();
+        };
+        if (soundEnabled) playNativeAlarmChime(id, speak);
+        else speak.run();
     }
 
     private static String valueOr(String value, String fallback) {
