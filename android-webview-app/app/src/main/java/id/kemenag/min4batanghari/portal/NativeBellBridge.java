@@ -53,13 +53,24 @@ public class NativeBellBridge {
         });
     }
     @JavascriptInterface public void testEvent(String eventId, String title, String message) {
-        // Tes native memakai BroadcastReceiver yang sama dengan alarm terjadwal.
-        Intent test = new Intent(appContext, BellAlarmReceiver.class);
-        test.setAction("id.kemenag.min4batanghari.portal.BELL_TEST");
-        test.putExtra("id", "test-" + (eventId == null ? "MASUK" : eventId));
-        test.putExtra("title", title == null ? "Tes Audio MIN4" : title);
-        test.putExtra("message", message == null ? "Uji nada dan narasi native Android." : message);
-        appContext.sendBroadcast(test);
+        // Tes langsung melalui layanan audio foreground: memakai ID kegiatan asli
+        // agar pola nada dan naskah narasi sama persis dengan jadwal sebenarnya.
+        Intent audio = new Intent(appContext, BellAudioService.class);
+        audio.putExtra("id", eventId == null ? "MASUK" : eventId);
+        audio.putExtra("title", title == null ? "Tes Audio MIN4" : title);
+        audio.putExtra("message", message == null ? "Uji nada dan narasi native Android." : message);
+        audio.putExtra("soundEnabled", true);
+        audio.putExtra("voiceEnabled", true);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                appContext.startForegroundService(audio);
+            } else {
+                appContext.startService(audio);
+            }
+        } catch (RuntimeException ex) {
+            android.util.Log.e("MIN4Bell", "Gagal memulai tes audio per jadwal", ex);
+            throw ex;
+        }
     }
 
     @JavascriptInterface public String platform() { return "android-native-alarm"; }
