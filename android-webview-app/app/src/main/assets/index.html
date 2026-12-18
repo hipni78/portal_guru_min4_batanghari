@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.53-DEV • Audio Lengkap)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.54-DEV • Audio Lengkap)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1408,10 +1408,11 @@
       var __min4NativeBellLastSync = "";
       function syncNativeBellSchedule() {
         try {
-          if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return;
+          if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return -1;
           if (!state || !state.pengingatWaktu || state.pengingatWaktu.enabled === false) {
             if (window.AndroidBell.cancelSchedule) window.AndroidBell.cancelSchedule();
-            return;
+            __min4NativeBellLastSync = "";
+            return 0;
           }
           var now = new Date(), items = [];
           var hari = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
@@ -1427,7 +1428,9 @@
               if (at <= Date.now()) return;
               items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
                 title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
-                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)"});
+                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)",
+                soundEnabled:state.pengingatWaktu.soundEnabled !== false,
+                voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
             });
           }
           var signature = items.map(function(x){return x.id+"@"+x.at;}).join("|");
@@ -1435,7 +1438,8 @@
             window.AndroidBell.replaceSchedule(JSON.stringify(items));
             __min4NativeBellLastSync = signature;
           }
-        } catch (err) { console.warn("MIN4 native bell sync:", err); }
+          return items.length;
+        } catch (err) { console.warn("MIN4 native bell sync:", err); return -1; }
       }
       setTimeout(function(){ if (state) syncNativeBellSchedule(); }, 3500);
       setInterval(function(){ if (state && !document.hidden) syncNativeBellSchedule(); }, 60000);
@@ -1477,7 +1481,7 @@
           '<div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 border border-slate-200">' +
             '<div class="flex flex-wrap items-center gap-1.5">' +
               '<button type="button" data-action="toggle-pengingat-aktif" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ' + (pw.enabled !== false ? 'bg-emerald-800 text-white' : 'bg-slate-200 text-slate-700') + '">' +
-                (pw.enabled !== false ? '🔔 Auto-Ingat: ON' : '🔕 Auto-Ingat: OFF') +
+                (pw.enabled !== false ? '🔔 Pengingat Otomatis: ON' : '🔕 Pengingat Otomatis: OFF') +
               '</button>' +
               '<button type="button" data-action="toggle-suara-pengingat" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold ' + (pw.soundEnabled !== false ? 'bg-amber-400 text-emerald-950' : 'bg-slate-200 text-slate-700') + '">' +
                 (pw.soundEnabled !== false ? '🎵 Nada Bel: ON' : '🔇 Nada Bel: OFF') +
@@ -1486,13 +1490,10 @@
                 (pw.voiceEnabled !== false ? '🗣️ Suara: ON' : '🤐 Suara: OFF') +
               '</button>' +
             '</div>' +
-            '<button type="button" data-action="tes-bunyi-pengingat" class="px-3 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-amber-300 text-xs font-extrabold">' +
-              '▶ Tes Pengingat' +
-            '</button>' +
-            '<button type="button" data-action="buka-lab-audio" class="px-3 py-1.5 rounded-xl bg-violet-800 text-white text-xs font-extrabold">🧪 Laboratorium Uji Audio</button>' +
+            '<div class="w-full rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-[11px] font-semibold text-emerald-900">🔔 Pengingat otomatis mengikuti jadwal madrasah dan tetap berjalan saat aplikasi ditutup.</div>' +
           '</div>' +
           '<div class="space-y-2">' +
-            '<p class="text-xs font-black text-slate-800 uppercase">Daftar Waktu Penting (' + esc(dayName) + ')</p>' +
+            '<p class="text-xs font-black text-slate-800 uppercase">Jadwal Pengingat Otomatis (' + esc(dayName) + ')</p>' +
             (tl.events && tl.events.length
               ? tl.events.map(function (ev, idx) {
                   return '<div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">' +
@@ -19399,15 +19400,16 @@ function openF4Preview(reportType) {
             }
           } else if (act === "buka-pengingat-waktu") {
             openPengingatWaktuSubModal();
-          } else if (act === "tes-bunyi-pengingat") {
-            checkDailyBellReminders(true);
           } else if (act === "toggle-pengingat-aktif") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.enabled = !(state.pengingatWaktu.enabled !== false);
             saveState();
+            var nativeScheduled = syncNativeBellSchedule();
             renderDashboard();
             openPengingatWaktuSubModal();
-            showToast("Pengingat waktu otomatis: " + (state.pengingatWaktu.enabled ? "AKTIF" : "NONAKTIF"), "info");
+            showToast(state.pengingatWaktu.enabled
+              ? (nativeScheduled >= 0 ? "Pengingat otomatis AKTIF. " + nativeScheduled + " jadwal Android dipasang." : "Pengingat otomatis AKTIF. Jadwal akan disinkronkan saat layanan Android tersedia.")
+              : "Pengingat otomatis NONAKTIF. Semua alarm Android dibatalkan.", "success");
           } else if (act === "toggle-suara-pengingat") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.soundEnabled = !(state.pengingatWaktu.soundEnabled !== false);
