@@ -121,6 +121,10 @@ function doPost(e) {
       return jsonResponse_(appendPortalEvent_(payload));
     }
 
+    if (action === "delete_announcement") {
+      return jsonResponse_(deleteAnnouncementsServer_(payload.ids || []));
+    }
+
     if (action === "presensi_guru" && payload.detail) {
       var det = Object.assign({}, payload.detail, {
         waGuru: payload.waGuru,
@@ -228,6 +232,40 @@ function doPost(e) {
 /* ============================================================================
  * PENYIMPANAN & PEMBACAAN STATE PERMANEN (CHUNK-SAFE > 50.000 KARAKTER PER SEL)
  * ============================================================================ */
+
+var SHEET_WA_ANNOUNCEMENT_TOMBSTONES = "TB_WA_ANNOUNCEMENT_TOMBSTONES";
+
+function readAnnouncementTombstones_() {
+  var sh = getTargetSpreadsheet_().getSheetByName(SHEET_WA_ANNOUNCEMENT_TOMBSTONES);
+  var out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  var rows = sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues();
+  rows.forEach(function (r) { var id = String(r[0] || "").trim(); if (id) out[id] = true; });
+  return out;
+}
+
+function deleteAnnouncementsServer_(rawIds) {
+  var ids = Array.isArray(rawIds) ? rawIds.map(function (v) { return String(v || "").trim(); }).filter(Boolean) : [];
+  ids = ids.filter(function (id, i) { return ids.indexOf(id) === i; });
+  if (!ids.length) return { ok: false, error: "ID pengumuman yang akan dihapus wajib dikirim." };
+  if (ids.length > 500) return { ok: false, error: "Maksimal 500 ID per permintaan." };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var ss = getTargetSpreadsheet_(), sh = getOrCreateSheet_(ss, SHEET_WA_ANNOUNCEMENT_TOMBSTONES);
+    if (sh.getLastRow() === 0) sh.appendRow(["ANNOUNCEMENT_ID", "DELETED_AT", "SOURCE"]);
+    var known = readAnnouncementTombstones_(), now = new Date();
+    ids.forEach(function (id) {
+      if (!known[id]) sh.appendRow([id, now, "EXPLICIT_DELETE_ACTION"]);
+    });
+    var state = readFullPortalState_() || {};
+    if (!Array.isArray(state.pengumumanList)) state.pengumumanList = [];
+    state.pengumumanList = state.pengumumanList.filter(function (item) { return ids.indexOf(String(item && item.id || "").trim()) === -1; });
+    state.lastMasterUpdatedAt = Date.now();
+    var saved = writeFullPortalState_(state, { force: true, lockAlreadyHeld: true });
+    return { ok: true, deletedCount: ids.length, savedAt: saved.savedAt, tombstonesStored: true };
+  } finally { lock.releaseLock(); }
+}
+
 function writeFullPortalState_(stateObj, opts) {
   var options = opts || {};
   if (!stateObj || typeof stateObj !== "object") {
@@ -242,6 +280,14 @@ function writeFullPortalState_(stateObj, opts) {
     var sh = getOrCreateSheet_(ss, SHEET_STATE);
 
     var existingState = readFullPortalState_();
+
+    // Tombstone server-side prevents deleted announcements from returning via stale client sync.
+    if (Array.isArray(stateObj.pengumumanList)) {
+      var deletedAnnouncementIds = readAnnouncementTombstones_();
+      stateObj.pengumumanList = stateObj.pengumumanList.filter(function (item) {
+        return !deletedAnnouncementIds[String(item && item.id || "").trim()];
+      });
+    }
     if (!stateObj.settings || typeof stateObj.settings !== "object") {
       stateObj.settings = (existingState && existingState.settings && typeof existingState.settings === "object")
         ? Object.assign({}, existingState.settings)
