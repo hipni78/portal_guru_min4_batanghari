@@ -1349,6 +1349,22 @@
       document.addEventListener("click",function(ev){
         var t=ev.target&&ev.target.closest?ev.target.closest("[data-audio-test],[data-audio-test-all],[data-audio-export],[data-audio-manual],[data-audio-event],[data-audio-native],[data-action='buka-lab-audio']"):null;
         if(!t)return;
+        if(t.hasAttribute("data-pengingat-tes-event")){
+          var testId=t.getAttribute("data-pengingat-tes-event")||"MASUK";
+          var testTitle=t.getAttribute("data-pengingat-tes-title")||"Tes jadwal MIN4";
+          var testDesc=t.getAttribute("data-pengingat-tes-desc")||"";
+          var testTime=t.getAttribute("data-pengingat-tes-time")||"";
+          var testMessage=(testDesc?testDesc+". ":"")+"Ini adalah uji suara jadwal pukul "+testTime+" WIB.";
+          if(window.AndroidBell&&typeof window.AndroidBell.testEvent==="function"){
+            try{window.AndroidBell.testEvent(testId,testTitle,testMessage);showToast("Tes suara dikirim: "+testTitle,"success");}
+            catch(testErr){showToast("Tes suara gagal: "+(testErr.message||testErr),"warn");}
+          }else{
+            var testKey=min4EventKey({id:testId,title:testTitle,desc:testDesc,timeStr:testTime});
+            var testItem=MIN4_REMINDER_AUDIO[testKey]||MIN4_REMINDER_AUDIO.MASUK;
+            runMin4EventAudioTest(testKey);
+          }
+          return;
+        }
         if(t.hasAttribute("data-audio-test"))runMin4AudioTest(t.getAttribute("data-audio-test"));
         else if(t.hasAttribute("data-audio-test-all"))runAllMin4AudioTests();
         else if(t.hasAttribute("data-audio-export"))exportMin4AudioTestLog();
@@ -1482,12 +1498,15 @@
             '<p class="text-xs font-black text-slate-800 uppercase">Jadwal Pengingat Otomatis (' + esc(dayName) + ')</p>' +
             (tl.events && tl.events.length
               ? tl.events.map(function (ev, idx) {
-                  return '<div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">' +
-                    '<div>' +
+                  return '<div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-2">' +
+                    '<div class="min-w-0 flex-1">' +
                       '<p class="text-xs font-black text-slate-900">' + (idx + 1) + '. ' + esc(ev.title) + '</p>' +
                       '<p class="text-[11px] font-semibold text-slate-600">' + esc(ev.desc) + '</p>' +
                     '</div>' +
-                    '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-950 font-mono text-xs font-black shrink-0">' + esc(ev.timeStr) + ' WIB</span>' +
+                    '<div class="flex flex-col items-end gap-1 shrink-0">' +
+                      '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-950 font-mono text-xs font-black">' + esc(ev.timeStr) + ' WIB</span>' +
+                      '<button type="button" data-pengingat-tes-event="' + esc(ev.id) + '" data-pengingat-tes-title="' + esc(ev.title) + '" data-pengingat-tes-desc="' + esc(ev.desc) + '" data-pengingat-tes-time="' + esc(ev.timeStr) + '" class="px-3 py-1.5 rounded-lg bg-violet-100 text-violet-900 text-[11px] font-extrabold active:scale-95">🔊 Tes Suara</button>' +
+                    '</div>' +
                   '</div>';
                 }).join("")
               : '<p class="text-xs text-slate-500">Tidak ada jadwal KBM reguler pada hari ' + esc(dayName) + '.</p>') +
