@@ -3,22 +3,23 @@ plugins {
 }
 
 android {
-    // Namespace kode sumber tetap mengikuti proyek utama.
     namespace 'com.min4batanghari.portal'
     compileSdk 34
 
     defaultConfig {
-        // ID paket khusus pengembangan agar dapat dipasang berdampingan
-        // dengan aplikasi Portal Guru MIN 4 versi stabil.
+        // Paket DEV tetap terpisah agar tidak menimpa aplikasi stabil.
         applicationId "com.min4batanghari.portal.dev"
         minSdk 21
         targetSdk 34
-        versionCode 14954
-        versionName "14.9.54-DEV"
+        versionCode 14955
+        versionName "14.9.55-DEV"
     }
 
     buildTypes {
         release {
+            // Varian Release, bukan assembleDebug. Penandatanganan sementara
+            // memakai debug keystore bawaan Gradle agar APK dapat dipasang.
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
