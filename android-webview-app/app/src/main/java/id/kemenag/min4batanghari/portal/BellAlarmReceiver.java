@@ -67,12 +67,9 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
                 "Bel dan Narasi MIN4", NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("Suara dan narasi jadwal kegiatan MIN 4 Batang Hari");
-            // Kanal baru dengan suara alarm aktif sebagai lapisan bunyi cadangan.
-            AudioAttributes alarmAttributes = new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ALARM)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build();
-            channel.setSound(sound, alarmAttributes);
+            // Kanal notifikasi dibuat senyap karena nada bel diputar satu kali
+            // oleh BellAudioService melalui STREAM_ALARM. Ini mencegah bunyi ganda.
+            channel.setSound(null, null);
             channel.enableVibration(true);
             nm.createNotificationChannel(channel);
         }
@@ -89,10 +86,8 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setContentIntent(content);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            builder.setSound(sound);
-        }
-        // STREAM_ALARM pada ToneGenerator menjadi satu-satunya sumber bunyi bel.
+        // Notifikasi tidak menambahkan suara kedua; audio dijalankan oleh
+        // BellAudioService agar nada bel dan narasi berurutan.
 
         try {
             nm.notify(id.hashCode(), builder.build());
