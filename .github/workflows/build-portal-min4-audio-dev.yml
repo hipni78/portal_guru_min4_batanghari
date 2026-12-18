@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - perbaikan-audio-bel-narasi-v14-9-56-dev
+      - audio-service-bel-narasi-v14-9-57-dev
 permissions:
   contents: read
 jobs:
