@@ -7,7 +7,7 @@
 
 // Token disimpan di Apps Script Script Properties: FONNTE_TOKEN.
 var FONNTE_TOKEN_DEFAULT = "";
-var WA_WAKA_DEFAULT = "6282227097005";
+var WA_WAKA_DEFAULT = ""; // No fallback recipient; explicit Script Properties only.
 var WA_GROUP_MIN4_ID = "120363400806587268@g.us";
 var WA_GROUP_MIN4_NAME = "MIN 4 Batang Hari-ASN";
 
@@ -159,14 +159,29 @@ function doPost(e) {
     if (action === "wa_test_wakur") {
       var testMessage=String(payload.message||"").trim();
       if(!testMessage) return jsonResponse_({ok:false,blocked:true,error:"Pesan uji kosong."});
-      var testToken=String(PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN")||"").trim();
+      var propsTest=PropertiesService.getScriptProperties();
+      var testToken=String(propsTest.getProperty("FONNTE_TOKEN")||"").trim();
       if(!testToken) return jsonResponse_({ok:false,blocked:true,error:"Fonnte belum diaktifkan pada Script Properties."});
-      var testArmed=String(PropertiesService.getScriptProperties().getProperty("WA_TEST_ARMED")||"").toLowerCase()==="true";
+      var testArmed=String(propsTest.getProperty("WA_TEST_ARMED")||"").toLowerCase()==="true";
       if(!testArmed) return jsonResponse_({ok:false,blocked:true,error:"Uji Wakur belum diaktifkan secara eksplisit pada Script Properties."});
-      var wakur=normalizeWa_(PropertiesService.getScriptProperties().getProperty("WA_TEST_WAKUR")||"");
-      if(!wakur) return jsonResponse_({ok:false,blocked:true,error:"Nomor uji Wakur belum dikonfigurasi secara eksplisit."});
-      var testResult=sendFonnteBatch_([wakur],testMessage,testToken,"TEST_WAKUR_"+Utilities.getUuid());
-      return jsonResponse_({ok:true,action:action,recipientScope:"WAKUR_ONLY",wa:testResult});
+      var wakur=normalizeWa_(propsTest.getProperty("WA_TEST_WAKUR")||"");
+      if(!wakur || wakur!=="6282177188070") return jsonResponse_({ok:false,blocked:true,error:"Nomor uji tidak cocok dengan nomor Wakur yang telah dikonfirmasi."});
+      var testLock=LockService.getScriptLock();
+      testLock.waitLock(20000);
+      try {
+        if(String(propsTest.getProperty("WA_TEST_ARMED")||"").toLowerCase()!=="true") return jsonResponse_({ok:false,blocked:true,error:"Otorisasi uji sudah digunakan atau dicabut."});
+        var testLedger=getOrCreateSheet_(getTargetSpreadsheet_(),SHEET_WA_LEDGER);
+        if(testLedger.getLastRow()===0) testLedger.appendRow(["KEY","ANNOUNCEMENT_ID","RECIPIENT","STATUS","UPDATED_AT","DETAIL"]);
+        var testKey="TEST_WAKUR_ONESHOT|6282177188070";
+        var testRows=testLedger.getLastRow()>1?testLedger.getRange(2,1,testLedger.getLastRow()-1,6).getValues():[];
+        for(var ti=0;ti<testRows.length;ti++) if(String(testRows[ti][0])===testKey) return jsonResponse_({ok:false,blocked:true,error:"Uji satu kali untuk Wakur sudah pernah diproses."});
+        testLedger.appendRow([testKey,"TEST_WAKUR_ONESHOT","6282177188070","CLAIMED",new Date(),"One-shot authorization consumed before provider call"]);
+        propsTest.setProperty("WA_TEST_ARMED","false");
+        var testResult=sendFonnteBatch_([wakur],testMessage,testToken,"TEST_WAKUR_ONESHOT");
+        var testStatus=Number(testResult.sent||0)===1?"SENT":"UNKNOWN";
+        testLedger.getRange(testLedger.getLastRow(),4,1,3).setValues([[testStatus,new Date(),JSON.stringify(testResult).slice(0,1000)]]);
+        return jsonResponse_({ok:testStatus==="SENT",action:action,recipientScope:"WAKUR_ONLY",wa:testResult});
+      } finally { testLock.releaseLock(); }
     }
     if (
       action === "dispatch_wa" ||
