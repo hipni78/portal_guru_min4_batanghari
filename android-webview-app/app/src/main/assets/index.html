@@ -234,7 +234,7 @@
           <img id="headerKemenagLogoImg" alt="Logo Kemenag" class="w-full h-full object-contain" />
         </div>
         <div class="min-w-0">
-          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.53-DEV</span></div>
+          <div class="flex items-center gap-1.5 min-w-0"><p class="text-[10px] font-bold tracking-wider uppercase text-amber-300 truncate">Kementerian Agama Kab. Batang Hari</p><span class="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/60 text-amber-200 text-[9px] font-black uppercase shrink-0">v14.9.54-DEV</span></div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">MIN 4 BATANG HARI</h1>
         </div>
       </div>
@@ -1358,7 +1358,7 @@
         else if(t.getAttribute("data-action")==="buka-lab-audio")openMin4AudioLab();
       });
 
-      function checkDailyBellReminders(forceTestEvent) {
+      function checkDailyBellReminders() {
         if (!state) return;
         if (!state.pengingatWaktu || typeof state.pengingatWaktu !== "object") {
           state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true, lastTriggeredKey: "" };
@@ -1367,20 +1367,6 @@
         var dayName = getDayNameIndo(todayIso);
         var timeline = getDailyBellTimeline(dayName);
 
-        if (forceTestEvent) {
-          var testTl = timeline.isKbm ? timeline : getDailyBellTimeline("Senin");
-          var sampleEv = (testTl.events && testTl.events[0]) || {
-            title: "Waktu Masuk Pelajaran",
-            timeStr: (state.jamConfig && state.jamConfig.jamMulai) || "07:30",
-            desc: "Pengingat waktu masuk pelajaran, istirahat, dan pulang MIN 4 Batang Hari"
-          };
-          showToast("🔔 " + sampleEv.title + " (" + sampleEv.timeStr + " WIB) — " + sampleEv.desc, "info");
-          if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
-            window.AndroidBell.testNow();
-          }
-          playReminderChimeAndVoice(buildReminderNarration(sampleEv), sampleEv);
-          return;
-        }
 
         if (!timeline.isKbm) return;
         var evList = timeline.events || [];
@@ -1396,7 +1382,7 @@
               state.pengingatWaktu.lastTriggeredKey = trigKey;
               saveState();
               showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
-              playReminderChimeAndVoice(buildReminderNarration(ev), ev);
+              if (!window.AndroidBell) playReminderChimeAndVoice(buildReminderNarration(ev), ev);
             }
           }
         }
@@ -1433,7 +1419,7 @@
                 voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
             });
           }
-          var signature = items.map(function(x){return x.id+"@"+x.at;}).join("|");
+          var signature = items.map(function(x){return x.id+"@"+x.at+"@"+x.soundEnabled+"@"+x.voiceEnabled;}).join("|");
           if (signature !== __min4NativeBellLastSync) {
             window.AndroidBell.replaceSchedule(JSON.stringify(items));
             __min4NativeBellLastSync = signature;
@@ -19414,12 +19400,14 @@ function openF4Preview(reportType) {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.soundEnabled = !(state.pengingatWaktu.soundEnabled !== false);
             saveState();
+            syncNativeBellSchedule();
             openPengingatWaktuSubModal();
             showToast("Nada bel pengingat: " + (state.pengingatWaktu.soundEnabled ? "AKTIF" : "NONAKTIF"), "info");
           } else if (act === "toggle-suara-tts-pengingat") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.voiceEnabled = !(state.pengingatWaktu.voiceEnabled !== false);
             saveState();
+            syncNativeBellSchedule();
             openPengingatWaktuSubModal();
             showToast("Suara pengumuman waktu: " + (state.pengingatWaktu.voiceEnabled ? "AKTIF" : "NONAKTIF"), "info");
 } else if (act === "bersihkan-absen-hantu") {
