@@ -11828,88 +11828,17 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         }
       }
 
+      // v14.9.59-DEV SAFETY: disable client-originated announcement sends.
+      // The server remains authoritative; no stale client may trigger a broadcast.
       function dispatchPengumumanToWa(pgmObj, opts) {
-        if (!pgmObj) return { sentCount: 0, noWaCount: 0, text: "" };
-        var options = opts || {};
-        var fullText = buildFormattedWaAnnouncementText(pgmObj);
-        var recipients = getTargetGuruWaList(pgmObj.targetKelompok || "SEMUA_GURU");
-        var sentRecipients = recipients.filter(function (r) { return r.hasWa; });
-        var missingRecipients = recipients.filter(function (r) { return !r.hasWa; });
-        var waList = sentRecipients.map(function (r) { return r.wa; });
-        var noWaCount = missingRecipients.length;
-        var sentNames = sentRecipients.map(function (r) { return r.nama + (r.wa ? (" (" + r.wa + ")") : ""); });
-        var missingNames = missingRecipients.map(function (r) { return r.nama; });
-        pgmObj.lastSentNames = sentNames;
-        pgmObj.lastMissingWaNames = missingNames;
-
-        var gasPromise = dispatchWaActionToGas(pgmObj, recipients, options);
-        if (gasPromise && typeof gasPromise.then === "function") {
-          gasPromise.then(function (resGas) {
-            if (!options.silent && uiState.activeModal === "pengumumanWa") {
-              renderModalContent("pengumumanWa");
-            }
-            return resGas;
-          });
-        }
-
-        var nowIso = getTodayISO();
-        if (!Array.isArray(pgmObj.sentDates)) pgmObj.sentDates = [];
-        if (pgmObj.sentDates.indexOf(nowIso) === -1) pgmObj.sentDates.push(nowIso);
-        pgmObj.lastSentAt = nowIso + " " + getNowHHMM();
-        pgmObj.lastSentCount = waList.length;
-
-        if (!Array.isArray(state.pengumumanHistory)) state.pengumumanHistory = [];
-        state.pengumumanHistory.unshift({
-          id: "LOG-" + String(Date.now()).slice(-5),
-          pgmId: pgmObj.id,
-          judul: pgmObj.judul,
-          tanggalTarget: pgmObj.tanggalTarget,
-          sentAt: pgmObj.lastSentAt,
-          mode: options.auto ? "OTOMATIS" : "MANUAL",
-          recipientCount: waList.length,
-          missingWaCount: noWaCount,
-          sentNames: sentNames,
-          missingWaNames: missingNames,
-          dispatched: true,
-          preview: fullText
-        });
-        if (state.pengumumanHistory.length > 50) state.pengumumanHistory.length = 50;
-
-        saveState();
-        if (!options.silent) {
-          showToast(
-            (options.auto ? "🤖 Otomatis Terkirim (dispatch_wa): " : "📤 Pengumuman Dikirim (dispatch_wa): ") +
-            waList.length + " nomor guru" + (noWaCount ? (" (" + noWaCount + " belum isi No. WA)") : ""),
-            "success"
-          );
-        }
-        return { sentCount: waList.length, noWaCount: noWaCount, text: fullText, dispatched: true };
+        var msg = "Pengiriman pengumuman sementara dinonaktifkan untuk pengamanan WA. Uji hanya melalui jalur Wakur setelah persetujuan.";
+        if (typeof showToast === "function") showToast(msg, "warn");
+        return Promise.resolve({ ok: false, blocked: true, reason: "WA_SAFETY_LOCK" });
       }
 
+      // v14.9.59-DEV SAFETY: scheduler is paused until server deployment and Wakur test pass.
       function runScheduledWaAnnouncements() {
-        if (!Array.isArray(state.pengumumanList) || !state.pengumumanList.length) return 0;
-        var todayIso = getTodayISO();
-        var nowHm = getNowHHMM();
-        var triggered = 0;
-
-        state.pengumumanList.forEach(function (pgm) {
-          if (!pgm || !pgm.otomatis) return;
-          if (!Array.isArray(pgm.sentDates)) pgm.sentDates = [];
-          if (pgm.sentDates.indexOf(todayIso) !== -1) return;
-
-          var targetDate = pgm.tanggalTarget || "";
-          var targetTime = pgm.jamKirim || "07:30";
-          // Kirim otomatis pada tanggal target atau hari setelahnya jika belum terkirim, saat jam kirim telah tiba/lewat
-          if (targetDate && todayIso >= targetDate && nowHm >= targetTime) {
-            dispatchPengumumanToWa(pgm, { auto: true, silent: false });
-            triggered++;
-          }
-        });
-
-        if (triggered > 0 && uiState.activeModal === "pengumumanWa") {
-          renderModalContent("pengumumanWa");
-        }
-        return triggered;
+        return 0;
       }
 
       function renderSubmodalAutoSyncBanner(ptkId) {
