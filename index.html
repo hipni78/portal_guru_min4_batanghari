@@ -18539,7 +18539,7 @@ function openF4Preview(reportType) {
           state.pengumumanList = (state.pengumumanList || []).filter(function (x) { return x.id !== pgmIdDel; });
           state.lastMasterUpdatedAt = Date.now();
           saveState();
-          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "pengumuman_deleted" }, fullState: state }); } catch (eSyncDel) {}
+          try { sendSilentGasPayload({ action: "delete_announcement", ids: [pgmIdDel] }); } catch (eSyncDel) {}
           renderModalContent("pengumumanWa");
           showToast("Pengumuman tersimpan berhasil dihapus!", "success");
           return;
@@ -18565,10 +18565,11 @@ function openF4Preview(reportType) {
 
         var clearAllPgmBtn = target.closest("[data-clear-all-pgm-wa]");
         if (clearAllPgmBtn) {
+          var idsToDeleteAllPgm = (state.pengumumanList || []).map(function (x) { return String(x && x.id || "").trim(); }).filter(Boolean);
           state.pengumumanList = [];
           state.lastMasterUpdatedAt = Date.now();
           saveState();
-          try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "pengumuman_deleted" }, fullState: state }); } catch (eSyncDel) {}
+          try { sendSilentGasPayload({ action: "delete_announcement", ids: idsToDeleteAllPgm }); } catch (eSyncDel) {}
           renderModalContent("pengumumanWa");
           showToast("Semua pengumuman tersimpan telah dihapus!", "success");
           return;
