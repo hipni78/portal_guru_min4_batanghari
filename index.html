@@ -9588,19 +9588,8 @@
           rdmMateri: {},
           rdmKatrol: {},
           jurnalKbc: [],
-          pengumumanList: [
-            {
-              id: "PGM-RDM-MAPEL-141226",
-              judul: "Segera Selesaikan Input Nilai RDM (Khusus Guru Mata Pelajaran)",
-              tanggalTarget: "2026-12-14",
-              jamKirim: "07:30",
-              otomatis: true,
-              targetKelompok: "GURU_MAPEL",
-              pesan: "Assalamu'alaikum Wr. Wb.\nYth. Bapak/Ibu *Guru Mata Pelajaran* MIN 4 Batang Hari,\nMohon untuk *segera menyelesaikan input nilai pada Aplikasi RDM* (Nilai Harian/Sumatif, SAS, Katrol, dan Deskripsi Capaian Kompetensi) serta melakukan *Kirim Nilai* agar Wali Kelas dapat segera memproses rekap nilai & pencetakan rapor Semester Ganjil TP 2026/2027 paling lambat hari *Senin, 14 Desember 2026*.\nTerima kasih atas kerja samanya.",
-              sentDates: [],
-              createdAt: "2026-12-12 06:40"
-            }
-          ],
+          // Pengumuman bawaan kosong; hanya data yang dibuat admin yang ditampilkan.
+          pengumumanList: [],
           alertLog: {},
           syncQueue: [],
           syncMeta: {
@@ -10157,12 +10146,18 @@
             base.rdmKatrol = parsed.rdmKatrol || {};
             base.jurnalKbc = Array.isArray(parsed.jurnalKbc) ? parsed.jurnalKbc : [];
             if (Array.isArray(parsed.pengumumanList)) {
-              base.pengumumanList = parsed.pengumumanList.map(function (pIt) {
+              base.pengumumanList = parsed.pengumumanList.filter(function (pIt) {
+                if (!pIt) return false;
+                var legacyId = String(pIt.id || "").trim();
+                var legacyTitle = String(pIt.judul || "").trim();
+                if (legacyId === "PGM-RDM-MAPEL-141226") return false;
+                if (legacyTitle === "Segera Selesaikan Input Nilai RDM (Khusus Guru Mata Pelajaran)"
+                    && String(pIt.tanggalTarget || "") <= "2026-12-14") return false;
+                return true;
+              }).map(function (pIt) {
                 var cp = Object.assign({}, pIt);
-                var validGrps = ["GURU_KELAS", "GURU_MAPEL", "SEMUA_GURU", "TENDIK", "SISWA_WALI_MURID"];
-                if (validGrps.indexOf(cp.targetKelompok) === -1) {
-                  cp.targetKelompok = "GURU_MAPEL";
-                }
+                var validGrps = ["GURU_KELAS", "GURU_MAPEL", "SEMUA_GURU", "GROUP_MIN4", "TENDIK", "SISWA_WALI_MURID"];
+                if (validGrps.indexOf(cp.targetKelompok) === -1) cp.targetKelompok = "GURU_MAPEL";
                 return cp;
               });
             }
