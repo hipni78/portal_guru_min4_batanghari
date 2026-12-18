@@ -161,8 +161,10 @@ function doPost(e) {
       if(!testMessage) return jsonResponse_({ok:false,blocked:true,error:"Pesan uji kosong."});
       var testToken=String(PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN")||"").trim();
       if(!testToken) return jsonResponse_({ok:false,blocked:true,error:"Fonnte belum diaktifkan pada Script Properties."});
-      var wakur=normalizeWa_(PropertiesService.getScriptProperties().getProperty("WA_TEST_WAKUR")||WA_WAKA_DEFAULT);
-      if(!wakur) return jsonResponse_({ok:false,blocked:true,error:"Nomor uji Wakur belum dikonfigurasi."});
+      var testArmed=String(PropertiesService.getScriptProperties().getProperty("WA_TEST_ARMED")||"").toLowerCase()==="true";
+      if(!testArmed) return jsonResponse_({ok:false,blocked:true,error:"Uji Wakur belum diaktifkan secara eksplisit pada Script Properties."});
+      var wakur=normalizeWa_(PropertiesService.getScriptProperties().getProperty("WA_TEST_WAKUR")||"");
+      if(!wakur) return jsonResponse_({ok:false,blocked:true,error:"Nomor uji Wakur belum dikonfigurasi secara eksplisit."});
       var testResult=sendFonnteBatch_([wakur],testMessage,testToken,"TEST_WAKUR_"+Utilities.getUuid());
       return jsonResponse_({ok:true,action:action,recipientScope:"WAKUR_ONLY",wa:testResult});
     }
@@ -697,7 +699,7 @@ function finishAnnouncementRecipient_(id,number,status,detail){
  for(var i=0;i<rows.length;i++) if(String(rows[i][0])===key){sh.getRange(i+2,4,1,3).setValues([[status,new Date(),String(detail||"").slice(0,1000)]]);return;}
 }
 function sendFonnteBatch_(targets, message, customToken, dedupPrefix) {
-  var token = String(customToken || PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN") || FONNTE_TOKEN_DEFAULT || "").trim();
+  var token = String(PropertiesService.getScriptProperties().getProperty("FONNTE_TOKEN") || "").trim();
   if (!token || !message || !targets.length) return { sent: 0, targets: targets };
 
   var sentCount = 0;
