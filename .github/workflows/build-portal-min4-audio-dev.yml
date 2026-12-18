@@ -1,9 +1,9 @@
-name: Build Portal Guru MIN4 Audio DEV APK
+name: Build Portal Guru MIN4 Release APK
 on:
   workflow_dispatch:
   push:
     branches:
-      - pengingat-otomatis-sebenarnya-v14-9-54-dev
+      - nama-portal-release-v14-9-55-dev
 permissions:
   contents: read
 jobs:
@@ -27,12 +27,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Build DEV APK
-        run: gradle -p android-webview-app --no-daemon assembleDebug
-      - name: Upload test APK
+      - name: Build Release APK
+        run: gradle -p android-webview-app --no-daemon assembleRelease
+      - name: Rename APK to Portal Guru MIN4
+        run: cp android-webview-app/app/build/outputs/apk/release/app-release.apk android-webview-app/app/build/outputs/apk/release/Portal-Guru-MIN4.apk
+      - name: Upload Portal Guru MIN4 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Portal-Guru-MIN4-v14.9.54-DEV-PENGINGAT-OTOMATIS
-          path: android-webview-app/app/build/outputs/apk/debug/app-debug.apk
+          name: Portal-Guru-MIN4-v14.9.55
+          path: android-webview-app/app/build/outputs/apk/release/Portal-Guru-MIN4.apk
           if-no-files-found: error
           retention-days: 30
