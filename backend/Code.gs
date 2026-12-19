@@ -113,8 +113,20 @@ function doGet(e) {
 
 function doPost(e) {
   try {
-    var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";
-    var payload = JSON.parse(rawBody);
+    // Kiriman browser memakai form-urlencoded dengan field payload.
+    // Prioritaskan e.parameter.payload agar state lengkap laptop tersimpan utuh;
+    // tetap dukung klien lama yang mengirim JSON mentah.
+    var formPayload = (e && e.parameter && e.parameter.payload) ? String(e.parameter.payload) : "";
+    var rawBody = formPayload || ((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");
+    var payload;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch (parseErr) {
+      // Fallback jika runtime menyajikan body form-urlencoded pada postData.contents.
+      var matchPayload = String(rawBody).match(/(?:^|&)payload=([^&]*)/);
+      if (!matchPayload) throw parseErr;
+      payload = JSON.parse(decodeURIComponent(matchPayload[1].replace(/\+/g, " ")));
+    }
     var action = String(payload.action || "push_state").trim();
 
     if (action === "event_append") {
