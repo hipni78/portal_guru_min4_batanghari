@@ -12736,6 +12736,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           uiState.presensiDate = getTodayISO();
           uiState.presensiDayFilter = "TODAY";
         }
+        // Setiap membuka Presensi Siswa, mulai dari tanggal kalender HP saat ini.
+        // Pilihan tanggal manual hanya berlaku selama modal sedang dibuka.
+        if (modalId === "presensiSiswa") {
+          uiState.siswaDate = getTodayISO();
+        }
         uiState.activeModal = modalId;
         var backdrop = document.getElementById("modalBackdrop");
         if (backdrop) {
@@ -19744,12 +19749,9 @@ function openF4Preview(reportType) {
           uiState.presensiGuruFilter = t.value;
           renderModalContent(uiState.activeModal || "presensiGuru");
         } else if (t.id === "inputSiswaDate") {
+          // Tanggal presensi mengikuti tanggal yang dipilih, termasuk akhir pekan.
+          // Jadwal tatap muka tetap difilter berdasarkan nama hari dari tanggal ini.
           var rawSwDt = t.value || getTodayISO();
-          if (!isKbmDayIso(rawSwDt)) {
-            rawSwDt = clampToKbmDayIso(rawSwDt);
-            t.value = rawSwDt;
-            showToast("Hari KBM MIN 4 Batang Hari hanya Senin–Jumat. Dialihkan ke Jumat (" + rawSwDt + ").", "warn");
-          }
           uiState.siswaDate = rawSwDt;
           renderModalContent("presensiSiswa");
         } else if (t.id === "inputPiketDate") {
