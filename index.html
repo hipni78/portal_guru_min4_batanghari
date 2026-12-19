@@ -278,6 +278,14 @@
   <!-- TOAST HOST -->
   <div id="toastHost" class="fixed top-3 left-1/2 -translate-x-1/2 z-[150] w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
 
+  <!-- SERVER-VERIFIED LOGIN GATE: Auth.html is served by the configured Apps Script Web App. -->
+  <div id="portalAuthGate" class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 p-0 sm:p-4">
+    <div class="w-full h-full sm:h-[min(720px,94vh)] sm:max-w-[520px] overflow-hidden sm:rounded-3xl bg-slate-100 shadow-2xl border border-white/20">
+      <iframe id="portalAuthFrame" title="Login Portal Guru MIN 4" class="w-full h-full border-0" referrerpolicy="no-referrer"></iframe>
+      <div id="portalAuthGateError" class="hidden p-5 text-center text-sm font-bold text-rose-800">Halaman autentikasi belum dapat dibuka. Periksa URL Web App GAS pada pengaturan aplikasi.</div>
+    </div>
+  </div>
+
   <!-- HEADER KEMENAG HIJAU ZAMRUD -->
   <header class="bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white pt-4 pb-20 px-4 rounded-b-[2rem] shadow-lg relative overflow-hidden">
     <div class="max-w-4xl lg:max-w-6xl mx-auto flex items-center justify-between gap-2 relative z-10">
@@ -21990,6 +21998,54 @@ function openF4Preview(reportType) {
           }
         }
       });
+
+            // SERVER-VERIFIED ACCOUNT SESSION (staged rollout).
+      // The iframe uses google.script.run inside Apps Script to avoid exposing credentials in URL/query strings.
+      (function initPortalAuthGate_() {
+        var gate = document.getElementById("portalAuthGate");
+        var frame = document.getElementById("portalAuthFrame");
+        var gateError = document.getElementById("portalAuthGateError");
+        var selector = document.getElementById("headerActivePtkSelect");
+        var token = "";
+        try { token = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eStore) {}
+        var gasUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        if (!gate || !frame || !gasUrl || gasUrl.indexOf("https://script.google.com/macros/s/") !== 0) {
+          if (frame) frame.classList.add("hidden");
+          if (gateError) { gateError.classList.remove("hidden"); gateError.textContent = "URL Web App autentikasi tidak valid. Pastikan pengaturan GAS menggunakan Web App Portal Guru MIN4 yang aktif."; }
+          return;
+        }
+        window.addEventListener("message", function (ev) {
+          if (ev.source !== frame.contentWindow || !ev.data || typeof ev.data !== "object") return;
+          if (ev.data.type === "PORTAL_AUTH_INVALID") {
+            try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClear) {}
+            if (gate) gate.classList.remove("hidden");
+            if (selector) selector.disabled = false;
+            return;
+          }
+          if (ev.data.type !== "PORTAL_AUTH_RESULT") return;
+          var account = ev.data.account || {};
+          var newToken = String(ev.data.token || "");
+          var ptkId = String(account.ptkId || "").trim();
+          if (!newToken || !ptkId || !["wakakur","kepala","guru","tendik"].includes(String(account.role || ""))) return;
+          try { sessionStorage.setItem("MIN4_PORTAL_AUTH_TOKEN", newToken); } catch (eSaveToken) {}
+          window.__portalAuthAccount = account;
+          state.activePtkId = ptkId;
+          saveState();
+          if (selector) { selector.value = ptkId; selector.disabled = true; }
+          if (typeof renderDashboard === "function") renderDashboard();
+          if (typeof refreshMainMenuCardsByRole === "function") refreshMainMenuCardsByRole();
+          if (uiState.activeModal && typeof renderModalContent === "function") renderModalContent(uiState.activeModal);
+          if (gate) gate.classList.add("hidden");
+          showToast("Login server berhasil: " + String(account.name || ptkId), "success");
+        });
+        frame.addEventListener("load", function () {
+          if (token) {
+            try { frame.contentWindow.postMessage({type:"PORTAL_AUTH_RESUME",token:token}, "*"); } catch (eResume) {}
+          }
+        });
+        var authUrl = gasUrl + (gasUrl.indexOf("?") === -1 ? "?" : "&") + "page=auth_ui";
+        frame.src = authUrl;
+      })();
 
             // Fallback safety check for menu cards & dashboard schedule + auto-sync cloud
       try {
