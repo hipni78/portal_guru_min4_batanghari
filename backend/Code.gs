@@ -1066,8 +1066,9 @@ function authFindAccount_(login) {
   return matches.length===1?matches[0]:null;
 }
 function publicPortalAccount_(a) {
-  var person=authFindPerson_(a.ptkId)||{};
-  return {ptkId:a.ptkId,username:a.username,role:a.role,name:person.name||a.ptkId,active:a.active,mustChangePassword:a.mustChange};
+  // Jangan membaca seluruh state guru/tendik pada setiap login/auth_me.
+  // Identitas PTK sudah tervalidasi saat bootstrap/pembuatan akun.
+  return {ptkId:a.ptkId,username:a.username,role:a.role,name:a.ptkId,active:a.active,mustChangePassword:a.mustChange};
 }
 function bootstrapPortalAccounts_(p) {
   var props=PropertiesService.getScriptProperties();
