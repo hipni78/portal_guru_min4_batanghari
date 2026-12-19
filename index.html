@@ -9929,7 +9929,7 @@
         siswaKelas: "6A",
         siswaMode: "collective",
         pantauTab: "guru",
-        pantauDate: clampToKbmDayIso(getTodayISO()),
+        pantauDate: getTodayISO(),
         pantauKelas: "ALL",
         cekKmaKelasOpen: false,
         cekKmaAllRombel: false,
@@ -12743,6 +12743,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         // Pilihan tanggal manual hanya berlaku selama modal sedang dibuka.
         if (modalId === "presensiSiswa") {
           uiState.siswaDate = getTodayISO();
+        }
+        // Pantauan dibuka selalu pada tanggal kalender HP saat ini.
+        // Tanggal manual tetap dapat dipilih selama modal terbuka.
+        if (modalId === "pantauAbsen") {
+          uiState.pantauDate = getTodayISO();
         }
         uiState.activeModal = modalId;
         var backdrop = document.getElementById("modalBackdrop");
@@ -19785,12 +19790,8 @@ function openF4Preview(reportType) {
           uiState.siswaKelas = t.value;
           renderModalContent("presensiSiswa");
         } else if (t.id === "inputPantauDate") {
+          // Pantauan dapat melihat tanggal apa pun; hari dan jadwal mengikuti tanggal terpilih.
           var rawPtDt = t.value || getTodayISO();
-          if (!isKbmDayIso(rawPtDt)) {
-            rawPtDt = clampToKbmDayIso(rawPtDt);
-            t.value = rawPtDt;
-            showToast("Hari KBM MIN 4 Batang Hari dikunci Senin–Jumat. Dialihkan ke Jumat (" + rawPtDt + ").", "warn");
-          }
           uiState.pantauDate = rawPtDt;
           renderModalContent("pantauAbsen");
         } else if (t.id === "selectPantauKelas") {
