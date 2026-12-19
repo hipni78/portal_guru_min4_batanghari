@@ -9919,7 +9919,7 @@
       }
       var uiState = {
         activeModal: null,
-        presensiDate: clampToKbmDayIso(getTodayISO()),
+        presensiDate: getTodayISO(),
         presensiDayFilter: "TODAY",
         presensiScope: "MINE",
         presensiViewMode: "PRESENSI",
@@ -12731,6 +12731,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var rKey = getRoleKeyOfPtk(activeEntry);
           showToast("Menu ini tidak termasuk hak akses peran " + getRoleLabelIndo(rKey) + ".", "warn");
           return;
+        }
+        if (modalId === "presensiGuru") {
+          uiState.presensiDate = getTodayISO();
+          uiState.presensiDayFilter = "TODAY";
         }
         uiState.activeModal = modalId;
         var backdrop = document.getElementById("modalBackdrop");
@@ -19723,12 +19727,8 @@ function openF4Preview(reportType) {
           }
         } else if (t.id === "inputPresensiDate") {
           var rawPrDt = t.value || getTodayISO();
-          if (!isKbmDayIso(rawPrDt)) {
-            rawPrDt = clampToKbmDayIso(rawPrDt);
-            t.value = rawPrDt;
-            showToast("Hari KBM MIN 4 Batang Hari dikunci Senin–Jumat. Dialihkan ke Jumat (" + rawPrDt + ").", "warn");
-          }
           uiState.presensiDate = rawPrDt;
+          uiState.presensiDayFilter = "TODAY";
           renderModalContent("presensiGuru");
                 } else if (t.id === "selectJadwalKelasRombel") {
           uiState.jadwalKelasRombel = t.value || "1A";
