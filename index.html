@@ -344,6 +344,10 @@
               class="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-extrabold shrink-0">
               ✏️ Profil Guru
             </button>
+            <button type="button" id="portalLogoutBtn"
+              class="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[10px] font-extrabold shrink-0">
+              ↪️ Ganti Akun
+            </button>
           </div>
           <p id="profileNipMapelText" class="text-xs font-semibold text-slate-600 truncate">NIP. 197803082007101001 • Fiqih, Bahasa Arab</p>
           <p id="profileKamadText" class="text-[11px] font-bold text-emerald-800 truncate">Kepala Madrasah: RAMLINA, S.Pd.I (NIP. 197002051999032005)</p>
@@ -22020,6 +22024,18 @@ function openF4Preview(reportType) {
           if (!ev.data || typeof ev.data !== "object") return;
           var authOrigin = String(ev.origin || "");
           if (!(authOrigin === "https://script.google.com" || authOrigin.endsWith(".googleusercontent.com"))) return;
+          if (ev.data.type === "PORTAL_AUTH_LOGOUT_RESULT") {
+            if (!ev.data.ok) {
+              showToast(String(ev.data.error || "Gagal keluar dari akun."), "error");
+              return;
+            }
+            try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClearLogout) {}
+            window.__portalAuthAccount = null;
+            if (selector) { selector.disabled = false; }
+            if (gate) gate.classList.remove("hidden");
+            showToast("Berhasil keluar. Silakan masuk dengan akun lain.", "success");
+            return;
+          }
           if (ev.data.type === "PORTAL_AUTH_INVALID") {
             try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClear) {}
             if (gate) gate.classList.remove("hidden");
@@ -22048,6 +22064,23 @@ function openF4Preview(reportType) {
             console.error("Portal login berhasil, tetapi render dashboard mengalami kendala:", eRenderAuth);
             showToast("Login berhasil. Ada kendala saat memperbarui tampilan; muat ulang halaman jika perlu.", "warning");
           }
+        });
+        var logoutBtn = document.getElementById("portalLogoutBtn");
+        if (logoutBtn) logoutBtn.addEventListener("click", function () {
+          var currentToken = "";
+          try { currentToken = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eReadToken) {}
+          if (!currentToken) {
+            if (gate) gate.classList.remove("hidden");
+            return;
+          }
+          if (!window.confirm("Keluar dari akun ini dan kembali ke halaman login?")) return;
+          logoutBtn.disabled = true;
+          try { frame.contentWindow.postMessage({type:"PORTAL_AUTH_LOGOUT_REQUEST",token:currentToken}, "*"); }
+          catch (eLogoutSend) {
+            logoutBtn.disabled = false;
+            showToast("Permintaan keluar belum dapat dikirim. Coba muat ulang halaman.", "error");
+          }
+          setTimeout(function () { logoutBtn.disabled = false; }, 5000);
         });
         frame.addEventListener("load", function () {
           if (token) {
