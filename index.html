@@ -22015,7 +22015,11 @@ function openF4Preview(reportType) {
           return;
         }
         window.addEventListener("message", function (ev) {
-          if (ev.source !== frame.contentWindow || !ev.data || typeof ev.data !== "object") return;
+          // Pesan Auth.html dapat berasal dari iframe sandbox HtmlService yang bersarang.
+          // Batasi berdasarkan origin Google, lalu validasi token dan struktur akun di bawah.
+          if (!ev.data || typeof ev.data !== "object") return;
+          var authOrigin = String(ev.origin || "");
+          if (!(authOrigin === "https://script.google.com" || authOrigin.endsWith(".googleusercontent.com"))) return;
           if (ev.data.type === "PORTAL_AUTH_INVALID") {
             try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClear) {}
             if (gate) gate.classList.remove("hidden");
