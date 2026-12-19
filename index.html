@@ -22065,23 +22065,8 @@ function openF4Preview(reportType) {
             showToast("Login berhasil. Ada kendala saat memperbarui tampilan; muat ulang halaman jika perlu.", "warning");
           }
         });
-        var logoutBtn = document.getElementById("portalLogoutBtn");
-        if (logoutBtn) logoutBtn.addEventListener("click", function () {
-          var currentToken = "";
-          try { currentToken = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eReadToken) {}
-          if (!currentToken) {
-            if (gate) gate.classList.remove("hidden");
-            return;
-          }
-          if (!window.confirm("Keluar dari akun ini dan kembali ke halaman login?")) return;
-          logoutBtn.disabled = true;
-          try { frame.contentWindow.postMessage({type:"PORTAL_AUTH_LOGOUT_REQUEST",token:currentToken}, "*"); }
-          catch (eLogoutSend) {
-            logoutBtn.disabled = false;
-            showToast("Permintaan keluar belum dapat dikirim. Coba muat ulang halaman.", "error");
-          }
-          setTimeout(function () { logoutBtn.disabled = false; }, 5000);
-        });
+        // Handler logout dipasang melalui delegasi dokumen di bawah agar tetap aktif
+        // walaupun kartu profil dirender ulang oleh dashboard.
         frame.addEventListener("load", function () {
           if (token) {
             try { frame.contentWindow.postMessage({type:"PORTAL_AUTH_RESUME",token:token}, "*"); } catch (eResume) {}
@@ -22090,6 +22075,38 @@ function openF4Preview(reportType) {
         var authUrl = gasUrl + (gasUrl.indexOf("?") === -1 ? "?" : "&") + "page=auth_ui";
         frame.src = authUrl;
       })();
+
+      // Delegated logout handler: tetap bekerja meskipun elemen profil dibuat ulang.
+      document.addEventListener("click", function (ev) {
+        var target = ev.target && ev.target.closest ? ev.target.closest("#portalLogoutBtn") : null;
+        if (!target) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        var currentToken = "";
+        try { currentToken = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eReadToken) {}
+        if (!currentToken) {
+          var authGate = document.getElementById("portalAuthGate");
+          if (authGate) authGate.classList.remove("hidden");
+          showToast("Sesi lokal tidak ditemukan. Silakan masuk kembali.", "warn");
+          return;
+        }
+        if (!window.confirm("Keluar dari akun ini dan kembali ke halaman login?")) return;
+        target.disabled = true;
+        showToast("Memproses keluar dari akun...", "info");
+        var authFrame = document.getElementById("portalAuthFrame");
+        try {
+          if (!authFrame || !authFrame.contentWindow) throw new Error("Panel login belum siap.");
+          authFrame.contentWindow.postMessage({type:"PORTAL_AUTH_LOGOUT_REQUEST",token:currentToken}, "*");
+        } catch (eLogoutSend) {
+          target.disabled = false;
+          showToast("Permintaan keluar gagal dikirim: " + String(eLogoutSend.message || eLogoutSend), "error");
+          return;
+        }
+        setTimeout(function () {
+          target.disabled = false;
+          showToast("Belum menerima konfirmasi logout dari server. Muat ulang halaman dan coba lagi.", "error");
+        }, 7000);
+      }, true);
 
             // Fallback safety check for menu cards & dashboard schedule + auto-sync cloud
       try {
