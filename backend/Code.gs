@@ -1057,8 +1057,10 @@ function bootstrapPortalAccounts_(p) {
   var accounts=Array.isArray(p.accounts)?p.accounts:[];
   if(accounts.length!==2) return {ok:false,error:"Bootstrap awal harus memuat tepat dua akun: Wakakur dan Kepala Madrasah."};
   var required={"GR-08":"wakakur","KM-01":"kepala"}, seen={};
-  accounts.forEach(function(a){var id=String(a.ptkId||"").trim();if(!required[id]||seen[id])throw new Error("Akun awal hanya boleh GR-08 dan KM-01.");seen[id]=true;if(!authPasswordValid_(String(a.password||"")))throw new Error("Kata sandi awal minimal 10 karakter.");});
+  var bootstrapNames=[];
+  accounts.forEach(function(a){var id=String(a.ptkId||"").trim();if(!required[id]||seen[id])throw new Error("Akun awal hanya boleh GR-08 dan KM-01.");seen[id]=true;if(!authPasswordValid_(String(a.password||"")))throw new Error("Kata sandi awal minimal 10 karakter.");var uname=String(a.username||id).trim().toLowerCase();if(!uname||uname.length>80||bootstrapNames.indexOf(uname)!==-1)throw new Error("Username awal kosong, terlalu panjang, atau duplikat.");bootstrapNames.push(uname);});
   if(!seen["GR-08"]||!seen["KM-01"]) return {ok:false,error:"Akun GR-08 dan KM-01 wajib dibuat bersama."};
+  if(bootstrapNames.indexOf("gr-08")!==-1&&bootstrapNames.indexOf("km-01")!==-1){} 
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try {
     if(authRows_().length) return {ok:false,error:"TB_AKUN sudah berisi akun; bootstrap dibatalkan."};
@@ -1137,8 +1139,9 @@ function createPortalAccount_(session,p) {
   if(!person||!role||role==="wakakur"||role==="kepala")return {ok:false,error:"ID PTK tidak valid atau memiliki hak khusus."};
   var username=String(p.username||id).trim(), password=String(p.temporaryPassword||"");
   if(!username||username.length>80||!authPasswordValid_(password))return {ok:false,error:"Username wajib diisi dan kata sandi sementara minimal 10 karakter."};
-  var rows=authRows_();
-  if(rows.some(function(a){return a.ptkId.toLowerCase()===id.toLowerCase()||a.username.toLowerCase()===username.toLowerCase()||a.ptkId.toLowerCase()===username.toLowerCase()||a.username.toLowerCase()===id.toLowerCase();}))return {ok:false,error:"ID PTK atau username sudah digunakan."};
+  var rows=authRows_(), st=readFullPortalState_()||{}, allIds=[];
+  (Array.isArray(st.guruList)?st.guruList:[]).concat(Array.isArray(st.tendikList)?st.tendikList:[]).forEach(function(x){if(x&&x.id)allIds.push(String(x.id).trim().toLowerCase());});
+  if(rows.some(function(a){return a.ptkId.toLowerCase()===id.toLowerCase()||a.username.toLowerCase()===username.toLowerCase()||a.ptkId.toLowerCase()===username.toLowerCase()||a.username.toLowerCase()===id.toLowerCase();}) || (username.toLowerCase()!==id.toLowerCase()&&allIds.indexOf(username.toLowerCase())!==-1))return {ok:false,error:"ID PTK atau username sudah digunakan."};
   var sh=authAccountSheet_(),now=new Date(),salt=authRandomSalt_(),hash=authPbkdf2_(password,salt);
   sh.appendRow([id,username,role,salt,hash,true,true,now,now,0,0]);
   return {ok:true,account:{ptkId:id,username:username,role:role,name:person.name,active:true,mustChangePassword:true}};
@@ -1156,7 +1159,7 @@ function togglePortalAccount_(session,p) {
   if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mengubah status akun."};
   var id=String(p.ptkId||"").trim(), a=authRows_().filter(function(x){return x.ptkId===id;})[0];
   if(!a||id==="GR-08"||id==="KM-01")return {ok:false,error:"Akun tidak ditemukan atau merupakan akun pengelola utama."};
-  var active=Boolean(p.active);
+  var active=(p.active===true || String(p.active).toLowerCase()==="true");
   authAccountSheet_().getRange(a.row,6).setValue(active);
   if(!active)revokeAllPortalSessions_(id);
   return {ok:true,ptkId:id,active:active};
