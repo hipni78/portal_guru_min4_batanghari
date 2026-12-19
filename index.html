@@ -11395,6 +11395,8 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         var st = (state && state.settings) || {};
         var info = getActiveKaldikStatus();
         var smtAktif = st.semester || "Ganjil";
+        var activePtkForKaldik = findPtkById(state.activePtkId);
+        var canManageKaldik = isKepalaOrWakakur(activePtkForKaldik);
         var tpAktif = st.tahunPelajaran || "2026/2027";
         var meGanjil = parseInt(st.mingguEfektifGanjil, 10) || 19;
         var meGenap = parseInt(st.mingguEfektifGenap, 10) || 18;
@@ -11415,10 +11417,10 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
             '<p class="text-[11px] font-semibold leading-snug">' + esc(noteText) + '</p>' +
             (extraDates.length ? '<p class="text-[10px] opacity-90">' + extraDates.join(" • ") + '</p>' : '') +
           '</div>' +
-          '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 shrink-0">' +
+          (canManageKaldik ? '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 shrink-0">' +
             '<button type="button" data-action="quick-switch-semester" class="px-2.5 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[10px] font-extrabold">🔄 Pindah ke ' + (smtAktif === "Ganjil" ? "Semester Genap" : "Semester Ganjil") + '</button>' +
             '<button type="button" data-action="open-kaldik-settings" class="px-2.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-slate-300 text-slate-800 text-[10px] font-extrabold">⚙️ Ubah Kaldik</button>' +
-          '</div>' +
+          '</div>' : '<span class="text-[10px] font-bold text-emerald-900 bg-white/70 border border-emerald-200 rounded-xl px-3 py-2">Informasi Kaldik • Dikelola Wakakur</span>') +
         '</div>';
       }
 
@@ -18904,6 +18906,10 @@ function openF4Preview(reportType) {
 
         var quickSwitchSmtBtn = target.closest('[data-action="quick-switch-semester"]');
         if (quickSwitchSmtBtn) {
+          if (!isKepalaOrWakakur(findPtkById(state.activePtkId))) {
+            showToast("Perpindahan semester hanya dapat dilakukan oleh akun Wakakur/Kepala Madrasah.", "warn");
+            return;
+          }
           var nextSmt = (state.settings.semester === "Genap") ? "Ganjil" : "Genap";
           state.settings.semester = nextSmt;
           if (nextSmt === "Genap") {
@@ -20977,6 +20983,10 @@ function openF4Preview(reportType) {
           return;
         }
         if (act === "open-kaldik-settings") {
+          if (!isKepalaOrWakakur(findPtkById(state.activePtkId))) {
+            showToast("Pengaturan Kaldik hanya dapat diubah oleh akun Wakakur/Kepala Madrasah.", "warn");
+            return;
+          }
           uiState.masterTab = "cloud";
           openModal("dataMaster");
           return;
