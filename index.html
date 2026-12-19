@@ -12080,6 +12080,44 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         return true;
       }
 
+      function pushFullStateConfirmed() {
+        var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        if (!gasUrl || gasUrl.indexOf("http") !== 0) {
+          return Promise.reject(new Error("URL Google Apps Script belum valid."));
+        }
+        var nowMs = Date.now();
+        var pinNow = getRestrictedSwitchPin();
+        var payload = {
+          action: "sync_full_state",
+          waKepala: ((state.settings && state.settings.waKepala) || "").trim(),
+          waWaka: ((state.settings && state.settings.waWaka) || "6282227097005").trim(),
+          restrictedSwitchPin: pinNow,
+          settingsUpdatedAt: Number(state.settingsUpdatedAt || state.lastMasterUpdatedAt || nowMs),
+          state: state,
+          fullState: state
+        };
+        return fetch(gasUrl, {
+          method: "POST",
+          mode: "cors",
+          cache: "no-store",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        }).then(function (response) {
+          if (!response.ok) throw new Error("Server merespons HTTP " + response.status + ".");
+          return response.text();
+        }).then(function (raw) {
+          var result;
+          try { result = JSON.parse(raw); } catch (e) {
+            throw new Error("Respons server bukan JSON yang valid.");
+          }
+          if (!result || result.ok !== true) {
+            throw new Error((result && (result.error || result.message)) || "Server belum mengonfirmasi penyimpanan.");
+          }
+          return result;
+        });
+      }
+
       function getPendingSyncCount() {
         if (!Array.isArray(state.syncQueue)) return 0;
         return state.syncQueue.filter(function (q) { return q && q.status === "PENDING"; }).length;
@@ -19237,11 +19275,26 @@ function openF4Preview(reportType) {
             }
             state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), pushTs);
             saveState();
-            var syncRes = flushSyncQueue(true);
-            var hasAny = syncRes.fullOk || syncRes.sentNow > 0;
+            flushSyncQueue(false);
             if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
-            showToast(hasAny ? ("Sinkronisasi Cloud dikirim & diperbarui...") : "URL Google Apps Script belum valid.", hasAny ? "success" : "warn");
-            if (hasAny) { setTimeout(function () { syncFromCloud({ silent: true }); }, 1200); }
+            showToast("Mengirim jadwal dan data master ke Cloud...", "success");
+            pushFullStateConfirmed().then(function (result) {
+              state.syncMeta = state.syncMeta || {};
+              state.syncMeta.lastSyncAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+              state.syncMeta.lastSyncStatus = "Kirim Cloud terkonfirmasi";
+              state.syncMeta.lastError = "";
+              saveState();
+              if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
+              showToast("Sinkronisasi ke Cloud berhasil dikonfirmasi server.", "success");
+              setTimeout(function () { syncFromCloud({ silent: true }); }, 1200);
+            }).catch(function (err) {
+              state.syncMeta = state.syncMeta || {};
+              state.syncMeta.lastSyncStatus = "Kirim Cloud belum terkonfirmasi";
+              state.syncMeta.lastError = String(err && err.message || err || "Kesalahan jaringan");
+              saveState();
+              if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
+              showToast("Pengiriman Cloud belum terkonfirmasi: " + state.syncMeta.lastError, "warn");
+            });
             checkServerVersionUpdate({ silent: true, forceShow: true });
           } else if (act === "check-app-update") {
             checkServerVersionUpdate({ silent: false, forceShow: true });
