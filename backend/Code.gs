@@ -1032,11 +1032,13 @@ function authRandomSalt_() {
 }
 function authPbkdf2_(password, salt) {
   // PBKDF2 RFC 2898, satu blok 256-bit, HMAC-SHA256.
+  // Apps Script overload byte[] mensyaratkan value dan key sama-sama byte[].
   var saltBytes=Utilities.newBlob(String(salt)).getBytes().concat([0,0,0,1]);
-  var u=Utilities.computeHmacSha256Signature(saltBytes,password);
+  var passwordBytes=Utilities.newBlob(String(password)).getBytes();
+  var u=Utilities.computeHmacSha256Signature(saltBytes,passwordBytes);
   var t=u.slice();
   for(var i=1;i<AUTH_PASSWORD_ITERATIONS;i++){
-    u=Utilities.computeHmacSha256Signature(u,password);
+    u=Utilities.computeHmacSha256Signature(u,passwordBytes);
     for(var j=0;j<t.length;j++) t[j]=(t[j]^u[j]);
   }
   return Utilities.base64Encode(t);
