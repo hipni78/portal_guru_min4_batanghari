@@ -1050,10 +1050,11 @@ function authNewToken_() {
   return Utilities.getUuid().replace(/-/g,"")+Utilities.getUuid().replace(/-/g,"")+Utilities.getUuid().replace(/-/g,"");
 }
 function authSetPassword_(row, password, mustChange) {
+  // row adalah Range satu baris (11 kolom), bukan objek Sheet.
   var salt=authRandomSalt_(), hash=authPbkdf2_(password,salt), now=new Date();
-  row.getRange(1,4,1,2).setValues([[salt,hash]]);
-  row.getRange(1,7,1,1).setValue(Boolean(mustChange));
-  row.getRange(1,9,1,3).setValues([[now,0,0]]);
+  row.offset(0,3,1,2).setValues([[salt,hash]]);
+  row.offset(0,6,1,1).setValue(Boolean(mustChange));
+  row.offset(0,8,1,3).setValues([[now,0,0]]);
 }
 function authFindPerson_(ptkId) {
   return authFindPtk_(ptkId);
