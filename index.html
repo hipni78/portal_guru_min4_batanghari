@@ -15434,7 +15434,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">' +
               '<div>' +
                 '<label class="block text-[10px] font-bold text-slate-600 mb-0.5">Tanggal KBM</label>' +
-                '<input type="date" name="tanggal" value="' + clampToKbmDayIso(getTodayISO()) + '" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold" />' +
+                '<input type="date" name="tanggal" value="' + getTodayISO() + '" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold" />' +
               '</div>' +
               '<div>' +
                 '<label class="block text-[10px] font-bold text-slate-600 mb-0.5">Kelas / Rombel</label>' +
@@ -20084,15 +20084,14 @@ function openF4Preview(reportType) {
           showToast("Jadwal mengajar baru berhasil ditambahkan & dikirim ke Cloud!", "success");
         } else if (form.id === "formJurnalKbc") {
           var activePtk = findPtkById(state.activePtkId).data;
-          var rawJurnalDt = fd.get("tanggal") || clampToKbmDayIso(getTodayISO());
-          if (!isKbmDayIso(rawJurnalDt)) {
-            showToast("Hari KBM MIN 4 Batang Hari dikunci Senin–Jumat. Silakan pilih tanggal hari kerja (Senin–Jumat).", "error");
-            return;
-          }
+          // Jurnal mengikuti tanggal yang dipilih; akhir pekan tetap dapat dicatat bila diperlukan.
+          var rawJurnalDt = fd.get("tanggal") || getTodayISO();
+          var hariJurnalDt = getDayNameIndo(rawJurnalDt);
           var pilars = fd.getAll("pilar");
           var newKbcPayload = {
             id: "KBC-" + String(Date.now()).slice(-4),
             tanggal: rawJurnalDt,
+            hari: hariJurnalDt,
             kelas: fd.get("kelas"),
             mapel: fd.get("mapel"),
             jamKe: (fd.get("jamKe") || "1-2").trim(),
