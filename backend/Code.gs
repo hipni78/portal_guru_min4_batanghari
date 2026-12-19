@@ -1060,7 +1060,9 @@ function bootstrapPortalAccounts_(p) {
   var bootstrapNames=[];
   accounts.forEach(function(a){var id=String(a.ptkId||"").trim();if(!required[id]||seen[id])throw new Error("Akun awal hanya boleh GR-08 dan KM-01.");seen[id]=true;if(!authPasswordValid_(String(a.password||"")))throw new Error("Kata sandi awal minimal 10 karakter.");var uname=String(a.username||id).trim().toLowerCase();if(!uname||uname.length>80||bootstrapNames.indexOf(uname)!==-1)throw new Error("Username awal kosong, terlalu panjang, atau duplikat.");bootstrapNames.push(uname);});
   if(!seen["GR-08"]||!seen["KM-01"]) return {ok:false,error:"Akun GR-08 dan KM-01 wajib dibuat bersama."};
-  if(bootstrapNames.indexOf("gr-08")!==-1&&bootstrapNames.indexOf("km-01")!==-1){} 
+  var bootState=readFullPortalState_()||{}, bootIds=[];
+  (Array.isArray(bootState.guruList)?bootState.guruList:[]).concat(Array.isArray(bootState.tendikList)?bootState.tendikList:[]).forEach(function(x){if(x&&x.id)bootIds.push(String(x.id).trim().toLowerCase());});
+  for(var bi=0;bi<accounts.length;bi++){var bid=String(accounts[bi].ptkId).trim().toLowerCase(),bn=String(accounts[bi].username||accounts[bi].ptkId).trim().toLowerCase();if(bn!==bid&&bootIds.indexOf(bn)!==-1)throw new Error("Username awal tidak boleh memakai ID PTK milik orang lain.");}
   var lock=LockService.getScriptLock();lock.waitLock(20000);
   try {
     if(authRows_().length) return {ok:false,error:"TB_AKUN sudah berisi akun; bootstrap dibatalkan."};
