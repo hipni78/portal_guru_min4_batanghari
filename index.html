@@ -389,6 +389,13 @@
           <span class="font-extrabold text-slate-800">Jadwal Mengajar Ku</span>
         </button>
 
+        <button type="button" data-action="pull-cloud-schedule" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center border-2 border-teal-300">
+          <div class="icon-3d-badge bg-gradient-to-br from-teal-500 to-emerald-800 text-white flex items-center justify-center">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2m-4-5l-4 4m0 0l-4-4m4 4V3"/></svg>
+          </div>
+          <span class="font-extrabold text-teal-900">Tarik Jadwal Cloud</span>
+        </button>
+
         <button type="button" data-open-modal="jadwalKelas" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-cyan-500 to-sky-800 text-white flex items-center justify-center">
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
@@ -12104,6 +12111,30 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         });
       }
 
+      function pullCloudScheduleOnly() {
+        var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        if (!gasUrl) { showToast("URL Cloud belum diatur pada perangkat ini.", "error"); return; }
+        showToast("Mengambil jadwal terbaru dari Cloud...", "info");
+        pullCloudStateJsonp(gasUrl).then(function (raw) {
+          var cloud = raw && (raw.fullState || raw.state || raw.data || raw);
+          var cloudList = cloud && Array.isArray(cloud.jadwalList) ? cloud.jadwalList : [];
+          var cloudTs = Number((cloud && cloud.jadwalUpdatedAt) || 0);
+          var localTs = Number(state.jadwalUpdatedAt || 0);
+          if (!cloudList.length) throw new Error("Cloud belum memiliki data jadwal.");
+          if (cloudTs < localTs) throw new Error("Jadwal lokal lebih baru daripada Cloud. Hubungi Wakakur; jadwal lokal tidak ditimpa.");
+          state.jadwalList = cloudList;
+          state.jadwalUpdatedAt = cloudTs || Date.now();
+          if (cloud.jadwalRevision) state.jadwalRevision = cloud.jadwalRevision;
+          saveState();
+          renderDashboard();
+          refreshMainMenuCardsByRole();
+          if (uiState.activeModal) renderModalContent(uiState.activeModal);
+          showToast("Jadwal Cloud berhasil ditarik: " + cloudList.length + " entri.", "success");
+        }).catch(function (err) {
+          showToast("Gagal menarik jadwal Cloud: " + String(err && err.message || err), "error");
+        });
+      }
+
       function pushFullStateConfirmed() {
         var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         if (!gasUrl || gasUrl.indexOf("http") !== 0) {
@@ -19396,6 +19427,8 @@ function openF4Preview(reportType) {
             }
           } else if (act === "pull-cloud") {
             syncFromCloud({ silent: false, forceReplaceFromCloud: true });
+          } else if (act === "pull-cloud-schedule") {
+            pullCloudScheduleOnly();
           } else if (act === "ai-compose-wa-pesan") {
             var fAi = document.getElementById("formBuatPengumumanWa");
             if (fAi && fAi.elements["pesan"]) {
