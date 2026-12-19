@@ -45,13 +45,16 @@ function doGet(e) {
     }
     if (action === "pull_state") {
       var fullState = readFullPortalState_();
-      return jsonResponse_({
+      var pullResult = {
         ok: true,
         action: "pull_state",
         timestamp: new Date().toISOString(),
         fullState: fullState,
         data: fullState
-      });
+      };
+      // Dukung pembacaan lintas perangkat melalui JSONP untuk klien yang
+      // memakai elemen <script> dan tidak dapat membaca respons CORS.
+      return jsonpResponse_(pullResult, params.callback);
     }
 
     if (action === "update_guru" || action === "update_tendik") {
@@ -950,4 +953,17 @@ function jsonResponse_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// JSONP hanya diaktifkan bila nama callback valid.
+// Tanpa callback, endpoint tetap mengembalikan JSON biasa.
+function jsonpResponse_(obj, callback) {
+  var cb = String(callback || "").trim();
+  if (!cb) return jsonResponse_(obj);
+  if (!/^[A-Za-z_$][0-9A-Za-z_$]*$/.test(cb)) {
+    return jsonResponse_({ ok: false, error: "Nama callback JSONP tidak valid." });
+  }
+  return ContentService
+    .createTextOutput(cb + "(" + JSON.stringify(obj) + ");")
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
