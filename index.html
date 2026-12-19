@@ -12125,16 +12125,33 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           fullState: state
         };
 
-        return fetch(gasUrl, {
-          method: "POST",
-          mode: "no-cors",
-          cache: "no-store",
-          keepalive: true,
-          redirect: "follow",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(payload)
-        }).then(function () {
-          var attempts = 0;
+        // Kirim POST melalui form HTML ke iframe tersembunyi. Browser mengizinkan
+        // navigasi form lintas-origin tanpa CORS fetch; Apps Script membaca e.parameter.payload.
+        return new Promise(function (resolve, reject) {
+          var frameName = "__min4CloudPost_" + Date.now();
+          var frame = document.createElement("iframe");
+          frame.name = frameName;
+          frame.style.display = "none";
+          frame.setAttribute("aria-hidden", "true");
+          var form = document.createElement("form");
+          form.method = "POST";
+          form.action = gasUrl;
+          form.target = frameName;
+          form.enctype = "application/x-www-form-urlencoded";
+          form.acceptCharset = "UTF-8";
+          form.style.display = "none";
+          var input = document.createElement("input");
+          input.type = "hidden";
+          input.name = "payload";
+          input.value = JSON.stringify(payload);
+          form.appendChild(input);
+          document.body.appendChild(frame);
+          document.body.appendChild(form);
+          try {
+            form.submit();
+            setTimeout(function () {
+              if (form.parentNode) form.parentNode.removeChild(form);
+              var attempts = 0;
           function verifySavedSchedule() {
             attempts++;
             var sep = gasUrl.indexOf("?") === -1 ? "?" : "&";
@@ -12163,9 +12180,18 @@ function buildFormattedWaAnnouncementText(pgmObj) {
                 throw new Error("Jadwal Cloud belum sama dengan jadwal laptop. Data lokal tetap dipertahankan.");
               });
           }
-          return verifySavedSchedule();
+          verifySavedSchedule().then(resolve).catch(reject);
+            }, 1200);
+          } catch (err) {
+            reject(err);
+          }
+        }).then(function (result) {
+          return result;
         }).catch(function (err) {
           throw new Error(String(err && err.message || err || "Pengiriman atau verifikasi Cloud gagal."));
+        }).finally(function () {
+          var oldFrame = document.querySelector('iframe[name^="__min4CloudPost_"]');
+          if (oldFrame && oldFrame.parentNode) oldFrame.parentNode.removeChild(oldFrame);
         });
       }
 
