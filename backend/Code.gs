@@ -37,6 +37,11 @@ function getTargetSpreadsheet_() {
 
 function doGet(e) {
   var params = (e && e.parameter) ? e.parameter : {};
+  if (String(params.page || "") === "auth_ui") {
+    return HtmlService.createHtmlOutputFromFile("Auth")
+      .setTitle("Login Portal Guru MIN 4 Batang Hari")
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+  }
   var action = String(params.action || "pull_state").trim();
 
   try {
@@ -962,6 +967,18 @@ var AUTH_PASSWORD_ITERATIONS = 12000;
 var AUTH_SESSION_HOURS = 12;
 var AUTH_MAX_FAILURES = 5;
 var AUTH_LOCK_MINUTES = 15;
+
+/**
+ * Jembatan autentikasi khusus halaman Auth.html.
+ * Hanya aksi autentikasi yang diizinkan; endpoint sinkronisasi lama tidak diekspos melalui bridge ini.
+ */
+function portalAuthBridge(action, payload) {
+  var allowed = ["auth_bootstrap", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle"];
+  action = String(action || "").trim();
+  if (allowed.indexOf(action) === -1) return { ok:false, error:"Aksi autentikasi tidak diizinkan." };
+  payload = payload && typeof payload === "object" ? payload : {};
+  return handlePortalAuthAction_(action, payload);
+}
 
 function handlePortalAuthAction_(action, p) {
   if (action === "auth_bootstrap") return bootstrapPortalAccounts_(p);
