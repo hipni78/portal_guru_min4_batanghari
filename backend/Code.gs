@@ -132,6 +132,12 @@ function doPost(e) {
     }
     var action = String(payload.action || "push_state").trim();
 
+    // PORTAL_AUTH_V1 — autentikasi bertahap. Endpoint sinkronisasi lama
+    // sengaja belum dikunci sampai klien HP/laptop selesai memakai sesi.
+    if (action.indexOf("auth_") === 0) {
+      return jsonResponse_(handlePortalAuthAction_(action, payload));
+    }
+
     if (action === "event_append") {
       return jsonResponse_(appendPortalEvent_(payload));
     }
@@ -941,6 +947,224 @@ function normalizeWa_(raw) {
   if (digits.indexOf("0") === 0) digits = "62" + digits.slice(1);
   if (digits.indexOf("8") === 0) digits = "62" + digits;
   return digits;
+}
+
+
+/* ============================================================================
+ * PORTAL_AUTH_V1 — AKUN DAN SESI SERVER
+ * Password disimpan sebagai PBKDF2-HMAC-SHA256, bukan teks asli.
+ * Sesi menyimpan hash token; token mentah hanya dikirim ke klien saat login.
+ * ========================================================================= */
+var PORTAL_AUTH_V1 = true;
+var SHEET_AUTH_ACCOUNTS = "TB_AKUN";
+var SHEET_AUTH_SESSIONS = "TB_SESI";
+var AUTH_PASSWORD_ITERATIONS = 12000;
+var AUTH_SESSION_HOURS = 12;
+var AUTH_MAX_FAILURES = 5;
+var AUTH_LOCK_MINUTES = 15;
+
+function handlePortalAuthAction_(action, p) {
+  if (action === "auth_bootstrap") return bootstrapPortalAccounts_(p);
+  if (action === "auth_login") return loginPortalAccount_(p);
+  var session = requirePortalSession_(p.token);
+  if (!session) return { ok:false, error:"Sesi tidak valid atau sudah kedaluwarsa. Silakan login kembali." };
+  if (action === "auth_me") return { ok:true, account:publicPortalAccount_(session.account), expiresAt:session.expiresAt };
+  if (action === "auth_logout") return revokePortalSession_(session.tokenHash);
+  if (action === "auth_change_password") return changePortalPassword_(session, p);
+  if (action === "auth_admin_list") return listPortalAccounts_(session);
+  if (action === "auth_admin_create") return createPortalAccount_(session, p);
+  if (action === "auth_admin_reset") return resetPortalAccountPassword_(session, p);
+  if (action === "auth_admin_toggle") return togglePortalAccount_(session, p);
+  return { ok:false, error:"Aksi autentikasi tidak dikenal." };
+}
+
+function authAccountSheet_() {
+  var sh = getOrCreateSheet_(getTargetSpreadsheet_(), SHEET_AUTH_ACCOUNTS);
+  var headers = ["PTK_ID","USERNAME","ROLE","PASSWORD_SALT","PASSWORD_HASH","ACTIVE","MUST_CHANGE_PASSWORD","CREATED_AT","UPDATED_AT","FAILED_ATTEMPTS","LOCK_UNTIL"];
+  if (sh.getLastRow() === 0) sh.appendRow(headers);
+  return sh;
+}
+function authSessionSheet_() {
+  var sh = getOrCreateSheet_(getTargetSpreadsheet_(), SHEET_AUTH_SESSIONS);
+  var headers = ["TOKEN_HASH","PTK_ID","ROLE","CREATED_AT","EXPIRES_AT","REVOKED_AT","LAST_SEEN"];
+  if (sh.getLastRow() === 0) sh.appendRow(headers);
+  return sh;
+}
+function authRows_() {
+  var sh=authAccountSheet_(), n=sh.getLastRow();
+  return n<2?[]:sh.getRange(2,1,n-1,11).getValues().map(function(r,i){return {row:i+2,ptkId:String(r[0]||""),username:String(r[1]||""),role:String(r[2]||""),salt:String(r[3]||""),hash:String(r[4]||""),active:String(r[5]).toUpperCase()==="TRUE",mustChange:String(r[6]).toUpperCase()==="TRUE",createdAt:r[7],updatedAt:r[8],failures:Number(r[9]||0),lockUntil:Number(r[10]||0)};});
+}
+function authFindPtk_(ptkId) {
+  var st=readFullPortalState_()||{}, all=[];
+  (Array.isArray(st.guruList)?st.guruList:[]).forEach(function(x){all.push({id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"guru"});});
+  (Array.isArray(st.tendikList)?st.tendikList:[]).forEach(function(x){all.push({id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"tendik"});});
+  var found=all.filter(function(x){return x.id===String(ptkId||"").trim();});
+  return found.length===1?found[0]:null;
+}
+function authRoleForPtk_(ptkId) {
+  if (ptkId==="GR-08") return "wakakur";
+  if (ptkId==="KM-01") return "kepala";
+  var person=authFindPtk_(ptkId);
+  return person?person.type:"";
+}
+function authPasswordValid_(password) {
+  return typeof password==="string" && password.length>=10 && password.length<=128;
+}
+function authRandomSalt_() {
+  return Utilities.getUuid().replace(/-/g,"")+Utilities.getUuid().replace(/-/g,"");
+}
+function authPbkdf2_(password, salt) {
+  // PBKDF2 RFC 2898, satu blok 256-bit, HMAC-SHA256.
+  var saltBytes=Utilities.newBlob(String(salt)).getBytes().concat([0,0,0,1]);
+  var u=Utilities.computeHmacSha256Signature(saltBytes,password);
+  var t=u.slice();
+  for(var i=1;i<AUTH_PASSWORD_ITERATIONS;i++){
+    u=Utilities.computeHmacSha256Signature(u,password);
+    for(var j=0;j<t.length;j++) t[j]=(t[j]^u[j]);
+  }
+  return Utilities.base64Encode(t);
+}
+function authTokenHash_(token) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(token),Utilities.Charset.UTF_8));
+}
+function authNewToken_() {
+  return Utilities.getUuid().replace(/-/g,"")+Utilities.getUuid().replace(/-/g,"")+Utilities.getUuid().replace(/-/g,"");
+}
+function authSetPassword_(row, password, mustChange) {
+  var salt=authRandomSalt_(), hash=authPbkdf2_(password,salt), now=new Date();
+  row.getRange(1,4,1,2).setValues([[salt,hash]]);
+  row.getRange(1,7,1,1).setValue(Boolean(mustChange));
+  row.getRange(1,9,1,3).setValues([[now,0,0]]);
+}
+function authFindPerson_(ptkId) {
+  return authFindPtk_(ptkId);
+}
+function authFindAccount_(login) {
+  var key=String(login||"").trim().toLowerCase();
+  if(!key) return null;
+  var rows=authRows_(), matches=rows.filter(function(a){return a.ptkId.toLowerCase()===key||a.username.toLowerCase()===key;});
+  return matches.length===1?matches[0]:null;
+}
+function publicPortalAccount_(a) {
+  var person=authFindPerson_(a.ptkId)||{};
+  return {ptkId:a.ptkId,username:a.username,role:a.role,name:person.name||a.ptkId,active:a.active,mustChangePassword:a.mustChange};
+}
+function bootstrapPortalAccounts_(p) {
+  var props=PropertiesService.getScriptProperties();
+  var expected=String(props.getProperty("PORTAL_AUTH_BOOTSTRAP_KEY")||"");
+  if(!expected || String(props.getProperty("PORTAL_AUTH_BOOTSTRAP_USED")||"")==="true") return {ok:false,error:"Bootstrap tidak aktif atau sudah digunakan."};
+  if(!p.bootstrapKey || String(p.bootstrapKey)!==expected) return {ok:false,error:"Kunci bootstrap tidak cocok."};
+  var accounts=Array.isArray(p.accounts)?p.accounts:[];
+  if(accounts.length!==2) return {ok:false,error:"Bootstrap awal harus memuat tepat dua akun: Wakakur dan Kepala Madrasah."};
+  var required={"GR-08":"wakakur","KM-01":"kepala"}, seen={};
+  accounts.forEach(function(a){var id=String(a.ptkId||"").trim();if(!required[id]||seen[id])throw new Error("Akun awal hanya boleh GR-08 dan KM-01.");seen[id]=true;if(!authPasswordValid_(String(a.password||"")))throw new Error("Kata sandi awal minimal 10 karakter.");});
+  if(!seen["GR-08"]||!seen["KM-01"]) return {ok:false,error:"Akun GR-08 dan KM-01 wajib dibuat bersama."};
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try {
+    if(authRows_().length) return {ok:false,error:"TB_AKUN sudah berisi akun; bootstrap dibatalkan."};
+    var sh=authAccountSheet_(), now=new Date(), created=[];
+    accounts.forEach(function(a){
+      var id=String(a.ptkId).trim(), person=authFindPerson_(id);
+      if(!person) throw new Error("ID PTK "+id+" tidak ditemukan pada data guru/tendik.");
+      var username=String(a.username||id).trim();
+      if(!username || username.length>80) throw new Error("Username tidak valid.");
+      var salt=authRandomSalt_(), hash=authPbkdf2_(String(a.password),salt);
+      sh.appendRow([id,username,required[id],salt,hash,true,true,now,now,0,0]);
+      created.push(id);
+    });
+    props.setProperty("PORTAL_AUTH_BOOTSTRAP_USED","true");
+    props.deleteProperty("PORTAL_AUTH_BOOTSTRAP_KEY");
+    return {ok:true,created:created,message:"Akun awal berhasil dibuat. Kunci bootstrap telah dinonaktifkan; pengguna wajib mengganti kata sandi saat pertama masuk."};
+  } finally {lock.releaseLock();}
+}
+function loginPortalAccount_(p) {
+  var login=String(p.login||"").trim(), password=String(p.password||"");
+  if(!login||!password) return {ok:false,error:"ID PTK/username dan kata sandi wajib diisi."};
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try {
+    var a=authFindAccount_(login);
+    if(!a || !a.active) return {ok:false,error:"Akun tidak ditemukan atau tidak aktif."};
+    var now=Date.now();
+    if(a.lockUntil>now) return {ok:false,error:"Akun dikunci sementara karena terlalu banyak percobaan. Coba lagi nanti."};
+    var candidate=authPbkdf2_(password,a.salt);
+    if(candidate!==a.hash){
+      var sh=authAccountSheet_(), failures=a.failures+1, until=failures>=AUTH_MAX_FAILURES?now+AUTH_LOCK_MINUTES*60000:0;
+      sh.getRange(a.row,10,1,2).setValues([[failures,until]]);
+      return {ok:false,error:until?"Terlalu banyak percobaan. Akun dikunci 15 menit.":"Kata sandi salah."};
+    }
+    authAccountSheet_().getRange(a.row,10,1,2).setValues([[0,0]]);
+    var token=authNewToken_(), hash=authTokenHash_(token), created=new Date(), expires=new Date(now+AUTH_SESSION_HOURS*3600000);
+    authSessionSheet_().appendRow([hash,a.ptkId,a.role,created,expires,"",created]);
+    return {ok:true,token:token,expiresAt:expires.toISOString(),account:publicPortalAccount_(a)};
+  } finally {lock.releaseLock();}
+}
+function requirePortalSession_(token) {
+  token=String(token||"").trim();if(!token)return null;
+  var hash=authTokenHash_(token), sh=authSessionSheet_(), n=sh.getLastRow();if(n<2)return null;
+  var rows=sh.getRange(2,1,n-1,7).getValues(), now=Date.now();
+  for(var i=rows.length-1;i>=0;i--){
+    var r=rows[i], expiry=new Date(r[4]).getTime();
+    if(String(r[0])===hash && !r[5] && expiry>now){
+      var a=authRows_().filter(function(x){return x.ptkId===String(r[1]);})[0];
+      if(!a||!a.active||a.role!==String(r[2]))return null;
+      sh.getRange(i+2,7).setValue(new Date());
+      return {tokenHash:hash,account:a,expiresAt:new Date(expiry).toISOString()};
+    }
+  }
+  return null;
+}
+function revokePortalSession_(hash) {
+  var sh=authSessionSheet_(),n=sh.getLastRow();if(n<2)return {ok:true};
+  var rows=sh.getRange(2,1,n-1,7).getValues();
+  for(var i=0;i<rows.length;i++)if(String(rows[i][0])===hash&&!rows[i][5]){sh.getRange(i+2,6).setValue(new Date());break;}
+  return {ok:true};
+}
+function changePortalPassword_(session,p) {
+  var old=String(p.oldPassword||""), next=String(p.newPassword||"");
+  if(!authPasswordValid_(next))return {ok:false,error:"Kata sandi baru minimal 10 karakter dan maksimal 128 karakter."};
+  var a=session.account;
+  if(authPbkdf2_(old,a.salt)!==a.hash)return {ok:false,error:"Kata sandi lama tidak cocok."};
+  var sh=authAccountSheet_();authSetPassword_(sh.getRange(a.row,1,1,11),next,false);
+  return {ok:true,message:"Kata sandi berhasil diperbarui."};
+}
+function listPortalAccounts_(session) {
+  if(session.account.role!=="wakakur"&&session.account.role!=="kepala")return {ok:false,error:"Tidak memiliki hak melihat daftar akun."};
+  return {ok:true,accounts:authRows_().map(publicPortalAccount_)};
+}
+function createPortalAccount_(session,p) {
+  if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat membuat akun."};
+  var id=String(p.ptkId||"").trim(), person=authFindPerson_(id), role=authRoleForPtk_(id);
+  if(!person||!role||role==="wakakur"||role==="kepala")return {ok:false,error:"ID PTK tidak valid atau memiliki hak khusus."};
+  var username=String(p.username||id).trim(), password=String(p.temporaryPassword||"");
+  if(!username||username.length>80||!authPasswordValid_(password))return {ok:false,error:"Username wajib diisi dan kata sandi sementara minimal 10 karakter."};
+  var rows=authRows_();
+  if(rows.some(function(a){return a.ptkId.toLowerCase()===id.toLowerCase()||a.username.toLowerCase()===username.toLowerCase()||a.ptkId.toLowerCase()===username.toLowerCase()||a.username.toLowerCase()===id.toLowerCase();}))return {ok:false,error:"ID PTK atau username sudah digunakan."};
+  var sh=authAccountSheet_(),now=new Date(),salt=authRandomSalt_(),hash=authPbkdf2_(password,salt);
+  sh.appendRow([id,username,role,salt,hash,true,true,now,now,0,0]);
+  return {ok:true,account:{ptkId:id,username:username,role:role,name:person.name,active:true,mustChangePassword:true}};
+}
+function resetPortalAccountPassword_(session,p) {
+  if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mereset kata sandi."};
+  var id=String(p.ptkId||"").trim(), a=authRows_().filter(function(x){return x.ptkId===id;})[0], password=String(p.temporaryPassword||"");
+  if(!a)return {ok:false,error:"Akun tidak ditemukan."};
+  if(!authPasswordValid_(password))return {ok:false,error:"Kata sandi sementara minimal 10 karakter."};
+  authSetPassword_(authAccountSheet_().getRange(a.row,1,1,11),password,true);
+  revokeAllPortalSessions_(id);
+  return {ok:true,message:"Kata sandi direset. Pengguna wajib menggantinya saat login."};
+}
+function togglePortalAccount_(session,p) {
+  if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mengubah status akun."};
+  var id=String(p.ptkId||"").trim(), a=authRows_().filter(function(x){return x.ptkId===id;})[0];
+  if(!a||id==="GR-08"||id==="KM-01")return {ok:false,error:"Akun tidak ditemukan atau merupakan akun pengelola utama."};
+  var active=Boolean(p.active);
+  authAccountSheet_().getRange(a.row,6).setValue(active);
+  if(!active)revokeAllPortalSessions_(id);
+  return {ok:true,ptkId:id,active:active};
+}
+function revokeAllPortalSessions_(ptkId) {
+  var sh=authSessionSheet_(),n=sh.getLastRow();if(n<2)return;
+  var rows=sh.getRange(2,1,n-1,7).getValues(),now=new Date();
+  for(var i=0;i<rows.length;i++)if(String(rows[i][1])===String(ptkId)&&!rows[i][5])sh.getRange(i+2,6).setValue(now);
 }
 
 function getOrCreateSheet_(ss, name) {
