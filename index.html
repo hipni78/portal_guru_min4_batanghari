@@ -12125,14 +12125,62 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           // Jadwal Cloud adalah acuan untuk akun guru. Wakakur tetap dilindungi
           // dari penimpaan jika perangkatnya memiliki perubahan lokal yang lebih baru.
           if (isWakakurAccount && cloudTs < localTs) throw new Error("Jadwal lokal Wakakur lebih baru daripada Cloud. Jadwal lokal tidak ditimpa.");
-          state.jadwalList = cloudList;
+
+          // Sinkronkan hanya kolom identitas/penugasan PTK yang menjadi rujukan
+          // jadwal. Data lain pada profil lokal (mis. foto/kontak) tidak disentuh.
+          function mergeCloudScheduleProfiles(localRows, cloudRows, fields) {
+            if (!Array.isArray(cloudRows) || !cloudRows.length) return localRows || [];
+            var byId = {};
+            var byName = {};
+            cloudRows.forEach(function (row) {
+              if (!row) return;
+              if (row.id) byId[String(row.id)] = row;
+              if (row.nama) byName[String(row.nama).trim().toLowerCase()] = row;
+            });
+            var seen = {};
+            var merged = (Array.isArray(localRows) ? localRows : []).map(function (local) {
+              if (!local) return local;
+              var cloudRow = (local.id && byId[String(local.id)]) ||
+                (local.nama && byName[String(local.nama).trim().toLowerCase()]);
+              if (!cloudRow) return local;
+              if (cloudRow.id) seen[String(cloudRow.id)] = true;
+              var next = Object.assign({}, local);
+              fields.forEach(function (field) {
+                if (Object.prototype.hasOwnProperty.call(cloudRow, field)) {
+                  next[field] = Array.isArray(cloudRow[field]) ? cloudRow[field].slice() : cloudRow[field];
+                }
+              });
+              return next;
+            });
+            cloudRows.forEach(function (row) {
+              if (row && row.id && !seen[String(row.id)] &&
+                  !merged.some(function (local) { return local && String(local.id) === String(row.id); })) {
+                merged.push(Object.assign({}, row));
+              }
+            });
+            return merged;
+          }
+
+          if (Array.isArray(cloud.guruList)) {
+            state.guruList = mergeCloudScheduleProfiles(
+              state.guruList, cloud.guruList,
+              ["nama", "jenisGuru", "waliKelas", "mapel", "tugasTambahan"]
+            );
+          }
+          if (Array.isArray(cloud.tendikList)) {
+            state.tendikList = mergeCloudScheduleProfiles(
+              state.tendikList, cloud.tendikList,
+              ["nama", "jabatan", "rangkapMengajar", "mapel", "tugasTambahan"]
+            );
+          }
+          state.jadwalList = cloudList.map(function (item) { return Object.assign({}, item); });
           state.jadwalUpdatedAt = cloudTs || Date.now();
           if (cloud.jadwalRevision) state.jadwalRevision = cloud.jadwalRevision;
           saveState();
           renderDashboard();
           refreshMainMenuCardsByRole();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
-          showToast("Jadwal Cloud berhasil ditarik: " + cloudList.length + " entri.", "success");
+          showToast("Jadwal Cloud berhasil ditarik: " + cloudList.length + " entri. Data wali kelas dan penugasan guru ikut diselaraskan.", "success");
         }).catch(function (err) {
           showToast("Gagal menarik jadwal Cloud: " + String(err && err.message || err), "error");
         });
@@ -19196,6 +19244,10 @@ function openF4Preview(reportType) {
 
         var delJadwalBtn = target.closest("[data-delete-jadwal]");
         if (delJadwalBtn) {
+          if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+            showToast("Penghapusan jadwal resmi hanya dapat dilakukan oleh akun Wakakur.", "warn");
+            return;
+          }
           var jid = delJadwalBtn.getAttribute("data-delete-jadwal");
           state.jadwalList = state.jadwalList.filter(function (j) { return j.id !== jid; });
           state.jadwalUpdatedAt = Date.now();
