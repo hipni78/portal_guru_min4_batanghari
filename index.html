@@ -14270,7 +14270,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var allHtml = renderJadwalDiagPanelHtml(getTodayISO()) +
             '<div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50/90 p-3 rounded-2xl border border-emerald-200">' +
               '<div>' +
-                '<p class="text-xs font-black text-emerald-950">Kelola Jadwal Semester Genap / KBM</p>' +
+                '<p class="text-xs font-black text-emerald-950">Kelola Jadwal Semester ' + esc((state.settings && state.settings.semester) || "Ganjil") + ' / KBM</p>' +
                 '<p class="text-[10px] font-semibold text-emerald-800">Tambah blok baru, edit pengampu/jam/kelas per baris, atau impor dari Excel/Sheets</p>' +
               '</div>' +
               '<div class="flex flex-wrap items-center gap-1.5">' +
