@@ -12085,36 +12085,67 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         if (!gasUrl || gasUrl.indexOf("http") !== 0) {
           return Promise.reject(new Error("URL Google Apps Script belum valid."));
         }
-        var nowMs = Date.now();
-        var pinNow = getRestrictedSwitchPin();
+
+        // Apps Script web app dapat mengalihkan POST lintas origin. Kirim sebagai
+        // no-cors text/plain, lalu buktikan hasilnya melalui GET pull_state yang
+        // memang sudah dipakai aplikasi. Respons opaque POST TIDAK dianggap sukses.
+        var expectedJadwalTs = Number(state.jadwalUpdatedAt || 0);
+        var expectedJadwalJson = JSON.stringify(Array.isArray(state.jadwalList) ? state.jadwalList : []);
         var payload = {
           action: "sync_full_state",
           waKepala: ((state.settings && state.settings.waKepala) || "").trim(),
           waWaka: ((state.settings && state.settings.waWaka) || "6282227097005").trim(),
-          restrictedSwitchPin: pinNow,
-          settingsUpdatedAt: Number(state.settingsUpdatedAt || state.lastMasterUpdatedAt || nowMs),
+          restrictedSwitchPin: getRestrictedSwitchPin(),
+          settingsUpdatedAt: Number(state.settingsUpdatedAt || state.lastMasterUpdatedAt || Date.now()),
           state: state,
           fullState: state
         };
+
         return fetch(gasUrl, {
           method: "POST",
-          mode: "cors",
+          mode: "no-cors",
           cache: "no-store",
+          keepalive: true,
           redirect: "follow",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
-        }).then(function (response) {
-          if (!response.ok) throw new Error("Server merespons HTTP " + response.status + ".");
-          return response.text();
-        }).then(function (raw) {
-          var result;
-          try { result = JSON.parse(raw); } catch (e) {
-            throw new Error("Respons server bukan JSON yang valid.");
+        }).then(function () {
+          var attempts = 0;
+          function verifySavedSchedule() {
+            attempts++;
+            var sep = gasUrl.indexOf("?") === -1 ? "?" : "&";
+            var verifyUrl = gasUrl + sep + "action=pull_state&_verify=" + Date.now() + "_" + attempts;
+            return fetch(verifyUrl, { method: "GET", cache: "no-store" })
+              .then(function (response) {
+                if (!response.ok) throw new Error("Pemeriksaan Cloud HTTP " + response.status + ".");
+                return response.json();
+              })
+              .then(function (raw) {
+                var cloud = raw && (raw.fullState || raw.state || raw.data);
+                if (!cloud || typeof cloud !== "object") {
+                  throw new Error("Server belum mengembalikan state Cloud yang valid.");
+                }
+                var cloudJadwalJson = JSON.stringify(Array.isArray(cloud.jadwalList) ? cloud.jadwalList : []);
+                var cloudJadwalTs = Number(cloud.jadwalUpdatedAt || 0);
+                if (cloudJadwalTs >= expectedJadwalTs && cloudJadwalJson === expectedJadwalJson) {
+                  return {
+                    ok: true,
+                    verified: true,
+                    jadwalUpdatedAt: cloudJadwalTs,
+                    jadwalCount: Array.isArray(cloud.jadwalList) ? cloud.jadwalList.length : 0
+                  };
+                }
+                if (attempts < 4) {
+                  return new Promise(function (resolve) {
+                    setTimeout(resolve, 700);
+                  }).then(verifySavedSchedule);
+                }
+                throw new Error("Jadwal Cloud belum sama dengan jadwal laptop. Data lokal tetap dipertahankan.");
+              });
           }
-          if (!result || result.ok !== true) {
-            throw new Error((result && (result.error || result.message)) || "Server belum mengonfirmasi penyimpanan.");
-          }
-          return result;
+          return verifySavedSchedule();
+        }).catch(function (err) {
+          throw new Error(String(err && err.message || err || "Pengiriman atau verifikasi Cloud gagal."));
         });
       }
 
