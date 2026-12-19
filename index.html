@@ -11393,7 +11393,9 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
 
       function renderKaldikNoticeHtml(compact) {
         var st = (state && state.settings) || {};
-        var info = getActiveKaldikStatus();
+        // Pengumuman beranda selalu mengikuti status kalender yang berlaku pada tanggal hari ini.
+        var todayIso = getTodayISO();
+        var info = getKaldikStatusForDate(todayIso) || getActiveKaldikStatus();
         var smtAktif = st.semester || "Ganjil";
         var activePtkForKaldik = findPtkById(state.activePtkId);
         var canManageKaldik = isKepalaOrWakakur(activePtkForKaldik);
@@ -11401,7 +11403,8 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         var meGanjil = parseInt(st.mingguEfektifGanjil, 10) || 19;
         var meGenap = parseInt(st.mingguEfektifGenap, 10) || 18;
         var totalMe = meGanjil + meGenap;
-        var noteText = (st.kaldikCatatan && st.kaldikCatatan.trim()) ? st.kaldikCatatan.trim() : info.defaultDesc;
+        // Teks utama pengumuman berasal dari status Kaldik, bukan catatan lama yang bisa tidak sesuai.
+        var noteText = info.defaultDesc || "Informasi kalender pendidikan mengikuti periode yang sedang berlaku.";
         var extraDates = [];
         extraDates.push("TP <b>" + esc(tpAktif) + "</b> • Semester <b>" + esc(smtAktif) + "</b> (" + (smtAktif === "Genap" ? meGenap : meGanjil) + " Mg Efektif / Total " + totalMe + " Mg)");
         if (st.kaldikRaporDate) extraDates.push("Pembagian Rapor: <b>" + esc(st.kaldikRaporDate) + "</b>");
@@ -15758,7 +15761,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     '</select>' +
                   '</div>' +
                   '<div class="sm:col-span-2">' +
-                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Keterangan / Pengumuman Kalender Pendidikan di Beranda</label>' +
+                    '<label class="block text-[11px] font-extrabold text-slate-700 mb-1">Catatan Tambahan Kalender Pendidikan (opsional; pengumuman utama mengikuti status otomatis)</label>' +
                     '<input type="text" name="kaldikCatatan" id="inputKaldikCatatanMaster" value="' + esc(st.kaldikCatatan || "") + '" placeholder="Contoh: SAS Ganjil selesai • Pengolahan Nilai RDM & Pembagian Rapor" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
                   '</div>' +
                   '<div>' +
