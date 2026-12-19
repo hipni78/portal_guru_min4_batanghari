@@ -21658,12 +21658,15 @@ function openF4Preview(reportType) {
             return;
           }
           if (isNew) {
-            state.jadwalList.push(cand); state.jadwalUpdatedAt = Date.now(); state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
+            state.jadwalList.push(cand);
           } else {
             state.jadwalList = (state.jadwalList || []).map(function (x) {
               return x.id === jId ? Object.assign({}, x, cand) : x;
             });
           }
+          // Set versi jadwal untuk setiap perubahan: tambah maupun edit.
+          state.jadwalUpdatedAt = Date.now();
+          state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
           var syncResEj = syncProfilAndJadwalConsistency({ direction: "FROM_JADWAL" });
           saveState();
           try { sendSilentGasPayload({ action: "push_state", detail: { type: "jadwal_update", id: jId }, fullState: state }); } catch (ePushJ) {}
