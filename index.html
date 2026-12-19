@@ -19228,6 +19228,15 @@ function openF4Preview(reportType) {
               clearPortalCacheAndReset({ preserveGasConfig: true });
             }
           } else if (act === "sync-cloud" || act === "push-cloud") {
+            // Jadwal laptop yang sudah disahkan harus menang atas snapshot cloud yang lebih lama.
+            // Naikkan kedua timestamp tepat sebelum full-state dikirim agar server tidak menolak
+            // payload jadwal sebagai versi lama.
+            var pushTs = Date.now();
+            if (Array.isArray(state.jadwalList) && state.jadwalList.length > 0) {
+              state.jadwalUpdatedAt = Math.max(Number(state.jadwalUpdatedAt || 0), pushTs);
+            }
+            state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), pushTs);
+            saveState();
             var syncRes = flushSyncQueue(true);
             var hasAny = syncRes.fullOk || syncRes.sentNow > 0;
             if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
