@@ -973,11 +973,19 @@ var AUTH_LOCK_MINUTES = 15;
  * Hanya aksi autentikasi yang diizinkan; endpoint sinkronisasi lama tidak diekspos melalui bridge ini.
  */
 function portalAuthBridge(action, payload) {
+  var startedAt = Date.now();
   var allowed = ["auth_bootstrap", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle"];
   action = String(action || "").trim();
   if (allowed.indexOf(action) === -1) return { ok:false, error:"Aksi autentikasi tidak diizinkan." };
   payload = payload && typeof payload === "object" ? payload : {};
-  return handlePortalAuthAction_(action, payload);
+  try {
+    var result = handlePortalAuthAction_(action, payload);
+    Logger.log("PORTAL_AUTH_TRACE action=" + action + " durationMs=" + (Date.now() - startedAt) + " ok=" + Boolean(result && result.ok));
+    return result;
+  } catch (err) {
+    Logger.log("PORTAL_AUTH_TRACE action=" + action + " durationMs=" + (Date.now() - startedAt) + " error=" + String(err && err.message || err));
+    throw err;
+  }
 }
 
 function handlePortalAuthAction_(action, p) {
