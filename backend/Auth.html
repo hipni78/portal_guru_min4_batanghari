@@ -73,7 +73,8 @@
       .portalAuthBridge(action,payload||{});
   }
   function publish(account){
-    parent.postMessage({type:"PORTAL_AUTH_RESULT",token:token,account:account},"*");
+    // HtmlService dapat menempatkan konten pada iframe bersarang; kirim langsung ke halaman aplikasi teratas.
+    window.top.postMessage({type:"PORTAL_AUTH_RESULT",token:token,account:account},"*");
     el("loginPassword").value="";
   }
   function afterAuth(res){
