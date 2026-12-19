@@ -118,8 +118,25 @@
     });
   });
   window.addEventListener("message",function(e){
-    if(e.source!==parent||!e.data||e.data.type!=="PORTAL_AUTH_RESUME")return;
-    if(!e.data.token)return;
+    if(e.source!==parent||!e.data||typeof e.data!=="object")return;
+    if(e.data.type==="PORTAL_AUTH_LOGOUT_REQUEST"){
+      var logoutToken=String(e.data.token||"");
+      if(!logoutToken)return;
+      run("auth_logout",{token:logoutToken},function(res){
+        if(res&&res.ok){
+          token="";
+          window.top.postMessage({type:"PORTAL_AUTH_LOGOUT_RESULT",ok:true},"*");
+          show("loginPanel");
+          el("loginPassword").value="";
+          el("loginId").value="";
+          message("loginMsg","Anda telah keluar. Silakan masuk dengan akun lain.",true);
+        }else{
+          window.top.postMessage({type:"PORTAL_AUTH_LOGOUT_RESULT",ok:false,error:res&&res.error||"Sesi gagal diakhiri."},"*");
+        }
+      });
+      return;
+    }
+    if(e.data.type!=="PORTAL_AUTH_RESUME"||!e.data.token)return;
     run("auth_me",{token:String(e.data.token)},function(res){
       if(res&&res.ok){token=String(e.data.token);publish(res.account);}
       else{parent.postMessage({type:"PORTAL_AUTH_INVALID"},"*");}
