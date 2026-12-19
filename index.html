@@ -12080,6 +12080,30 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         return true;
       }
 
+      function pullCloudStateJsonp(url) {
+        return new Promise(function (resolve, reject) {
+          var callbackName = "__min4CloudVerify_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
+          var script = document.createElement("script");
+          var sep = url.indexOf("?") === -1 ? "?" : "&";
+          var done = false;
+          var timer = setTimeout(function () {
+            finish(new Error("Pemeriksaan Cloud JSONP timeout."));
+          }, 15000);
+          function finish(err, data) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            try { delete window[callbackName]; } catch (e) { window[callbackName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+            if (err) reject(err); else resolve(data);
+          }
+          window[callbackName] = function (data) { finish(null, data); };
+          script.onerror = function () { finish(new Error("Tidak dapat memuat konfirmasi dari Google Apps Script.")); };
+          script.src = url + sep + "action=pull_state&callback=" + encodeURIComponent(callbackName) + "&_verify=" + Date.now();
+          document.head.appendChild(script);
+        });
+      }
+
       function pushFullStateConfirmed() {
         var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         if (!gasUrl || gasUrl.indexOf("http") !== 0) {
@@ -12115,11 +12139,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
             attempts++;
             var sep = gasUrl.indexOf("?") === -1 ? "?" : "&";
             var verifyUrl = gasUrl + sep + "action=pull_state&_verify=" + Date.now() + "_" + attempts;
-            return fetch(verifyUrl, { method: "GET", cache: "no-store" })
-              .then(function (response) {
-                if (!response.ok) throw new Error("Pemeriksaan Cloud HTTP " + response.status + ".");
-                return response.json();
-              })
+            return pullCloudStateJsonp(verifyUrl)
               .then(function (raw) {
                 var cloud = raw && (raw.fullState || raw.state || raw.data);
                 if (!cloud || typeof cloud !== "object") {
