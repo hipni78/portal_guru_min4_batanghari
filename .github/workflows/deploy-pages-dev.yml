@@ -1,0 +1,53 @@
+name: Deploy Portal Guru MIN4 - Laptop DEV
+
+on:
+  push:
+    branches:
+      - portal-laptop-responsive-dev-20261219
+    paths:
+      - "index.html"
+      - "manifest.json"
+      - "version.json"
+      - ".github/workflows/deploy-pages-dev.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-dev"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout DEV branch
+        uses: actions/checkout@v4
+
+      - name: Prepare website files
+        shell: bash
+        run: |
+          mkdir -p _site
+          cp index.html manifest.json version.json _site/
+          touch _site/.nojekyll
+          test -s _site/index.html
+          test -s _site/manifest.json
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy DEV site
+        id: deployment
+        uses: actions/deploy-pages@v4
