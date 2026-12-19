@@ -18643,6 +18643,8 @@ function openF4Preview(reportType) {
                 });
               });
             }
+            state.jadwalUpdatedAt = Date.now();
+            state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
             saveState();
             renderDashboard();
             renderModalContent("cekBentrok");
@@ -18677,7 +18679,8 @@ function openF4Preview(reportType) {
           }
           var delId = delJadBtn.getAttribute("data-delete-jadwal-id");
           state.jadwalList = (state.jadwalList || []).filter(function (x) { return x.id !== delId; });
-          state.lastMasterUpdatedAt = Date.now();
+          state.jadwalUpdatedAt = Date.now();
+          state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
           saveState();
           try { sendSilentGasPayload({ action: "push_state", detail: { type: "jadwal_delete", id: delId }, fullState: state }); } catch (eDj1) {}
           closeSubModal();
@@ -18708,6 +18711,8 @@ function openF4Preview(reportType) {
           } else {
             state.jadwalList = (state.jadwalList || []).concat(resImp.parsed);
           }
+          state.jadwalUpdatedAt = Date.now();
+          state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
           saveState();
           closeSubModal();
           renderModalContent("jadwalSemua");
