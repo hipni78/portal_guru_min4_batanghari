@@ -12112,6 +12112,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
       }
 
       function pullCloudScheduleOnly() {
+        var isWakakurAccount = canEditScheduleRole_(findPtkById(state.activePtkId));
         var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         if (!gasUrl) { showToast("URL Cloud belum diatur pada perangkat ini.", "error"); return; }
         showToast("Mengambil jadwal terbaru dari Cloud...", "info");
@@ -12121,7 +12122,9 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           var cloudTs = Number((cloud && cloud.jadwalUpdatedAt) || 0);
           var localTs = Number(state.jadwalUpdatedAt || 0);
           if (!cloudList.length) throw new Error("Cloud belum memiliki data jadwal.");
-          if (cloudTs < localTs) throw new Error("Jadwal lokal lebih baru daripada Cloud. Hubungi Wakakur; jadwal lokal tidak ditimpa.");
+          // Jadwal Cloud adalah acuan untuk akun guru. Wakakur tetap dilindungi
+          // dari penimpaan jika perangkatnya memiliki perubahan lokal yang lebih baru.
+          if (isWakakurAccount && cloudTs < localTs) throw new Error("Jadwal lokal Wakakur lebih baru daripada Cloud. Jadwal lokal tidak ditimpa.");
           state.jadwalList = cloudList;
           state.jadwalUpdatedAt = cloudTs || Date.now();
           if (cloud.jadwalRevision) state.jadwalRevision = cloud.jadwalRevision;
@@ -12139,6 +12142,9 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         if (!gasUrl || gasUrl.indexOf("http") !== 0) {
           return Promise.reject(new Error("URL Google Apps Script belum valid."));
+        }
+        if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+          return Promise.reject(new Error("Akun guru tidak memiliki izin menerbitkan jadwal resmi. Gunakan akun Wakakur."));
         }
 
         // Apps Script web app dapat mengalihkan POST lintas origin. Kirim sebagai
@@ -18607,6 +18613,10 @@ function openF4Preview(reportType) {
 
         var clashSolBtn = target.closest("[data-apply-clash-sol]");
         if (clashSolBtn) {
+          if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+            showToast("Perbaikan bentrok jadwal hanya dapat dilakukan melalui akun Wakakur.", "warn");
+            return;
+          }
           var pairId = clashSolBtn.getAttribute("data-apply-clash-sol");
           var sIdx = parseInt(clashSolBtn.getAttribute("data-sol-idx"), 10) || 0;
           var allCf = scanAllJadwalConflicts();
@@ -18678,6 +18688,10 @@ function openF4Preview(reportType) {
         }
         var runImpBtn = target.closest("[data-run-import-jadwal]");
         if (runImpBtn) {
+          if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+            showToast("Impor jadwal hanya dapat dilakukan melalui akun Wakakur.", "warn");
+            return;
+          }
           var modeImp = runImpBtn.getAttribute("data-run-import-jadwal");
           var taEl = document.getElementById("importJadwalTextarea");
           var resImp = parseBulkJadwalLines(taEl ? taEl.value : "");
@@ -19374,6 +19388,13 @@ function openF4Preview(reportType) {
               clearPortalCacheAndReset({ preserveGasConfig: true });
             }
           } else if (act === "sync-cloud" || act === "push-cloud") {
+            // Akun guru hanya menarik jadwal resmi; hanya akun Wakakur yang boleh
+            // menerbitkan snapshot jadwal dan data portal ke Cloud.
+            if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+              showToast("Akun guru hanya dapat menarik jadwal resmi dari Cloud.", "info");
+              pullCloudScheduleOnly();
+              return;
+            }
             // Jadwal laptop yang sudah disahkan harus menang atas snapshot cloud yang lebih lama.
             // Naikkan kedua timestamp tepat sebelum full-state dikirim agar server tidak menolak
             // payload jadwal sebagai versi lama.
@@ -21748,6 +21769,10 @@ function openF4Preview(reportType) {
       }
 
       function openImportJadwalSubModal() {
+        if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+          showToast("Impor jadwal hanya dapat dilakukan melalui akun Wakakur.", "warn");
+          return;
+        }
         var sampleText = "Senin | 1 | 2 | 1A | Fiqih | HIPNI, S.Pd.I\nSelasa | 4 | 2 | 6B | Fiqih | HIPNI, S.Pd.I";
         var html = '' +
           '<div class="space-y-3 text-xs">' +
@@ -21800,6 +21825,10 @@ function openF4Preview(reportType) {
       document.addEventListener("submit", function (ev) {
         if (ev.target && ev.target.id === "formEditJadwalBlock") {
           ev.preventDefault();
+          if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
+            showToast("Simpan jadwal hanya dapat dilakukan melalui akun Wakakur.", "warn");
+            return;
+          }
           var jId = document.getElementById("editJadwalId").value;
           var isNew = document.getElementById("editJadwalIsNew").value === "1";
           var hari = document.getElementById("editJadwalHari").value;
