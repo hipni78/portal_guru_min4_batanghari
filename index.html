@@ -22030,13 +22030,20 @@ function openF4Preview(reportType) {
           try { sessionStorage.setItem("MIN4_PORTAL_AUTH_TOKEN", newToken); } catch (eSaveToken) {}
           window.__portalAuthAccount = account;
           state.activePtkId = ptkId;
-          saveState();
+          try { saveState(); } catch (eSaveState) {}
           if (selector) { selector.value = ptkId; selector.disabled = true; }
-          if (typeof renderDashboard === "function") renderDashboard();
-          if (typeof refreshMainMenuCardsByRole === "function") refreshMainMenuCardsByRole();
-          if (uiState.activeModal && typeof renderModalContent === "function") renderModalContent(uiState.activeModal);
+          // Buka gate segera setelah server mengirim akun terverifikasi.
+          // Rendering dashboard dijalankan terpisah agar error UI tidak membuat login tampak menggantung.
           if (gate) gate.classList.add("hidden");
           showToast("Login server berhasil: " + String(account.name || ptkId), "success");
+          try {
+            if (typeof renderDashboard === "function") renderDashboard();
+            if (typeof refreshMainMenuCardsByRole === "function") refreshMainMenuCardsByRole();
+            if (uiState.activeModal && typeof renderModalContent === "function") renderModalContent(uiState.activeModal);
+          } catch (eRenderAuth) {
+            console.error("Portal login berhasil, tetapi render dashboard mengalami kendala:", eRenderAuth);
+            showToast("Login berhasil. Ada kendala saat memperbarui tampilan; muat ulang halaman jika perlu.", "warning");
+          }
         });
         frame.addEventListener("load", function () {
           if (token) {
