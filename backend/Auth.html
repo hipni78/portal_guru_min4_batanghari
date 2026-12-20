@@ -118,7 +118,7 @@
     });
   });
   window.addEventListener("message",function(e){
-    if((e.source!==parent&&e.source!==window.top)||!e.data||typeof e.data!=="object")return;
+    if(!e.data||typeof e.data!=="object")return;
     if(e.data.type==="PORTAL_AUTH_LOGOUT_REQUEST"){
       var logoutToken=String(e.data.token||"");
       if(!logoutToken)return;
@@ -136,6 +136,7 @@
       });
       return;
     }
+    if(e.source!==parent&&e.source!==window.top)return;
     if(e.data.type!=="PORTAL_AUTH_RESUME"||!e.data.token)return;
     run("auth_me",{token:String(e.data.token)},function(res){
       if(res&&res.ok){token=String(e.data.token);publish(res.account);}
