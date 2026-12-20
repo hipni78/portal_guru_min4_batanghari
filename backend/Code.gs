@@ -1262,3 +1262,126 @@ function jsonpResponse_(obj, callback) {
     .createTextOutput(cb + "(" + JSON.stringify(obj) + ");")
     .setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
+
+// ============================================================
+// RESET TERKENDALI AKUN GURU & TENDIK — Portal Guru MIN4
+// Jalankan previewPortalAccountReset() terlebih dahulu.
+// Eksekusi reset hanya melalui Apps Script editor dengan frasa
+// konfirmasi yang tepat. Akun GR-08 dan KM-01 dipertahankan.
+// ============================================================
+function previewPortalAccountReset() {
+  var st = readFullPortalState_() || {};
+  var guru = Array.isArray(st.guruList) ? st.guruList : [];
+  var tendik = Array.isArray(st.tendikList) ? st.tendikList : [];
+  var people = guru.map(function(x){return {id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"guru"};})
+    .concat(tendik.map(function(x){return {id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"tendik"};}));
+  var seen = {}, duplicates = [], invalid = [];
+  people.forEach(function(p){
+    if (!p.id) { invalid.push("(ID kosong)"); return; }
+    var k = p.id.toLowerCase();
+    if (seen[k]) duplicates.push(p.id); else seen[k] = p;
+  });
+  var rows = authRows_();
+  var special = {};
+  rows.forEach(function(a){ if(a.ptkId==="GR-08" || a.ptkId==="KM-01") special[a.ptkId]=(special[a.ptkId]||0)+1; });
+  var ids = Object.keys(seen);
+  return {
+    ok: duplicates.length===0 && invalid.length===0 && special["GR-08"]===1 && special["KM-01"]===1,
+    guruCount: guru.length,
+    tendikCount: tendik.length,
+    uniqueRosterCount: ids.length,
+    duplicateRosterIds: duplicates,
+    invalidRosterRows: invalid,
+    existingAccountRows: rows.length,
+    existingUniquePtkIds: Object.keys(rows.reduce(function(o,a){o[a.ptkId]=true;return o;},{})).length,
+    wakakurRows: special["GR-08"]||0,
+    kepalaRows: special["KM-01"]||0,
+    expectedNewTeacherTendikAccounts: ids.filter(function(id){return id!=="gr-08"&&id!=="km-01";}).length,
+    message: "Periksa jumlah dan duplikasi daftar induk sebelum menjalankan reset."
+  };
+}
+
+function resetPortalTeacherTendikAccounts(confirmText) {
+  if (String(confirmText||"") !== "RESET GURU TENDIK MIN4") {
+    throw new Error('Reset dibatalkan. Isi parameter persis: RESET GURU TENDIK MIN4');
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var preview = previewPortalAccountReset();
+    if (!preview.ok) throw new Error("Validasi gagal. Tidak ada perubahan. Periksa previewPortalAccountReset(): " + JSON.stringify(preview));
+    var ss = getTargetSpreadsheet_();
+    var sh = authAccountSheet_();
+    var current = sh.getDataRange().getValues();
+    var now = new Date();
+    var stamp = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyyMMdd_HHmmss");
+    var backupName = ("BACKUP_AKUN_" + stamp).substring(0,99);
+    if (ss.getSheetByName(backupName)) throw new Error("Nama sheet cadangan sudah ada. Reset dibatalkan.");
+    var backup = sh.copyTo(ss);
+    backup.setName(backupName);
+
+    var st = readFullPortalState_() || {};
+    var guru = Array.isArray(st.guruList) ? st.guruList : [];
+    var tendik = Array.isArray(st.tendikList) ? st.tendikList : [];
+    var people = guru.map(function(x){return {id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"guru"};})
+      .concat(tendik.map(function(x){return {id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"tendik"};});
+    var byId = {};
+    people.forEach(function(p){ if(p.id!=="GR-08" && p.id!=="KM-01") byId[p.id]=p; });
+
+    var oldRows = authRows_();
+    var keep = {};
+    oldRows.forEach(function(a){
+      if(a.ptkId==="GR-08" || a.ptkId==="KM-01") {
+        if(keep[a.ptkId]) throw new Error("Akun khusus duplikat: "+a.ptkId+". Backup sudah dibuat; reset akun dibatalkan.");
+        keep[a.ptkId] = current[a.row-1];
+      }
+    });
+    if(!keep["GR-08"] || !keep["KM-01"]) throw new Error("Akun Wakakur/Kepala tidak lengkap. Backup dibuat; reset dibatalkan.");
+
+    var headers = current.length ? current[0] : ["PTK_ID","USERNAME","ROLE","PASSWORD_SALT","PASSWORD_HASH","ACTIVE","MUST_CHANGE_PASSWORD","CREATED_AT","UPDATED_AT","FAILED_ATTEMPTS","LOCK_UNTIL"];
+    var output = [headers, keep["GR-08"], keep["KM-01"]];
+    var credentials = [["PTK_ID","NAMA","JENIS","USERNAME","SANDI_SEMENTARA — BAGIKAN SECARA AMAN"]];
+    Object.keys(byId).sort().forEach(function(id){
+      var p = byId[id];
+      var role = authRoleForPtk_(id);
+      if (!role || (role!=="guru" && role!=="tendik")) throw new Error("Peran/ID PTK tidak valid: "+id+". Backup dibuat; reset dibatalkan.");
+      var temp = Utilities.getUuid().replace(/-/g,"").substring(0,20) + "aA1!";
+      var salt = authRandomSalt_();
+      var hash = authPbkdf2_(temp, salt);
+      output.push([id,id,role,salt,hash,true,true,now,now,0,0]);
+      credentials.push([id,p.name,p.type,id,temp]);
+    });
+
+    var credentialName = ("TEMP_AKUN_" + stamp).substring(0,99);
+    if (ss.getSheetByName(credentialName)) throw new Error("Nama sheet kredensial sudah ada. Backup dibuat; reset dibatalkan.");
+    var cred = ss.insertSheet(credentialName);
+    cred.getRange(1,1,credentials.length,credentials[0].length).setValues(credentials);
+    cred.setFrozenRows(1);
+    cred.getRange(1,1,1,credentials[0].length).setFontWeight("bold");
+    cred.autoResizeColumns(1,credentials[0].length);
+
+    if (sh.getLastRow()>1) sh.getRange(2,1,sh.getLastRow()-1,Math.max(sh.getLastColumn(),11)).clearContent();
+    sh.getRange(1,1,output.length,11).setValues(output);
+    sh.setFrozenRows(1);
+
+    var sessionSh = authSessionSheet_();
+    if (sessionSh.getLastRow()>1) {
+      var sessionRows = sessionSh.getRange(2,1,sessionSh.getLastRow()-1,7).getValues();
+      for (var i=0;i<sessionRows.length;i++) {
+        if (!sessionRows[i][5]) sessionSh.getRange(i+2,6).setValue(now);
+      }
+    }
+    return {
+      ok:true,
+      backupSheet:backupName,
+      temporaryCredentialsSheet:credentialName,
+      preservedSpecialAccounts:2,
+      recreatedTeacherTendikAccounts:credentials.length-1,
+      activeAccountRows:output.length-1,
+      revokedOldSessions:true,
+      warning:"Sheet kredensial berisi sandi sementara dalam teks biasa. Bagikan secara pribadi, lalu hapus sheet tersebut setelah distribusi dan verifikasi."
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
