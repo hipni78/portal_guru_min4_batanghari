@@ -117,20 +117,22 @@
       });
     });
   });
+  function handleAdminHashRequest_(){
+    var raw=String(window.location.hash||""),prefix="#PORTAL_AUTH_ADMIN_REQUEST=";
+    if(raw.indexOf(prefix)!==0)return;
+    var request=null;
+    try{request=JSON.parse(decodeURIComponent(raw.slice(prefix.length)));}catch(parseErr){return;}
+    try{history.replaceState(null,document.title,window.location.pathname+window.location.search);}catch(clearErr){}
+    if(!request||request.type!=="PORTAL_AUTH_ADMIN_REQUEST")return;
+    var requestId=String(request.requestId||""),action=String(request.action||""),payload=request.payload||{};
+    if(!requestId||!/^auth_admin_(list|create|reset|toggle)$/.test(action))return;
+    run(action,payload,function(result){
+      window.top.postMessage({type:"PORTAL_AUTH_ADMIN_RESULT",requestId:requestId,result:result||{ok:false,error:"Respons server kosong."}},"*");
+    });
+  }
+  window.addEventListener("hashchange",handleAdminHashRequest_);
   window.addEventListener("message",function(e){
     if(!e.data||typeof e.data!=="object")return;
-    if(e.data.type==="PORTAL_AUTH_ADMIN_REQUEST"){
-      // Permintaan admin boleh datang melalui iframe HtmlService bertingkat.
-      // Token sesi dan peran tetap diverifikasi oleh server pada setiap aksi.
-      var requestId=String(e.data.requestId||"");
-      var action=String(e.data.action||"");
-      var payload=e.data.payload||{};
-      if(!requestId||!/^auth_admin_(list|create|reset|toggle)$/.test(action))return;
-      run(action,payload,function(result){
-        window.top.postMessage({type:"PORTAL_AUTH_ADMIN_RESULT",requestId:requestId,result:result||{ok:false,error:"Respons server kosong."}},"*");
-      });
-      return;
-    }
     if(e.data.type==="PORTAL_AUTH_LOGOUT_REQUEST"){
       var logoutToken=String(e.data.token||"");
       if(!logoutToken)return;
