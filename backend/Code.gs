@@ -45,6 +45,20 @@ function doGet(e) {
   var action = String(params.action || "pull_state").trim();
 
   try {
+    if (action === "auth_admin_result") {
+      var resultKey = String(params.key || "");
+      if (!/^[A-Za-z0-9_-]{24,80}$/.test(resultKey)) {
+        return jsonpResponse_({ ok:false, pending:false, error:"Kunci permintaan tidak valid." }, params.callback);
+      }
+      var cache = CacheService.getScriptCache();
+      var cached = cache.get("PORTAL_AUTH_ADMIN_RESULT_" + resultKey);
+      if (!cached) return jsonpResponse_({ ok:false, pending:true }, params.callback);
+      cache.remove("PORTAL_AUTH_ADMIN_RESULT_" + resultKey);
+      var cachedResult;
+      try { cachedResult = JSON.parse(cached); }
+      catch (cacheErr) { cachedResult = { ok:false, error:"Hasil permintaan tidak dapat dibaca." }; }
+      return jsonpResponse_({ ok:true, pending:false, result:cachedResult }, params.callback);
+    }
     if (action === "event_pull") {
       return jsonResponse_(readPortalEvents_(params));
     }
@@ -137,8 +151,25 @@ function doPost(e) {
     }
     var action = String(payload.action || "push_state").trim();
 
-    // PORTAL_AUTH_V1 — autentikasi bertahap. Endpoint sinkronisasi lama
-    // sengaja belum dikunci sampai klien HP/laptop selesai memakai sesi.
+    // PORTAL_AUTH_ADMIN_BRIDGE — jembatan POST + JSONP untuk UI lintas-origin.
+    // Kunci hasil acak hanya dipakai sekali; token dan payload tetap di badan POST.
+    if (/^auth_admin_(list|create|reset|toggle)$/.test(action) && payload.bridgeRequestId) {
+      var bridgeId = String(payload.bridgeRequestId);
+      if (!/^[A-Za-z0-9_-]{24,80}$/.test(bridgeId)) {
+        return jsonResponse_({ ok:false, error:"ID permintaan admin tidak valid." });
+      }
+      var bridgeResult;
+      try { bridgeResult = handlePortalAuthAction_(action, payload); }
+      catch (bridgeErr) { bridgeResult = { ok:false, error:String(bridgeErr && bridgeErr.message || bridgeErr) }; }
+      CacheService.getScriptCache().put(
+        "PORTAL_AUTH_ADMIN_RESULT_" + bridgeId,
+        JSON.stringify(bridgeResult || { ok:false, error:"Respons server kosong." }),
+        120
+      );
+      return jsonResponse_({ ok:true, queued:true });
+    }
+
+    // PORTAL_AUTH_V1 — jalur autentikasi lama dipertahankan untuk klien yang sudah berjalan.
     if (action.indexOf("auth_") === 0) {
       return jsonResponse_(handlePortalAuthAction_(action, payload));
     }
