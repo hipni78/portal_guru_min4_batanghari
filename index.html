@@ -22023,7 +22023,8 @@ function openF4Preview(reportType) {
           // Batasi berdasarkan origin Google, lalu validasi token dan struktur akun di bawah.
           if (!ev.data || typeof ev.data !== "object") return;
           var authOrigin = String(ev.origin || "");
-          if (!(authOrigin === "https://script.google.com" || authOrigin.endsWith(".googleusercontent.com"))) return;
+          // HtmlService sandbox dapat mengirim balasan logout dengan origin "null".
+          // Pesan login/resume tetap dibatasi ke origin Google.
           if (ev.data.type === "PORTAL_AUTH_LOGOUT_RESULT") {
             if (!ev.data.ok) {
               showToast(String(ev.data.error || "Gagal keluar dari akun."), "error");
@@ -22036,6 +22037,7 @@ function openF4Preview(reportType) {
             showToast("Berhasil keluar. Silakan masuk dengan akun lain.", "success");
             return;
           }
+          if (!(authOrigin === "https://script.google.com" || authOrigin.endsWith(".googleusercontent.com"))) return;
           if (ev.data.type === "PORTAL_AUTH_INVALID") {
             try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClear) {}
             if (gate) gate.classList.remove("hidden");
