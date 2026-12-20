@@ -22095,19 +22095,34 @@ function openF4Preview(reportType) {
         if (!window.confirm("Keluar dari akun ini dan kembali ke halaman login?")) return;
         target.disabled = true;
         showToast("Memproses keluar dari akun...", "info");
-        var authFrame = document.getElementById("portalAuthFrame");
-        try {
-          if (!authFrame || !authFrame.contentWindow) throw new Error("Panel login belum siap.");
-          authFrame.contentWindow.postMessage({type:"PORTAL_AUTH_LOGOUT_REQUEST",token:currentToken}, "*");
-        } catch (eLogoutSend) {
+        var logoutUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        var logoutPayload = {action:"auth_logout", token:currentToken};
+        if (!logoutUrl || logoutUrl.indexOf("https://script.google.com/macros/s/") !== 0 || typeof fetch !== "function") {
           target.disabled = false;
-          showToast("Permintaan keluar gagal dikirim: " + String(eLogoutSend.message || eLogoutSend), "error");
+          showToast("Koneksi logout belum tersedia. Periksa URL Apps Script.", "error");
           return;
         }
-        setTimeout(function () {
+        // Kirim langsung ke doPost Apps Script; tidak melewati iframe Auth yang bersarang.
+        // Apps Script doPost sudah menangani action auth_* dan payload form-urlencoded.
+        fetch(logoutUrl, {
+          method:"POST",
+          mode:"no-cors",
+          redirect:"follow",
+          headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
+          body:"payload=" + encodeURIComponent(JSON.stringify(logoutPayload))
+        }).then(function () {
+          try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClearLogout) {}
+          window.__portalAuthAccount = null;
+          var gate = document.getElementById("portalAuthGate");
+          var selector = document.getElementById("headerActivePtkSelect");
+          if (selector) selector.disabled = false;
+          if (gate) gate.classList.remove("hidden");
           target.disabled = false;
-          showToast("Belum menerima konfirmasi logout dari server. Muat ulang halaman dan coba lagi.", "error");
-        }, 7000);
+          showToast("Permintaan logout telah dikirim. Silakan masuk kembali.", "success");
+        }).catch(function (eLogoutSend) {
+          target.disabled = false;
+          showToast("Pengiriman logout gagal: " + String(eLogoutSend && eLogoutSend.message || eLogoutSend), "error");
+        });
       }, true);
 
             // Fallback safety check for menu cards & dashboard schedule + auto-sync cloud
