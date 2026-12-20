@@ -19323,6 +19323,46 @@ function openF4Preview(reportType) {
         var actionBtn = target.closest("[data-action]");
         if (actionBtn) {
           var act = actionBtn.getAttribute("data-action");
+          if (act === "portal-account-refresh") {
+            var note=document.getElementById("portalAccountNotice"); if(note)note.textContent="Mengambil data akun...";
+            window.portalAuthAdminCall("auth_admin_list",{},function(r){
+              if(!r||!r.ok){if(note)note.textContent=r&&r.error||"Gagal memuat akun.";return;}
+              window.__portalAccountRows=r.accounts||[];
+              var box=document.getElementById("portalAccountList"); if(!box)return;
+              box.innerHTML=window.__portalAccountRows.map(function(a){
+                var p=(state.guruList||[]).concat(state.tendikList||[]).find(function(x){return String(x.id)===String(a.ptkId);});
+                var nm=p&&p.nama||a.name||a.ptkId;
+                var manage=String(window.__portalAuthAccount.role)==="wakakur"&&a.ptkId!=="GR-08"&&a.ptkId!=="KM-01";
+                return '<div class="p-3 border rounded-xl bg-white flex flex-wrap justify-between gap-2"><div><b>'+esc(nm)+'</b><div class="text-xs text-slate-500">'+esc(a.ptkId)+' · '+esc(a.username)+' · '+esc(a.role)+'</div><div class="text-xs font-bold">'+(a.active?"Aktif":"Nonaktif")+(a.mustChangePassword?" · Wajib ganti sandi":"")+'</div></div>'+(manage?'<div><button data-action="portal-account-reset" data-ptk="'+esc(a.ptkId)+'" class="p-1 text-xs bg-amber-100">Reset sandi</button> <button data-action="portal-account-toggle" data-ptk="'+esc(a.ptkId)+'" data-active="'+(!a.active)+'" class="p-1 text-xs bg-slate-100">'+(a.active?"Nonaktifkan":"Aktifkan")+'</button></div>':"")+'</div>';
+              }).join("")||"Belum ada akun.";
+              if(note)note.textContent="Total akun: "+window.__portalAccountRows.length;
+            }); return;
+          }
+          if (act === "portal-account-create" || act === "portal-account-bulk") {
+            if(String(window.__portalAuthAccount.role)!=="wakakur"){showToast("Khusus Wakakur.","error");return;}
+            var old=window.__portalAccountRows||[];
+            var people=(state.guruList||[]).concat(state.tendikList||[]).filter(function(p){return p&&p.id&&!old.some(function(a){return String(a.ptkId)===String(p.id);})&&p.id!=="GR-08"&&p.id!=="KM-01";});
+            if(act==="portal-account-create"){var chosen=window.prompt("Masukkan ID PTK:");if(!chosen)return;people=people.filter(function(p){return String(p.id).toLowerCase()===chosen.trim().toLowerCase();});}
+            if(!people.length){showToast("Tidak ada PTK yang memenuhi syarat.","warning");return;}
+            if(!window.confirm("Buat "+people.length+" akun? Username menggunakan ID PTK. Kata sandi sementara otomatis dibuat dan wajib diganti saat login pertama."))return;
+            var done=[],bad=[],n=0;
+            function next(){if(n>=people.length){if(done.length)window.alert("SIMPAN KATA SANDI SEMENTARA INI:\n"+done.map(function(x){return x.id+" : "+x.pw;}).join("\n"));if(bad.length)window.alert("Gagal:\n"+bad.join("\n"));showToast(done.length+" akun dibuat; "+bad.length+" gagal.",bad.length?"warning":"success");var rb=document.querySelector('[data-action="portal-account-refresh"]');if(rb)rb.click();return;}
+              var p=people[n++],pw="MIN4-"+Math.random().toString(36).slice(2,10)+"!9";
+              window.portalAuthAdminCall("auth_admin_create",{ptkId:p.id,username:p.id,temporaryPassword:pw},function(r){if(r&&r.ok)done.push({id:p.id,pw:pw});else bad.push(p.id+": "+(r&&r.error||"gagal"));next();});}
+            next();return;
+          }
+          if (act === "portal-account-reset") {
+            if(String(window.__portalAuthAccount.role)!=="wakakur")return;
+            var rid=actionBtn.getAttribute("data-ptk"),rpw="MIN4-"+Math.random().toString(36).slice(2,10)+"!9";
+            if(!window.confirm("Reset kata sandi akun "+rid+"?"))return;
+            window.portalAuthAdminCall("auth_admin_reset",{ptkId:rid,temporaryPassword:rpw},function(r){if(r&&r.ok){window.alert("Kata sandi sementara "+rid+": "+rpw+"\nWajib diganti saat login.");var b=document.querySelector('[data-action="portal-account-refresh"]');if(b)b.click();}else showToast(r&&r.error||"Reset gagal.","error");});return;
+          }
+          if (act === "portal-account-toggle") {
+            if(String(window.__portalAuthAccount.role)!=="wakakur")return;
+            var tid=actionBtn.getAttribute("data-ptk"),on=actionBtn.getAttribute("data-active")==="true";
+            if(!window.confirm((on?"Aktifkan ":"Nonaktifkan ")+tid+"?"))return;
+            window.portalAuthAdminCall("auth_admin_toggle",{ptkId:tid,active:on},function(r){if(r&&r.ok){showToast("Status akun diperbarui.","success");var b=document.querySelector('[data-action="portal-account-refresh"]');if(b)b.click();}else showToast(r&&r.error||"Gagal mengubah status.","error");});return;
+          }
           if (act === "save-profil-guru") {
             e.preventDefault();
             var pForm = actionBtn.closest("form") || document.getElementById("formSaveProfilGuru");
