@@ -22072,7 +22072,7 @@ function openF4Preview(reportType) {
           try{
             if(!frame||!frame.contentWindow)throw new Error("Frame autentikasi belum siap.");
             var request={type:"PORTAL_AUTH_ADMIN_REQUEST",requestId:requestId,action:action,payload:Object.assign({},payload||{},{token:sessionToken})};
-            frame.contentWindow.location.hash="PORTAL_AUTH_ADMIN_REQUEST="+encodeURIComponent(JSON.stringify(request));
+            frame.contentWindow.postMessage(request,"*");
           }catch(err){delete window.__portalAuthAdminPending[requestId];done({ok:false,error:String(err&&err.message||err)});}
         };
 
