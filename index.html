@@ -22066,10 +22066,14 @@ function openF4Preview(reportType) {
         window.__portalAuthAdminPending = {};
         window.portalAuthAdminCall = function(action,payload,callback){
           var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2);
-          window.__portalAuthAdminPending[requestId]=callback||function(){};
+          var done=callback||function(){};
+          window.__portalAuthAdminPending[requestId]=done;
           var sessionToken=""; try{sessionToken=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
-          try{frame.contentWindow.postMessage({type:"PORTAL_AUTH_ADMIN_REQUEST",requestId:requestId,action:action,payload:Object.assign({},payload||{},{token:sessionToken})},"*");}
-          catch(err){delete window.__portalAuthAdminPending[requestId];(callback||function() {})({ok:false,error:String(err)});}
+          try{
+            if(!frame||!frame.contentWindow)throw new Error("Frame autentikasi belum siap.");
+            var request={type:"PORTAL_AUTH_ADMIN_REQUEST",requestId:requestId,action:action,payload:Object.assign({},payload||{},{token:sessionToken})};
+            frame.contentWindow.location.hash="PORTAL_AUTH_ADMIN_REQUEST="+encodeURIComponent(JSON.stringify(request));
+          }catch(err){delete window.__portalAuthAdminPending[requestId];done({ok:false,error:String(err&&err.message||err)});}
         };
 
         if (!gate || !frame || !gasUrl || gasUrl.indexOf("https://script.google.com/macros/s/") !== 0) {
