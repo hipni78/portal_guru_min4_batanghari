@@ -1324,7 +1324,7 @@ function resetPortalTeacherTendikAccounts(confirmText) {
     var guru = Array.isArray(st.guruList) ? st.guruList : [];
     var tendik = Array.isArray(st.tendikList) ? st.tendikList : [];
     var people = guru.map(function(x){return {id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"guru"};})
-      .concat(tendik.map(function(x){return {id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"tendik"};});
+      .concat(tendik.map(function(x){return {id:String(x.id||"").trim(),name:String(x.nama||"").trim(),type:"tendik"};}));
     var byId = {};
     people.forEach(function(p){ if(p.id!=="GR-08" && p.id!=="KM-01") byId[p.id]=p; });
 
