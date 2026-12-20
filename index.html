@@ -22065,15 +22065,42 @@ function openF4Preview(reportType) {
         var gasUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         window.__portalAuthAdminPending = {};
         window.portalAuthAdminCall = function(action,payload,callback){
-          var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2);
-          var done=callback||function(){};
-          window.__portalAuthAdminPending[requestId]=done;
+          var done=callback||function(){}, allowed=/^auth_admin_(list|create|reset|toggle)$/.test(String(action||""));
+          if(!allowed){done({ok:false,error:"Aksi admin tidak diizinkan."});return;}
+          var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+          var callbackName="portalAuthAdminCb_"+requestId.replace(/[^A-Za-z0-9_$]/g,"");
           var sessionToken=""; try{sessionToken=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
-          try{
-            if(!frame||!frame.contentWindow)throw new Error("Frame autentikasi belum siap.");
-            var request={type:"PORTAL_AUTH_ADMIN_REQUEST",requestId:requestId,action:action,payload:Object.assign({},payload||{},{token:sessionToken})};
-            frame.contentWindow.postMessage(request,"*");
-          }catch(err){delete window.__portalAuthAdminPending[requestId];done({ok:false,error:String(err&&err.message||err)});}
+          var finished=false, pollTimer=null, timeoutTimer=null, pollScript=null;
+          var targetName="portalAuthAdminPost_"+requestId;
+          var postFrame=document.createElement("iframe"); postFrame.name=targetName; postFrame.style.display="none";
+          var postForm=document.createElement("form"); postForm.method="POST"; postForm.action=gasUrl; postForm.target=targetName; postForm.style.display="none";
+          var postInput=document.createElement("input"); postInput.type="hidden"; postInput.name="payload";
+          postInput.value=JSON.stringify(Object.assign({},payload||{},{action:action,token:sessionToken,bridgeRequestId:requestId}));
+          postForm.appendChild(postInput); document.body.appendChild(postFrame); document.body.appendChild(postForm);
+          function cleanup(){
+            if(pollTimer)clearTimeout(pollTimer); if(timeoutTimer)clearTimeout(timeoutTimer);
+            if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);
+            try{delete window[callbackName];}catch(e){}
+            if(postForm.parentNode)postForm.parentNode.removeChild(postForm);
+            if(postFrame.parentNode)postFrame.parentNode.removeChild(postFrame);
+          }
+          function finish(result){if(finished)return;finished=true;cleanup();done(result||{ok:false,error:"Respons server kosong."});}
+          function poll(){
+            if(finished)return;
+            if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);
+            pollScript=document.createElement("script");
+            window[callbackName]=function(response){
+              if(response&&response.pending){pollTimer=setTimeout(poll,700);return;}
+              if(response&&response.ok&&response.result){finish(response.result);return;}
+              finish({ok:false,error:response&&response.error||"Hasil permintaan admin tidak tersedia."});
+            };
+            pollScript.onerror=function(){pollTimer=setTimeout(poll,1000);};
+            pollScript.src=gasUrl+(gasUrl.indexOf("?")===-1?"?":"&")+"action=auth_admin_result&key="+encodeURIComponent(requestId)+"&callback="+encodeURIComponent(callbackName)+"&_="+Date.now();
+            document.head.appendChild(pollScript);
+          }
+          timeoutTimer=setTimeout(function(){finish({ok:false,error:"Permintaan melewati batas 30 detik. Periksa koneksi dan log Apps Script."});},30000);
+          try{postForm.submit();pollTimer=setTimeout(poll,500);}
+          catch(err){finish({ok:false,error:String(err&&err.message||err)});}
         };
 
         if (!gate || !frame || !gasUrl || gasUrl.indexOf("https://script.google.com/macros/s/") !== 0) {
