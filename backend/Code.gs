@@ -1197,16 +1197,22 @@ function listPortalAccounts_(session) {
 }
 function createPortalAccount_(session,p) {
   if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat membuat akun."};
-  var id=String(p.ptkId||"").trim(), person=authFindPerson_(id), role=authRoleForPtk_(id);
-  if(!person||!role||role==="wakakur"||role==="kepala")return {ok:false,error:"ID PTK tidak valid atau memiliki hak khusus."};
-  var username=String(p.username||id).trim(), password=String(p.temporaryPassword||"");
-  if(!username||username.length>80||!authPasswordValid_(password))return {ok:false,error:"Username wajib diisi dan kata sandi sementara minimal 10 karakter."};
-  var rows=authRows_(), st=readFullPortalState_()||{}, allIds=[];
-  (Array.isArray(st.guruList)?st.guruList:[]).concat(Array.isArray(st.tendikList)?st.tendikList:[]).forEach(function(x){if(x&&x.id)allIds.push(String(x.id).trim().toLowerCase());});
-  if(rows.some(function(a){return a.ptkId.toLowerCase()===id.toLowerCase()||a.username.toLowerCase()===username.toLowerCase()||a.ptkId.toLowerCase()===username.toLowerCase()||a.username.toLowerCase()===id.toLowerCase();}) || (username.toLowerCase()!==id.toLowerCase()&&allIds.indexOf(username.toLowerCase())!==-1))return {ok:false,error:"ID PTK atau username sudah digunakan."};
-  var sh=authAccountSheet_(),now=new Date(),salt=authRandomSalt_(),hash=authPbkdf2_(password,salt);
-  sh.appendRow([id,username,role,salt,hash,true,true,now,now,0,0]);
-  return {ok:true,account:{ptkId:id,username:username,role:role,name:person.name,active:true,mustChangePassword:true}};
+  var lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var id=String(p.ptkId||"").trim(), person=authFindPerson_(id), role=authRoleForPtk_(id);
+    if(!person||!role||role==="wakakur"||role==="kepala")return {ok:false,error:"ID PTK tidak valid atau memiliki hak khusus."};
+    var username=String(p.username||id).trim(), password=String(p.temporaryPassword||"");
+    if(!username||username.length>80||!authPasswordValid_(password))return {ok:false,error:"Username wajib diisi dan kata sandi sementara minimal 10 karakter."};
+    var rows=authRows_(), st=readFullPortalState_()||{}, allIds=[];
+    (Array.isArray(st.guruList)?st.guruList:[]).concat(Array.isArray(st.tendikList)?st.tendikList:[]).forEach(function(x){if(x&&x.id)allIds.push(String(x.id).trim().toLowerCase());});
+    if(rows.some(function(a){return a.ptkId.toLowerCase()===id.toLowerCase()||a.username.toLowerCase()===username.toLowerCase()||a.ptkId.toLowerCase()===username.toLowerCase()||a.username.toLowerCase()===id.toLowerCase();}) || (username.toLowerCase()!==id.toLowerCase()&&allIds.indexOf(username.toLowerCase())!==-1))return {ok:false,error:"ID PTK atau username sudah digunakan."};
+    var sh=authAccountSheet_(),now=new Date(),salt=authRandomSalt_(),hash=authPbkdf2_(password,salt);
+    sh.appendRow([id,username,role,salt,hash,true,true,now,now,0,0]);
+    return {ok:true,account:{ptkId:id,username:username,role:role,name:person.name,active:true,mustChangePassword:true}};
+  } finally {
+    lock.releaseLock();
+  }
 }
 function resetPortalAccountPassword_(session,p) {
   if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mereset kata sandi."};
