@@ -16117,6 +16117,19 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
 
           bodyEl.innerHTML = mHtml;
+          if (uiState.masterTab === "akun" &&
+              ["wakakur","kepala"].includes(String(window.__portalAuthAccount && window.__portalAuthAccount.role || "")) &&
+              typeof window.portalAuthAdminCall === "function") {
+            var autoAccountRefreshBtn = bodyEl.querySelector('[data-action="portal-account-refresh"]');
+            if (autoAccountRefreshBtn && !window.__portalAccountAutoLoadPending) {
+              window.__portalAccountAutoLoadPending = true;
+              window.setTimeout(function () {
+                var refreshBtn = document.querySelector('#modalBody [data-action="portal-account-refresh"]');
+                if (refreshBtn) refreshBtn.click();
+                else window.__portalAccountAutoLoadPending = false;
+              }, 0);
+            }
+          }
           return;
         }
 
@@ -19324,8 +19337,12 @@ function openF4Preview(reportType) {
         if (actionBtn) {
           var act = actionBtn.getAttribute("data-action");
           if (act === "portal-account-refresh") {
+            if (window.__portalAccountAutoLoadPending && actionBtn.getAttribute("data-auto-loading") === "1") return;
+            window.__portalAccountAutoLoadPending = true;
+            actionBtn.setAttribute("data-auto-loading", "1");
             var note=document.getElementById("portalAccountNotice"); if(note)note.textContent="Mengambil data akun...";
             window.portalAuthAdminCall("auth_admin_list",{},function(r){
+              window.__portalAccountAutoLoadPending = false;
               if(!r||!r.ok){if(note)note.textContent=r&&r.error||"Gagal memuat akun.";return;}
               window.__portalAccountRows=r.accounts||[];
               var box=document.getElementById("portalAccountList"); if(!box)return;
