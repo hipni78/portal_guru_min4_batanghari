@@ -15801,8 +15801,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             '<button type="button" data-master-tab="tendik" class="py-2 rounded-xl text-[11px] font-extrabold ' + (uiState.masterTab === "tendik" ? "bg-white text-emerald-900 shadow-xs" : "text-slate-600") + '">Data Tendik (' + state.tendikList.length + ')</button>' +
             '<button type="button" data-master-tab="siswa" class="py-2 rounded-xl text-[11px] font-extrabold ' + (uiState.masterTab === "siswa" ? "bg-white text-emerald-900 shadow-xs" : "text-slate-600") + '">Data Siswa (' + state.siswaList.length + ')</button>' +
             '<button type="button" data-master-tab="cloud" class="py-2 rounded-xl text-[11px] font-extrabold ' + (uiState.masterTab === "cloud" ? "bg-white text-emerald-900 shadow-xs" : "text-slate-600") + '">Madrasah, Cloud & WA</button>' +
+            (["wakakur","kepala"].includes(String(window.__portalAuthAccount && window.__portalAuthAccount.role || "")) ? '<button type="button" data-master-tab="akun" class="py-2 rounded-xl text-[11px] font-extrabold ' + (uiState.masterTab === "akun" ? "bg-white text-emerald-900 shadow-xs" : "text-slate-600") + '">Akun PTK</button>' : '') +
           '</div>';
 
+          if (uiState.masterTab === "akun") {
+            var accountRole = String(window.__portalAuthAccount && window.__portalAuthAccount.role || "");
+            if (!["wakakur","kepala"].includes(accountRole)) { mHtml += '<p class="mt-3 text-rose-700">Akses ditolak.</p>'; }
+            else {
+              mHtml += '<div class="mt-3 space-y-3"><div class="flex justify-between items-center"><b class="text-sm">Manajemen Akun Guru & Tendik</b><button data-action="portal-account-refresh" class="px-3 py-2 rounded-lg bg-sky-800 text-white text-xs">Muat Akun</button></div>';
+              if (accountRole === "wakakur") mHtml += '<div class="grid grid-cols-2 gap-2"><button data-action="portal-account-bulk" class="p-3 rounded-xl bg-emerald-800 text-white text-xs font-bold">Buat Akun Kolektif</button><button data-action="portal-account-create" class="p-3 rounded-xl bg-amber-400 text-emerald-950 text-xs font-bold">Buat Satu Akun</button></div>';
+              mHtml += '<div id="portalAccountNotice" class="text-xs text-slate-600">Tekan Muat Akun untuk melihat daftar.</div><div id="portalAccountList" class="space-y-2"></div></div>';
+            }
+          }
           if (uiState.masterTab === "guru") {
             var tpgLayak = 0;
             var kurangJam = 0;
@@ -22013,6 +22023,15 @@ function openF4Preview(reportType) {
         var token = "";
         try { token = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eStore) {}
         var gasUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        window.__portalAuthAdminPending = {};
+        window.portalAuthAdminCall = function(action,payload,callback){
+          var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+          window.__portalAuthAdminPending[requestId]=callback||function(){};
+          var sessionToken=""; try{sessionToken=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
+          try{frame.contentWindow.postMessage({type:"PORTAL_AUTH_ADMIN_REQUEST",requestId:requestId,action:action,payload:Object.assign({},payload||{},{token:sessionToken})},"*");}
+          catch(err){delete window.__portalAuthAdminPending[requestId];(callback||function() {})({ok:false,error:String(err)});}
+        };
+
         if (!gate || !frame || !gasUrl || gasUrl.indexOf("https://script.google.com/macros/s/") !== 0) {
           if (frame) frame.classList.add("hidden");
           if (gateError) { gateError.classList.remove("hidden"); gateError.textContent = "URL Web App autentikasi tidak valid. Pastikan pengaturan GAS menggunakan Web App Portal Guru MIN4 yang aktif."; }
@@ -22025,6 +22044,11 @@ function openF4Preview(reportType) {
           var authOrigin = String(ev.origin || "");
           // HtmlService sandbox dapat mengirim balasan logout dengan origin "null".
           // Pesan login/resume tetap dibatasi ke origin Google.
+          if (ev.data.type === "PORTAL_AUTH_ADMIN_RESULT") {
+            var cb=window.__portalAuthAdminPending && window.__portalAuthAdminPending[ev.data.requestId];
+            if(cb){delete window.__portalAuthAdminPending[ev.data.requestId];cb(ev.data.result||{ok:false,error:"Respons kosong."});}
+            return;
+          }
           if (ev.data.type === "PORTAL_AUTH_LOGOUT_RESULT") {
             if (!ev.data.ok) {
               showToast(String(ev.data.error || "Gagal keluar dari akun."), "error");
