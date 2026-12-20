@@ -19340,13 +19340,21 @@ function openF4Preview(reportType) {
           }
           if (act === "portal-account-create" || act === "portal-account-bulk") {
             if(String(window.__portalAuthAccount.role)!=="wakakur"){showToast("Khusus Wakakur.","error");return;}
-            var old=window.__portalAccountRows||[];
-            var people=(state.guruList||[]).concat(state.tendikList||[]).filter(function(p){return p&&p.id&&!old.some(function(a){return String(a.ptkId)===String(p.id);})&&p.id!=="GR-08"&&p.id!=="KM-01";});
+            var old=window.__portalAccountRows||[], seenIds={};
+            old.forEach(function(a){if(a&&a.ptkId)seenIds[String(a.ptkId).trim().toLowerCase()]=true;});
+            var sourcePeople=(state.guruList||[]).concat(state.tendikList||[]), people=[];
+            sourcePeople.forEach(function(p){
+              if(!p||!p.id)return;
+              var pid=String(p.id).trim(),key=pid.toLowerCase();
+              if(!pid||seenIds[key]||key==="gr-08"||key==="km-01")return;
+              seenIds[key]=true;people.push(p);
+            });
             if(act==="portal-account-create"){var chosen=window.prompt("Masukkan ID PTK:");if(!chosen)return;people=people.filter(function(p){return String(p.id).toLowerCase()===chosen.trim().toLowerCase();});}
-            if(!people.length){showToast("Tidak ada PTK yang memenuhi syarat.","warning");return;}
-            if(!window.confirm("Buat "+people.length+" akun? Username menggunakan ID PTK. Kata sandi sementara otomatis dibuat dan wajib diganti saat login pertama."))return;
+            if(!people.length){showToast("Tidak ada PTK baru yang memenuhi syarat. ID ganda telah disaring.","warning");return;}
+            if(!window.confirm("Buat "+people.length+" akun unik? Username menggunakan ID PTK. Kata sandi sementara otomatis dibuat dan wajib diganti saat login pertama."))return;
+            actionBtn.disabled=true;actionBtn.setAttribute("data-busy","1");
             var done=[],bad=[],n=0;
-            function next(){if(n>=people.length){if(done.length)window.alert("SIMPAN KATA SANDI SEMENTARA INI:\n"+done.map(function(x){return x.id+" : "+x.pw;}).join("\n"));if(bad.length)window.alert("Gagal:\n"+bad.join("\n"));showToast(done.length+" akun dibuat; "+bad.length+" gagal.",bad.length?"warning":"success");var rb=document.querySelector('[data-action="portal-account-refresh"]');if(rb)rb.click();return;}
+            function next(){if(n>=people.length){actionBtn.disabled=false;actionBtn.removeAttribute("data-busy");if(done.length)window.alert("SIMPAN KATA SANDI SEMENTARA INI:\n"+done.map(function(x){return x.id+" : "+x.pw;}).join("\n"));if(bad.length)window.alert("Gagal:\n"+bad.join("\n"));showToast(done.length+" akun dibuat; "+bad.length+" gagal.",bad.length?"warning":"success");var rb=document.querySelector('[data-action="portal-account-refresh"]');if(rb)rb.click();return;}
               var p=people[n++],pw="MIN4-"+Math.random().toString(36).slice(2,10)+"!9";
               window.portalAuthAdminCall("auth_admin_create",{ptkId:p.id,username:p.id,temporaryPassword:pw},function(r){if(r&&r.ok)done.push({id:p.id,pw:pw});else bad.push(p.id+": "+(r&&r.error||"gagal"));next();});}
             next();return;
