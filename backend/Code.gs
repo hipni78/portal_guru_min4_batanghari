@@ -1064,7 +1064,7 @@ function authRoleForPtk_(ptkId) {
   return person?person.type:"";
 }
 function authPasswordValid_(password) {
-  return typeof password==="string" && password.length>=10 && password.length<=128;
+  return typeof password==="string" && password.length>=6 && password.length<=128;
 }
 function authRandomSalt_() {
   return Utilities.getUuid().replace(/-/g,"")+Utilities.getUuid().replace(/-/g,"");
@@ -1118,7 +1118,7 @@ function bootstrapPortalAccounts_(p) {
   if(accounts.length!==2) return {ok:false,error:"Bootstrap awal harus memuat tepat dua akun: Wakakur dan Kepala Madrasah."};
   var required={"GR-08":"wakakur","KM-01":"kepala"}, seen={};
   var bootstrapNames=[];
-  accounts.forEach(function(a){var id=String(a.ptkId||"").trim();if(!required[id]||seen[id])throw new Error("Akun awal hanya boleh GR-08 dan KM-01.");seen[id]=true;if(!authPasswordValid_(String(a.password||"")))throw new Error("Kata sandi awal minimal 10 karakter.");var uname=String(a.username||id).trim().toLowerCase();if(!uname||uname.length>80||bootstrapNames.indexOf(uname)!==-1)throw new Error("Username awal kosong, terlalu panjang, atau duplikat.");bootstrapNames.push(uname);});
+  accounts.forEach(function(a){var id=String(a.ptkId||"").trim();if(!required[id]||seen[id])throw new Error("Akun awal hanya boleh GR-08 dan KM-01.");seen[id]=true;if(!authPasswordValid_(String(a.password||"")))throw new Error("Kata sandi awal minimal 6 karakter.");var uname=String(a.username||id).trim().toLowerCase();if(!uname||uname.length>80||bootstrapNames.indexOf(uname)!==-1)throw new Error("Username awal kosong, terlalu panjang, atau duplikat.");bootstrapNames.push(uname);});
   if(!seen["GR-08"]||!seen["KM-01"]) return {ok:false,error:"Akun GR-08 dan KM-01 wajib dibuat bersama."};
   var bootState=readFullPortalState_()||{}, bootIds=[];
   (Array.isArray(bootState.guruList)?bootState.guruList:[]).concat(Array.isArray(bootState.tendikList)?bootState.tendikList:[]).forEach(function(x){if(x&&x.id)bootIds.push(String(x.id).trim().toLowerCase());});
@@ -1185,7 +1185,7 @@ function revokePortalSession_(hash) {
 }
 function changePortalPassword_(session,p) {
   var old=String(p.oldPassword||""), next=String(p.newPassword||"");
-  if(!authPasswordValid_(next))return {ok:false,error:"Kata sandi baru minimal 10 karakter dan maksimal 128 karakter."};
+  if(!authPasswordValid_(next))return {ok:false,error:"Kata sandi baru minimal 6 karakter dan maksimal 128 karakter."};
   var a=session.account;
   if(authPbkdf2_(old,a.salt)!==a.hash)return {ok:false,error:"Kata sandi lama tidak cocok."};
   var sh=authAccountSheet_();authSetPassword_(sh.getRange(a.row,1,1,11),next,false);
@@ -1203,7 +1203,7 @@ function createPortalAccount_(session,p) {
     var id=String(p.ptkId||"").trim(), person=authFindPerson_(id), role=authRoleForPtk_(id);
     if(!person||!role||role==="wakakur"||role==="kepala")return {ok:false,error:"ID PTK tidak valid atau memiliki hak khusus."};
     var username=String(p.username||id).trim(), password=String(p.temporaryPassword||"");
-    if(!username||username.length>80||!authPasswordValid_(password))return {ok:false,error:"Username wajib diisi dan kata sandi sementara minimal 10 karakter."};
+    if(!username||username.length>80||!authPasswordValid_(password))return {ok:false,error:"Username wajib diisi dan kata sandi sementara minimal 6 karakter."};
     var rows=authRows_(), st=readFullPortalState_()||{}, allIds=[];
     (Array.isArray(st.guruList)?st.guruList:[]).concat(Array.isArray(st.tendikList)?st.tendikList:[]).forEach(function(x){if(x&&x.id)allIds.push(String(x.id).trim().toLowerCase());});
     if(rows.some(function(a){return a.ptkId.toLowerCase()===id.toLowerCase()||a.username.toLowerCase()===username.toLowerCase()||a.ptkId.toLowerCase()===username.toLowerCase()||a.username.toLowerCase()===id.toLowerCase();}) || (username.toLowerCase()!==id.toLowerCase()&&allIds.indexOf(username.toLowerCase())!==-1))return {ok:false,error:"ID PTK atau username sudah digunakan."};
@@ -1345,7 +1345,7 @@ function resetPortalTeacherTendikAccounts(confirmText) {
       var p = byId[id];
       var role = authRoleForPtk_(id);
       if (!role || (role!=="guru" && role!=="tendik")) throw new Error("Peran/ID PTK tidak valid: "+id+". Backup dibuat; reset dibatalkan.");
-      var temp = Utilities.getUuid().replace(/-/g,"").substring(0,20) + "aA1!";
+      var temp = "123456";
       var salt = authRandomSalt_();
       var hash = authPbkdf2_(temp, salt);
       output.push([id,id,role,salt,hash,true,true,now,now,0,0]);
