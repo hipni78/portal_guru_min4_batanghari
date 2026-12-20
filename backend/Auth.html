@@ -133,6 +133,16 @@
   window.addEventListener("hashchange",handleAdminHashRequest_);
   window.addEventListener("message",function(e){
     if(!e.data||typeof e.data!=="object")return;
+    if(e.data.type==="PORTAL_AUTH_ADMIN_REQUEST"){
+      if(e.source!==parent&&e.source!==window.top)return;
+      var request=e.data;
+      var requestId=String(request.requestId||""),action=String(request.action||""),payload=request.payload||{};
+      if(!requestId||!/^auth_admin_(list|create|reset|toggle)$/.test(action))return;
+      run(action,payload,function(result){
+        window.top.postMessage({type:"PORTAL_AUTH_ADMIN_RESULT",requestId:requestId,result:result||{ok:false,error:"Respons server kosong."}},"*");
+      });
+      return;
+    }
     if(e.data.type==="PORTAL_AUTH_LOGOUT_REQUEST"){
       var logoutToken=String(e.data.token||"");
       if(!logoutToken)return;
