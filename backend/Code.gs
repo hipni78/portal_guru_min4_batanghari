@@ -1684,7 +1684,7 @@ function guruMenuContext_(token) {
   var session=requirePortalSession_(token);
   if(!session) throw new Error("Sesi tidak valid/kedaluwarsa. Silakan login kembali.");
   var account=session.account||{}, role=String(account.role||"");
-  if(["guru","wakakur","kepala"].indexOf(role)===-1) throw new Error("Menu ini hanya tersedia untuk akun guru.");
+  if(["guru","wakakur","kepala","tendik"].indexOf(role)===-1) throw new Error("Menu ini tidak tersedia untuk peran akun tersebut.");
   var id=String(account.ptkId||"").trim(), st=readFullPortalState_()||{};
   var people=(Array.isArray(st.guruList)?st.guruList:[]).concat(Array.isArray(st.tendikList)?st.tendikList:[]);
   var matches=people.filter(function(x){return x&&String(x.id||"").trim()===id;});
@@ -1808,6 +1808,8 @@ function handleGuruMenuRequest_(payload) {
   p.token=payload.token;
   try {
     var result;
+    var ctxRole=String((requirePortalSession_(payload.token)||{}).account?.role||"");
+    if(ctxRole==="tendik" && ["simpanSkpBukti","ambilSkpBukti"].indexOf(op)===-1) throw new Error("Akun Tendik hanya dapat menggunakan menu Bukti Dukung SKP.");
     if(op==="simpanPerangkatAjar") result=simpanPerangkatAjar(p);
     else if(op==="ambilPerangkatAjar") result=ambilPerangkatAjar(p);
     else if(op==="simpanRemedial") result=simpanRemedial(p);
