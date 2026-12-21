@@ -13119,7 +13119,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           skpBukti:{title:"Bukti Dukung SKP",subtitle:"Catat bukti dukung berdasarkan RHK dan periode.",save:"simpanSkpBukti",load:"ambilSkpBukti",fields:[["triwulan","Triwulan (TW1–TW4/Tahunan)","text"],["tahun","Tahun","number"],["rhkKegiatan","RHK / Kegiatan","textarea"],["linkBukti","Tautan Bukti Google Drive","url"],["keterangan","Keterangan","textarea"]]}
         };
         if(guruMenuForms[modalId]){
-          var cfgMenu=guruMenuForms[modalId], waliDefault=String(activePtk.waliKelas||"");
+          var activeMenuData = (activeEntry && activeEntry.data) ? activeEntry.data : (activeEntry || {});
+          var cfgMenu=guruMenuForms[modalId], waliDefault=String(activeMenuData.waliKelas||"");
           titleEl.textContent=cfgMenu.title;subEl.textContent=cfgMenu.subtitle;
           var fieldHtml=cfgMenu.fields.map(function(f){
             var val=(f[0]==="kelas"&&modalId==="bukuKasus")?waliDefault:"";
