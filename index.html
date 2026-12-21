@@ -524,6 +524,23 @@
           <span class="font-extrabold text-slate-800">Pengumuman WA</span>
         </button>
       
+        <button type="button" data-open-modal="perangkatAjar" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-blue-500 to-indigo-800 text-white flex items-center justify-center"><span class="text-2xl">📚</span></div>
+          <span class="font-extrabold text-slate-800">Perangkat Ajar</span>
+        </button>
+        <button type="button" data-open-modal="remedialKktp" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-amber-500 to-orange-800 text-white flex items-center justify-center"><span class="text-2xl">📝</span></div>
+          <span class="font-extrabold text-slate-800">Remedial &amp; KKTP</span>
+        </button>
+        <button type="button" data-open-modal="bukuKasus" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-rose-500 to-red-800 text-white flex items-center justify-center"><span class="text-2xl">📒</span></div>
+          <span class="font-extrabold text-slate-800">Buku Kasus</span>
+        </button>
+        <button type="button" data-open-modal="skpBukti" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-violet-500 to-purple-900 text-white flex items-center justify-center"><span class="text-2xl">📂</span></div>
+          <span class="font-extrabold text-slate-800">Bukti Dukung SKP</span>
+        </button>
+
         <button type="button" data-open-modal="unduhanGuru" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-emerald-500 to-lime-700 text-white flex items-center justify-center">
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
@@ -10741,7 +10758,7 @@
         if (ADMIN_ONLY_MODALS.indexOf(modalId) !== -1 && !isPimpinan) {
           return false;
         }
-        if (modalId === "jadwalKelas" && !isPimpinan && !waliRombel) return false;
+        if (modalId === "jadwalKelas" && !isPimpinan && !waliRombel) return false;\n        if (modalId === "bukuKasus" && (roleKey !== "GURU" || !waliRombel)) return false;
         if (modalId === "jadwalKu" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
         if (modalId === "presensiGuru" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
 
@@ -22319,6 +22336,29 @@ function openF4Preview(reportType) {
           timeoutTimer=setTimeout(function(){finish({ok:false,error:"Permintaan melewati batas 30 detik. Periksa koneksi dan log Apps Script."});},30000);
           try{postForm.submit();pollTimer=setTimeout(poll,500);}
           catch(err){finish({ok:false,error:String(err&&err.message||err)});}
+        };
+
+        window.portalGuruMenuCall = function(operation,data,callback){
+          var done=callback||function(){}, allowed=["simpanPerangkatAjar","ambilPerangkatAjar","simpanRemedial","ambilRemedial","simpanBukuKasus","ambilBukuKasus","simpanSkpBukti","ambilSkpBukti"];
+          if(allowed.indexOf(String(operation||""))===-1){done({ok:false,error:"Operasi menu tidak diizinkan."});return;}
+          var requestId="gmenu_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+          var callbackName="portalGuruMenuCb_"+requestId.replace(/[^A-Za-z0-9_$]/g,"");
+          var sessionToken="";try{sessionToken=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
+          if(!sessionToken){done({ok:false,error:"Sesi login tidak ditemukan. Silakan login kembali."});return;}
+          var finished=false,pollTimer=null,timeoutTimer=null,pollScript=null,targetName="portalGuruMenuPost_"+requestId;
+          var postFrame=document.createElement("iframe");postFrame.name=targetName;postFrame.style.display="none";
+          var postForm=document.createElement("form");postForm.method="POST";postForm.action=gasUrl;postForm.target=targetName;postForm.style.display="none";
+          var postInput=document.createElement("input");postInput.type="hidden";postInput.name="payload";
+          postInput.value=JSON.stringify({action:"guru_menu",operation:operation,data:data||{},token:sessionToken,bridgeRequestId:requestId});
+          postForm.appendChild(postInput);document.body.appendChild(postFrame);document.body.appendChild(postForm);
+          function cleanup(){if(pollTimer)clearTimeout(pollTimer);if(timeoutTimer)clearTimeout(timeoutTimer);if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);try{delete window[callbackName];}catch(e){}if(postForm.parentNode)postForm.parentNode.removeChild(postForm);if(postFrame.parentNode)postFrame.parentNode.removeChild(postFrame);}
+          function finish(result){if(finished)return;finished=true;cleanup();done(result||{ok:false,error:"Respons server kosong."});}
+          function poll(){if(finished)return;if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);pollScript=document.createElement("script");
+            window[callbackName]=function(response){if(response&&response.pending){pollTimer=setTimeout(poll,700);return;}if(response&&response.ok&&response.result){finish(response.result);return;}finish({ok:false,error:response&&response.error||"Hasil menu tidak tersedia."});};
+            pollScript.onerror=function(){pollTimer=setTimeout(poll,1000);};
+            pollScript.src=gasUrl+(gasUrl.indexOf("?")===-1?"?":"&")+"action=guru_menu_result&key="+encodeURIComponent(requestId)+"&callback="+encodeURIComponent(callbackName)+"&_="+Date.now();document.head.appendChild(pollScript);}
+          timeoutTimer=setTimeout(function(){finish({ok:false,error:"Permintaan menu melewati batas 30 detik."});},30000);
+          try{postForm.submit();pollTimer=setTimeout(poll,500);}catch(err){finish({ok:false,error:String(err&&err.message||err)});}
         };
 
         if (!gate || !frame || !gasUrl || gasUrl.indexOf("https://script.google.com/macros/s/") !== 0) {
