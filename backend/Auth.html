@@ -6,21 +6,27 @@
   <title>Login Portal Guru MIN 4</title>
   <style>
     *{box-sizing:border-box}
-    body{margin:0;min-height:100%;padding:24px 18px 30px;background:radial-gradient(ellipse at 12% 8%,rgba(16,185,129,.13),transparent 34%),radial-gradient(ellipse at 92% 90%,rgba(217,170,75,.13),transparent 32%),linear-gradient(145deg,#eef7f3 0%,#f7faf9 52%,#edf4f0 100%);color:#142d27;font-family:Inter,Arial,sans-serif}
+    html{min-height:100%;background:#edf5f0}
+    body{margin:0;min-height:100%;padding:12px 14px 18px;display:flex;align-items:center;justify-content:center;overflow-x:hidden;overflow-y:auto;background:radial-gradient(circle at 8% 12%,rgba(214,177,99,.18),transparent 25%),radial-gradient(circle at 95% 88%,rgba(16,185,129,.17),transparent 30%),linear-gradient(145deg,#eaf4ee 0%,#f8fbf9 52%,#e8f2ec 100%);color:#142d27;font-family:Inter,Arial,sans-serif}
     body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.18;background-image:radial-gradient(#0f766e 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(to bottom,black,transparent 75%)}
-    .card{position:relative;isolation:isolate;overflow:hidden;max-width:440px;margin:8px auto;background:rgba(255,255,255,.96);border:1px solid rgba(203,225,215,.95);border-radius:26px;padding:30px 30px 26px;box-shadow:0 24px 60px rgba(15,60,45,.13),0 3px 10px rgba(15,60,45,.05);animation:cardIn .45s ease-out both}
+    .card{position:relative;isolation:isolate;overflow:hidden;width:100%;max-width:440px;margin:auto;background:rgba(255,255,255,.98);border:1px solid rgba(203,225,215,.95);border-radius:25px;padding:24px 28px 22px;box-shadow:0 24px 60px rgba(15,60,45,.16),0 3px 10px rgba(15,60,45,.05);animation:cardIn .45s ease-out both}
     .card:before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:6px;background:linear-gradient(90deg,#b88935,#e7c77c,#0f8062,#07513f)}
     .card:after{content:"";position:absolute;z-index:-1;width:190px;height:190px;border-radius:50%;right:-115px;top:-120px;background:rgba(16,185,129,.07)}
     @keyframes cardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-    .brand{display:inline-flex;align-items:center;gap:7px;font-size:9px;font-weight:900;letter-spacing:1.35px;color:#a16b20;margin:0 0 12px;text-transform:uppercase}
-    .brand:before{content:"";width:20px;height:2px;border-radius:9px;background:#c79b4b}
-    h1{font-size:25px;line-height:1.2;letter-spacing:-.65px;margin:0 0 8px;color:#07513f;font-weight:850}
-    p{font-size:12.5px;line-height:1.65;color:#647b72;margin:0 0 22px}
-    label{display:block;font-size:11px;font-weight:800;letter-spacing:.25px;margin:15px 0 7px;color:#29483e}
-    input{display:block;width:100%;min-height:47px;padding:13px 14px;border:1px solid #d4e1da;border-radius:13px;font-size:14px;color:#17382d;background:#fbfdfc;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
+    .login-hero{position:relative;overflow:hidden;margin:-24px -28px 20px;padding:24px 28px 22px;background:linear-gradient(118deg,#063f32 0%,#087454 58%,#0d8b65 100%);color:#fff}
+    .login-hero:before,.login-hero:after{content:"";position:absolute;border:1px solid rgba(255,255,255,.13);border-radius:50%;pointer-events:none}
+    .login-hero:before{width:190px;height:190px;right:-75px;top:-118px}
+    .login-hero:after{width:130px;height:130px;right:-45px;top:-87px}
+    .brand{display:inline-flex;align-items:center;gap:7px;font-size:9px;font-weight:900;letter-spacing:1.25px;color:#f4d58e;margin:0 0 12px;text-transform:uppercase}
+    .brand:before{content:"";width:19px;height:2px;border-radius:9px;background:#e0b85f}
+    h1{font-size:26px;line-height:1.15;letter-spacing:-.65px;margin:0 0 7px;color:#fff;font-weight:850}
+    .login-subtitle{font-size:12px;line-height:1.5;color:#d8f1e5;margin:0;max-width:290px}
+    p{font-size:12px;line-height:1.55;color:#647b72;margin:0 0 15px}
+    label{display:block;font-size:11px;font-weight:800;letter-spacing:.25px;margin:12px 0 6px;color:#29483e}
+    input{display:block;width:100%;min-height:44px;padding:11px 14px;border:1px solid #d4e1da;border-radius:13px;font-size:14px;color:#17382d;background:#fbfdfc;outline:none;transition:border-color .2s,box-shadow .2s,background .2s}
     input::placeholder{color:#9aaba3}
     input:focus{border-color:#15936c;background:#fff;box-shadow:0 0 0 4px rgba(16,145,103,.11)}
-    button{width:100%;min-height:48px;padding:13px 16px;border:0;border-radius:13px;background:linear-gradient(105deg,#087653,#07523f);color:#fff;font-weight:850;font-size:12px;letter-spacing:.7px;margin-top:20px;cursor:pointer;box-shadow:0 8px 18px rgba(7,105,75,.2);transition:transform .18s,box-shadow .18s,filter .18s}
+    button{width:100%;min-height:45px;padding:11px 16px;border:0;border-radius:13px;background:linear-gradient(105deg,#087653,#07523f);color:#fff;font-weight:850;font-size:12px;letter-spacing:.7px;margin-top:20px;cursor:pointer;box-shadow:0 8px 18px rgba(7,105,75,.2);transition:transform .18s,box-shadow .18s,filter .18s}
     button:hover{filter:brightness(1.06);transform:translateY(-1px);box-shadow:0 11px 22px rgba(7,105,75,.24)}
     button:active{transform:translateY(0)}
     button.secondary{background:#f0f6f2;color:#315d4c;border:1px solid #d9e8df;box-shadow:none;margin-top:10px;letter-spacing:.1px}
@@ -29,19 +35,24 @@
     .msg{font-size:12px;margin-top:14px;padding:12px 13px;border-radius:12px;display:none;white-space:pre-wrap;line-height:1.5}
     .error{display:block;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3}.ok{display:block;background:#ecfdf5;color:#065f46;border:1px solid #bbf7d0}
     .hidden{display:none!important}
-    .hint{font-size:10.5px;line-height:1.55;color:#81938a;margin:14px 2px 0;padding-top:12px;border-top:1px solid #edf2ee}
+    .hint{font-size:10px;line-height:1.5;color:#81938a;margin:11px 2px 0;padding-top:10px;border-top:1px solid #edf2ee}
+    .login-foot{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:13px;color:#789087;font-size:9px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}
+    .login-foot:before,.login-foot:after{content:"";height:1px;flex:1;background:#e5eee8}
     #bootstrapPanel h1,#changePanel h1{font-size:22px}
     #bootstrapPanel p,#changePanel p{margin-bottom:18px}
-    @media(max-width:480px){body{padding:16px 12px 22px}.card{padding:25px 21px 22px;border-radius:22px;margin:4px auto}h1{font-size:23px}}
+    @media(max-width:480px){body{padding:10px}.card{padding:21px 20px 19px;border-radius:22px}.login-hero{margin:-21px -20px 17px;padding:21px 20px 19px}h1{font-size:24px}}
+    @media(max-height:620px){body{align-items:flex-start;padding-top:8px;padding-bottom:8px}.card{padding-top:18px;padding-bottom:16px}.login-hero{padding-top:17px;padding-bottom:16px;margin-bottom:13px}label{margin-top:9px}button{margin-top:13px}}
     @media(prefers-reduced-motion:reduce){.card{animation:none}button,input{transition:none}}
   </style>
 </head>
 <body>
   <section class="card" id="loginPanel">
-    <div class="brand">MADRASAH IBTIDAIYAH NEGERI 4 BATANG HARI</div>
-    <h1>Selamat Datang</h1>
-    <p class="login-subtitle">Masuk ke Portal Guru MIN 4 Batang Hari</p>
-    <p>Gunakan ID PTK atau username yang terdaftar untuk melanjutkan ke ruang kerja madrasah.</p>
+    <div class="login-hero">
+      <div class="brand">MADRASAH IBTIDAIYAH NEGERI 4 BATANG HARI</div>
+      <h1>Selamat Datang</h1>
+      <p class="login-subtitle">Satu pintu akses layanan digital dan ruang kerja guru madrasah.</p>
+    </div>
+    <p>Masuk menggunakan ID PTK atau username yang telah terdaftar.</p>
     <label for="loginId">ID PTK / Username</label>
     <input id="loginId" autocomplete="username" placeholder="Contoh: GR-08">
     <label for="loginPassword">Kata sandi</label>
@@ -49,7 +60,8 @@
     <button id="loginBtn" type="button">MASUK</button>
     <button id="showBootstrapBtn" class="secondary" type="button">Inisialisasi dua akun pertama</button>
     <div id="loginMsg" class="msg"></div>
-    <div class="hint">Jika akun belum dibuat, inisialisasi hanya dapat dilakukan dengan kunci bootstrap satu kali dari administrator sistem.</div>
+    <div class="hint">Jika akun belum tersedia, inisialisasi hanya dapat dilakukan menggunakan kunci khusus dari administrator sistem.</div>
+    <div class="login-foot">Portal Digital MIN 4 Batang Hari</div>
   </section>
 
   <section class="card hidden" id="bootstrapPanel">
