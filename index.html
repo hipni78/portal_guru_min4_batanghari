@@ -13170,7 +13170,32 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             refreshMenuStudents_();
           }
           if(modalId==="remedialKktp"){
-            var kk=bodyEl.querySelector('[name="kktp"]');if(kk&&!kk.value)kk.value="75";
+            var kk=bodyEl.querySelector('[name="kktp"]'), nilaiAsliField=bodyEl.querySelector('[name="nilaiAsli"]');
+            var mapelField=bodyEl.querySelector('[name="mapel"]');
+            function syncRemedialFromRdm_(){
+              var kelasVal=String(kelasField&&kelasField.value||"").trim(), mapelVal=String(mapelField&&mapelField.value||"").trim();
+              if(kk){
+                var tab=String(uiState.rdmSubTab||"sas");if(tab==="REKAP")tab="sas";
+                var mi=state.rdmMateri[kelasVal+"_"+mapelVal+"_"+tab]||state.rdmMateri[kelasVal+"_"+mapelVal+"_sum1"]||{};
+                kk.value=String(Number(mi.kktp)||75);
+              }
+              if(nilaiAsliField&&kelasVal&&mapelVal&&siswaField){
+                var st=siswaSemua.find(function(x){return String(x.kelas||"").trim()===kelasVal&&String(x.nama||"").trim()===String(siswaField.value||"").trim();});
+                if(st){
+                  var rec=state.nilaiRdm[kelasVal+"_"+mapelVal+"_"+st.id]||{}, vals=[];
+                  for(var n=1;n<=10;n++){var v=rec["sum"+n];if(v!==undefined&&v!==""&&v!==null&&!isNaN(Number(v)))vals.push(Number(v));}
+                  var avg=vals.length?vals.reduce(function(x,y){return x+y;},0)/vals.length:null;
+                  var sas=rec.sas!==undefined&&rec.sas!==""&&rec.sas!==null&&!isNaN(Number(rec.sas))?Number(rec.sas):null;
+                  var score=avg!==null&&sas!==null?Math.round(avg*.6+sas*.4):(sas!==null?sas:(avg!==null?Math.round(avg):""));
+                  nilaiAsliField.value=score===""?"":String(score);
+                } else if(nilaiAsliField) nilaiAsliField.value="";
+              }
+            }
+            if(kelasField)kelasField.addEventListener("change",syncRemedialFromRdm_);
+            if(mapelField)mapelField.addEventListener("change",syncRemedialFromRdm_);
+            if(siswaField)siswaField.addEventListener("change",syncRemedialFromRdm_);
+            refreshMenuStudents_();
+            syncRemedialFromRdm_();
           }
           if(modalId==="bukuKasus"&&!waliDefault)bodyEl.innerHTML=renderAccessDeniedCard("Menu Khusus Wali Kelas","Data penugasan wali kelas pada profil Anda belum tersedia.","jadwalKu");
           uiState.activeModal = modalId;
