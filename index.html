@@ -1462,15 +1462,10 @@
         var inputDate = String(rec.inputAtDate || "");
         var recDate = String(rec.tanggal || "");
         if (!isSusulan && recDate && recDate < getTodayISO()) isSusulan = true;
-        // Use the authoritative schedule card, because older cloud records may not
-        // contain jamStr even though the monitoring view has the schedule.
-        var scheduleForCheck = schedule || (rec.jamStr ? { jamStr: rec.jamStr, jtm: 1 } : null);
-        if (!isSusulan && scheduleForCheck) {
-          var winRec = parseScheduleWindowMinutes(scheduleForCheck);
-          var timeParts = w.replace(".", ":").split(":");
-          var recMin = (parseInt(timeParts[0], 10) || 0) * 60 + (parseInt(timeParts[1], 10) || 0);
-          if (timeParts.length === 2 && recMin > winRec.endMin) isSusulan = true;
-        }
+        // SUSULAN means the attendance date itself is earlier than today's date,
+        // or the record was explicitly marked by the teacher at entry time.
+        // A same-day entry after the lesson ends is NOT a backdated/susulan entry.
+        // Keep the actual check-in time visible without changing its attendance category.
         if (isSusulan) {
           var inputStamp = inputDate + (rec.inputAtTime ? (" " + String(rec.inputAtTime)) : "");
           suffix += ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black">SUSULAN' +
