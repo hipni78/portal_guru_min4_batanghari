@@ -11505,9 +11505,6 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         }
         var todayIso = getTodayISO();
         var todayDay = getDayNameIndo(todayIso);
-        // Kalender Pendidikan menjadi acuan utama status KBM pada tanggal berjalan.
-        var kaldikToday = getKaldikStatusForDate(todayIso) || getActiveKaldikStatus();
-        var isKbmSuppressedToday = !!(kaldikToday && kaldikToday.suppressKbmAlerts);
         if (!state.alertLog || typeof state.alertLog !== "object") state.alertLog = {};
 
         var dayList = state.jadwalList.filter(function (j) { return j.hari === todayDay; });
@@ -12415,6 +12412,11 @@ function buildFormattedWaAnnouncementText(pgmObj) {
 
       function renderDashboard() {
         ensureKamadInState();
+        var todayIso = getTodayISO();
+        var todayDay = getDayNameIndo(todayIso);
+        // Kalender Pendidikan menjadi acuan utama status KBM pada tanggal berjalan.
+        var kaldikToday = getKaldikStatusForDate(todayIso) || getActiveKaldikStatus();
+        var isKbmSuppressedToday = !!(kaldikToday && kaldikToday.suppressKbmAlerts);
         var bellSumEl = document.getElementById("homeBellSummaryText");
         if (bellSumEl) {
           var tlNow = getDailyBellTimeline(getDayNameIndo(getTodayISO()));
@@ -12515,9 +12517,6 @@ function buildFormattedWaAnnouncementText(pgmObj) {
 
         if (nameEl) nameEl.textContent = pData.nama;
         if (kamadEl) kamadEl.textContent = "Kepala Madrasah: " + state.settings.namaKepala + " (NIP. " + state.settings.nipKepala + ")";
-
-        var todayIso = getTodayISO();
-        var todayDay = getDayNameIndo(todayIso);
 
         // Deteksi akun pimpinan/pengelola madrasah (Wakakur / Kepala Madrasah / Admin)
         var gabunganJabatan = (
