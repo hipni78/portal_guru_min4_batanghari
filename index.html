@@ -12418,7 +12418,9 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         var bellSumEl = document.getElementById("homeBellSummaryText");
         if (bellSumEl) {
           var tlNow = getDailyBellTimeline(getDayNameIndo(getTodayISO()));
-          if (!tlNow.isKbm) {
+          if (isKbmSuppressedToday) {
+            bellSumEl.textContent = "LIBUR SEMESTER • Tidak ada sesi KBM hari ini";
+          } else if (!tlNow.isKbm) {
             bellSumEl.textContent = "Hari ini (" + tlNow.dayName + ") libur KBM rutin • Acuan Senin–Jumat aktif";
           } else {
             if (tlNow.isJumat) {
@@ -12549,15 +12551,16 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           if (getValidGuruAbsRecord(todayIso + "_" + j.id)) myDoneCount++;
         });
 
-        var guruKpiText = isFullOverviewRole
+        var guruKpiText = isKbmSuppressedToday ? "0/0" : (isFullOverviewRole
           ? (doneAllCount + "/" + todayAllSchedules.length)
-          : (myDoneCount + "/" + myTodaySchedules.length);
-        var jadwalTotalText = isFullOverviewRole
+          : (myDoneCount + "/" + myTodaySchedules.length));
+        var jadwalTotalText = isKbmSuppressedToday ? "0" : (isFullOverviewRole
           ? String(todayAllSchedules.length)
-          : String(myTodaySchedules.length);
-        var jadwalDoneText = isFullOverviewRole
+          : String(myTodaySchedules.length));
+        var jadwalDoneText = isKbmSuppressedToday ? "Libur Semester" : (isFullOverviewRole
           ? (doneAllCount + " Selesai")
-          : (myDoneCount + " Selesai");
+          : (myDoneCount + " Selesai"));
+        if (isKbmSuppressedToday) siswaSubLabel = "Libur Semester";
 
         var daySiswaMap = state.absensiSiswa[todayIso] || {};
         var pctSiswa = 0;
