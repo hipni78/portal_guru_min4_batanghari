@@ -10771,6 +10771,8 @@
         }
         if (modalId === "jadwalKelas" && !isPimpinan && !waliRombel) return false;
         if (modalId === "bukuKasus" && roleKey !== "WAKAKUR" && roleKey !== "KEPALA" && (roleKey !== "GURU" || !waliRombel)) return false;
+        // Remedial & KKTP hanya untuk guru, pengampu, dan pimpinan; bukan Tendik.
+        if (modalId === "remedialKktp") return ["GURU","GURU_PENGAMPU","WAKAKUR","KEPALA"].indexOf(roleKey) !== -1;
         if (modalId === "jadwalKu" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
         if (modalId === "presensiGuru" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
 
