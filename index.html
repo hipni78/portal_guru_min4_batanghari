@@ -13109,6 +13109,25 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           showToast("Menu ini tidak termasuk hak akses peran " + getRoleLabelIndo(rKey) + ".", "warn");
           return;
         }
+        var guruMenuForms = {
+          perangkatAjar:{title:"Perangkat Ajar",subtitle:"Catat dokumen perangkat pembelajaran Anda.",save:"simpanPerangkatAjar",load:"ambilPerangkatAjar",fields:[["mapel","Mata Pelajaran","text"],["kelas","Kelas","text"],["jenisDokumen","Jenis Dokumen","text"],["judul","Judul Dokumen","text"],["linkDrive","Tautan Google Drive","url"],["status","Status","text"]]},
+          remedialKktp:{title:"Remedial & KKTP",subtitle:"Catat tindak lanjut hasil asesmen siswa.",save:"simpanRemedial",load:"ambilRemedial",fields:[["mapel","Mata Pelajaran","text"],["kelas","Kelas","text"],["kktp","KKTP (0–100)","number"],["namaSiswa","Nama Siswa","text"],["nilaiAsli","Nilai Asli (0–100)","number"],["tindakLanjut","Tindak Lanjut","text"],["nilaiAkhir","Nilai Akhir (0–100)","number"]]},
+          bukuKasus:{title:"Buku Kasus Wali Kelas",subtitle:"Catatan pembinaan siswa. Khusus wali kelas terdaftar.",save:"simpanBukuKasus",load:"ambilBukuKasus",fields:[["kelas","Kelas Wali","text"],["tanggal","Tanggal","date"],["namaSiswa","Nama Siswa","text"],["kategori","Kategori","text"],["catatan","Catatan Kasus","textarea"],["tindakLanjut","Tindak Lanjut","textarea"]]},
+          skpBukti:{title:"Bukti Dukung SKP",subtitle:"Catat bukti dukung berdasarkan RHK dan periode.",save:"simpanSkpBukti",load:"ambilSkpBukti",fields:[["triwulan","Triwulan (TW1–TW4/Tahunan)","text"],["tahun","Tahun","number"],["rhkKegiatan","RHK / Kegiatan","textarea"],["linkBukti","Tautan Bukti Google Drive","url"],["keterangan","Keterangan","textarea"]]}
+        };
+        if(guruMenuForms[modalId]){
+          var cfgMenu=guruMenuForms[modalId], waliDefault=String(activePtk.waliKelas||"");
+          titleEl.textContent=cfgMenu.title;subEl.textContent=cfgMenu.subtitle;
+          var fieldHtml=cfgMenu.fields.map(function(f){
+            var val=(f[0]==="kelas"&&modalId==="bukuKasus")?waliDefault:"";
+            if(f[2]==="textarea")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<textarea name="'+f[0]+'" rows="3" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></textarea></label>';
+            return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<input name="'+f[0]+'" type="'+f[2]+'" value="'+esc(val)+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></label>';
+          }).join("");
+          bodyEl.innerHTML='<form id="guruMenuEntryForm" data-gurumenu-operation="'+cfgMenu.save+'" class="space-y-3">'+fieldHtml+'<button type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-2.5">Simpan Data</button></form><div class="flex items-center justify-between pt-2"><b class="text-sm text-slate-800">Riwayat Data Saya</b><button type="button" data-gurumenu-load="'+cfgMenu.load+'" class="text-xs font-bold text-emerald-800">Muat Riwayat</button></div><div id="guruMenuRecords" class="space-y-2 text-xs text-slate-600">Tekan Muat Riwayat untuk melihat data tersimpan.</div>';
+          if(modalId==="bukuKasus"&&!waliDefault)bodyEl.innerHTML=renderAccessDeniedCard("Menu Khusus Wali Kelas","Data penugasan wali kelas pada profil Anda belum tersedia.","jadwalKu");
+          return;
+        }
+
         if (modalId === "presensiGuru") {
           uiState.presensiDate = getTodayISO();
           uiState.presensiDayFilter = "TODAY";
@@ -22289,6 +22308,20 @@ function openF4Preview(reportType) {
       });
 
             // SERVER-VERIFIED ACCOUNT SESSION (staged rollout).
+      document.addEventListener("submit",function(ev){
+        var form=ev.target&&ev.target.closest?ev.target.closest("#guruMenuEntryForm"):null;if(!form)return;ev.preventDefault();
+        var op=form.getAttribute("data-gurumenu-operation"),data={};Array.prototype.forEach.call(form.elements,function(el){if(el.name)data[el.name]=el.value;});
+        var btn=form.querySelector('button[type="submit"]');if(btn){btn.disabled=true;btn.textContent="Menyimpan...";}
+        window.portalGuruMenuCall(op,data,function(res){if(btn){btn.disabled=false;btn.textContent="Simpan Data";}if(!res||!res.ok){showToast(res&&res.error||"Gagal menyimpan data.","error");return;}showToast("Data berhasil disimpan.","success");var load=form.parentNode.querySelector("[data-gurumenu-load]");if(load)load.click();});
+      });
+      document.addEventListener("click",function(ev){
+        var load=ev.target&&ev.target.closest?ev.target.closest("[data-gurumenu-load]"):null;if(!load)return;
+        var op=load.getAttribute("data-gurumenu-load"),box=document.getElementById("guruMenuRecords"),data={};
+        if(uiState.activeModal==="bukuKasus"){var f=document.getElementById("guruMenuEntryForm");data.kelas=f&&f.elements.kelas?f.elements.kelas.value:"";}
+        load.disabled=true;load.textContent="Memuat...";
+        window.portalGuruMenuCall(op,data,function(res){load.disabled=false;load.textContent="Muat Riwayat";if(!box)return;if(!res||!res.ok){box.textContent=res&&res.error||"Riwayat tidak dapat dimuat.";return;}if(!res.records||!res.records.length){box.textContent="Belum ada data tersimpan.";return;}box.innerHTML=res.records.map(function(row){return '<div class="rounded-xl border border-slate-200 bg-slate-50 p-3 break-words">'+row.map(function(v){return '<div>'+esc(String(v===null||v===undefined?"":v))+'</div>';}).join("")+'</div>';}).join("");});
+      });
+
       // The iframe uses google.script.run inside Apps Script to avoid exposing credentials in URL/query strings.
       (function initPortalAuthGate_() {
         var gate = document.getElementById("portalAuthGate");
