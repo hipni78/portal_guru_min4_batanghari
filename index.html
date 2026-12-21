@@ -11505,6 +11505,9 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         }
         var todayIso = getTodayISO();
         var todayDay = getDayNameIndo(todayIso);
+        // Kalender Pendidikan menjadi acuan utama status KBM pada tanggal berjalan.
+        var kaldikToday = getKaldikStatusForDate(todayIso) || getActiveKaldikStatus();
+        var isKbmSuppressedToday = !!(kaldikToday && kaldikToday.suppressKbmAlerts);
         if (!state.alertLog || typeof state.alertLog !== "object") state.alertLog = {};
 
         var dayList = state.jadwalList.filter(function (j) { return j.hari === todayDay; });
@@ -12530,8 +12533,9 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           gabunganJabatan.indexOf("operator") !== -1
         );
 
-        var todayAllSchedules = state.jadwalList.filter(function (j) { return j.hari === todayDay; });
-        var myTodaySchedules = state.jadwalList.filter(function (j) {
+        // Jadwal tetap tersimpan, tetapi tidak dihitung sebagai sesi aktif saat kalender menetapkan libur/non-KBM.
+        var todayAllSchedules = isKbmSuppressedToday ? [] : state.jadwalList.filter(function (j) { return j.hari === todayDay; });
+        var myTodaySchedules = isKbmSuppressedToday ? [] : state.jadwalList.filter(function (j) {
           return j.pengampuId === state.activePtkId && j.hari === todayDay;
         });
 
@@ -12646,7 +12650,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         var homeListEl = document.getElementById("homeTodayList");
         if (homeListEl) {
           var kaldikBanner = renderKaldikNoticeHtml(true);
-          var kaldikCur = getActiveKaldikStatus();
+          var kaldikCur = kaldikToday;
           if (kaldikCur.suppressKbmAlerts) {
             homeListEl.innerHTML = kaldikBanner +
               '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">' +
