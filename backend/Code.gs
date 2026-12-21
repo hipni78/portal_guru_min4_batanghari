@@ -192,6 +192,26 @@ function doPost(e) {
       return jsonResponse_(saveTeacherDataPatch_(payload));
     }
 
+    if (action === "guru_menu" && payload.bridgeRequestId) {
+      // Bridge POST + JSONP: samakan pola respons dengan panel admin agar
+      // browser GitHub Pages dapat menerima hasil operasi menu lintas-origin.
+      var menuBridgeId = String(payload.bridgeRequestId);
+      if (!/^[A-Za-z0-9_-]{24,100}$/.test(menuBridgeId)) {
+        return jsonResponse_({ ok:false, error:"ID permintaan menu tidak valid." });
+      }
+      var menuBridgeResult;
+      try {
+        menuBridgeResult = handleGuruMenuRequest_(payload);
+      } catch (menuBridgeErr) {
+        menuBridgeResult = { ok:false, error:String(menuBridgeErr && menuBridgeErr.message || menuBridgeErr) };
+      }
+      CacheService.getScriptCache().put(
+        "PORTAL_GURU_MENU_RESULT_" + menuBridgeId,
+        JSON.stringify(menuBridgeResult || { ok:false, error:"Respons menu kosong." }),
+        120
+      );
+      return jsonResponse_({ ok:true, queued:true });
+    }
     if (action === "guru_menu") {
       return jsonResponse_(handleGuruMenuRequest_(payload));
     }
