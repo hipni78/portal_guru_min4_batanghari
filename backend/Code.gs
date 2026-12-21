@@ -1670,7 +1670,9 @@ function guruMenuContext_(token) {
   var matches=people.filter(function(x){return x&&String(x.id||"").trim()===id;});
   if(!id||matches.length!==1) throw new Error("Identitas PTK pada sesi tidak cocok dengan data Portal Guru.");
   var p=matches[0];
-  var nip=String(p.nip||"").trim();\n  if(!nip || nip==="-" || !String(p.nama||"").trim()) throw new Error("NIP/nama PTK belum lengkap pada data master. Perbarui data guru terlebih dahulu.");\n  return {account:account,ptkId:id,nip:nip,name:String(p.nama||"").trim(),person:p,state:st,role:role};
+  var nip=String(p.nip||"").trim();
+  if(!nip || nip==="-" || !String(p.nama||"").trim()) throw new Error("NIP/nama PTK belum lengkap pada data master. Perbarui data guru terlebih dahulu.");
+  return {account:account,ptkId:id,nip:nip,name:String(p.nama||"").trim(),person:p,state:st,role:role};
 }
 
 function guruMenuClean_(value,max,label) {
