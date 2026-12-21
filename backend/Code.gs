@@ -1423,11 +1423,16 @@ function getPortalLoginHistory_(session, p) {
   (Array.isArray(st.guruList) ? st.guruList : []).concat(Array.isArray(st.tendikList) ? st.tendikList : []).forEach(function(x) {
     if (x && x.id) people[String(x.id)] = String(x.nama || x.id);
   });
-  var history = rows.filter(function(r) {
-    var ts = new Date(r[3]).getTime();
-    return (!filterId || String(r[0]) === filterId) && ts >= since && ts <= until;
-  }).map(function(r) {
-    return {ptkId:String(r[0]), username:String(r[1]), role:String(r[2]), loginAt:new Date(r[3]).toISOString(), name:people[String(r[0])] || String(r[0])};
+  if (p.from && !isFinite(since)) return {ok:false,error:"Tanggal awal monitoring tidak valid."};
+  if (p.to && !isFinite(until)) return {ok:false,error:"Tanggal akhir monitoring tidak valid."};
+  var history = rows.map(function(r) {
+    var date = (r[3] instanceof Date) ? r[3] : new Date(r[3]);
+    return {row:r, date:date, time:date.getTime()};
+  }).filter(function(x) {
+    return isFinite(x.time) && (!filterId || String(x.row[0]) === filterId) && x.time >= since && x.time <= until;
+  }).map(function(x) {
+    var r=x.row;
+    return {ptkId:String(r[0]), username:String(r[1]), role:String(r[2]), loginAt:x.date.toISOString(), name:people[String(r[0])] || String(r[0])};
   }).sort(function(a,b) { return b.loginAt.localeCompare(a.loginAt); });
   var counts = {};
   history.forEach(function(x) { counts[x.ptkId] = (counts[x.ptkId] || 0) + 1; });
@@ -1461,7 +1466,7 @@ function resetPortalAccountPassword_(session,p) {
   if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mereset kata sandi."};
   var id=String(p.ptkId||"").trim(), a=authRows_().filter(function(x){return x.ptkId===id;})[0], password=String(p.temporaryPassword||"");
   if(!a)return {ok:false,error:"Akun tidak ditemukan."};
-  if(!authPasswordValid_(password))return {ok:false,error:"Kata sandi sementara minimal 10 karakter."};
+  if(!authPasswordValid_(password))return {ok:false,error:"Kata sandi sementara minimal 6 karakter dan maksimal 128 karakter."};
   authSetPassword_(authAccountSheet_().getRange(a.row,1,1,11),password,true);
   revokeAllPortalSessions_(id);
   return {ok:true,message:"Kata sandi direset. Pengguna wajib menggantinya saat login."};
