@@ -13122,9 +13122,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           return;
         }
         var guruMenuForms = {
-          perangkatAjar:{title:"Perangkat Ajar",subtitle:"Catat dokumen perangkat pembelajaran Anda.",save:"simpanPerangkatAjar",load:"ambilPerangkatAjar",fields:[["mapel","Mata Pelajaran","text"],["kelas","Kelas","text"],["jenisDokumen","Jenis Dokumen","text"],["judul","Judul Dokumen","text"],["linkDrive","Tautan Google Drive","url"],["status","Status","text"]]},
-          remedialKktp:{title:"Remedial & KKTP",subtitle:"Catat tindak lanjut hasil asesmen siswa.",save:"simpanRemedial",load:"ambilRemedial",fields:[["mapel","Mata Pelajaran","text"],["kelas","Kelas","text"],["kktp","KKTP (0–100)","number"],["namaSiswa","Nama Siswa","text"],["nilaiAsli","Nilai Asli (0–100)","number"],["tindakLanjut","Tindak Lanjut","text"],["nilaiAkhir","Nilai Akhir (0–100)","number"]]},
-          bukuKasus:{title:"Buku Kasus Wali Kelas",subtitle:"Catatan pembinaan siswa. Khusus wali kelas terdaftar.",save:"simpanBukuKasus",load:"ambilBukuKasus",fields:[["kelas","Kelas Wali","text"],["tanggal","Tanggal","date"],["namaSiswa","Nama Siswa","text"],["kategori","Kategori","text"],["catatan","Catatan Kasus","textarea"],["tindakLanjut","Tindak Lanjut","textarea"]]},
+          perangkatAjar:{title:"Perangkat Ajar",subtitle:"Kelas dan mata pelajaran dibaca dari jadwal mengajar Anda.",save:"simpanPerangkatAjar",load:"ambilPerangkatAjar",fields:[["mapel","Mata Pelajaran","select_mapel"],["kelas","Kelas","select_kelas"],["jenisDokumen","Jenis Dokumen","text"],["judul","Judul Dokumen","text"],["linkDrive","Tautan Google Drive","url"],["status","Status","text"]]},
+          remedialKktp:{title:"Remedial & KKTP",subtitle:"Kelas, mata pelajaran, dan siswa diambil dari data jadwal serta data siswa.",save:"simpanRemedial",load:"ambilRemedial",fields:[["mapel","Mata Pelajaran","select_mapel"],["kelas","Kelas","select_kelas"],["kktp","KKTP (0–100)","number"],["namaSiswa","Nama Siswa","select_siswa"],["nilaiAsli","Nilai Asli (0–100)","number"],["tindakLanjut","Tindak Lanjut","text"],["nilaiAkhir","Nilai Akhir (0–100)","number"]]},
+          bukuKasus:{title:"Buku Kasus Wali Kelas",subtitle:"Nama siswa dibaca otomatis dari data siswa kelas wali.",save:"simpanBukuKasus",load:"ambilBukuKasus",fields:[["kelas","Kelas Wali","select_wali"],["tanggal","Tanggal","date"],["namaSiswa","Nama Siswa","select_siswa"],["kategori","Kategori","text"],["catatan","Catatan Kasus","textarea"],["tindakLanjut","Tindak Lanjut","textarea"]]},
           skpBukti:{title:"Bukti Dukung SKP",subtitle:"Catat bukti dukung berdasarkan RHK dan periode.",save:"simpanSkpBukti",load:"ambilSkpBukti",fields:[["triwulan","Triwulan (TW1–TW4/Tahunan)","text"],["tahun","Tahun","number"],["rhkKegiatan","RHK / Kegiatan","textarea"],["linkBukti","Tautan Bukti Google Drive","url"],["keterangan","Keterangan","textarea"]]}
         };
         if(guruMenuForms[modalId]){
@@ -13137,13 +13137,41 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
           var activeMenuData = (activeEntry && activeEntry.data) ? activeEntry.data : (activeEntry || {});
           var cfgMenu=guruMenuForms[modalId], waliDefault=String(activeMenuData.waliKelas||"");
+          var jadwalSaya=(Array.isArray(state.jadwalList)?state.jadwalList:[]).filter(function(j){return j&&String(j.pengampuId||"").trim()===String(activeMenuData.id||"").trim();});
+          var kelasSaya=Array.from(new Set(jadwalSaya.map(function(j){return String(j.kelas||"").trim();}).concat(waliDefault?[waliDefault]:[]).filter(Boolean))).sort();
+          var mapelSaya=Array.from(new Set(jadwalSaya.map(function(j){return String(j.mapel||"").trim();}).concat(Array.isArray(activeMenuData.mapel)?activeMenuData.mapel:[]).filter(Boolean))).sort();
+          var siswaSemua=Array.isArray(state.siswaList)?state.siswaList:[];
+          function menuOptions_(items,placeholder,selected){
+            var html='<option value="">'+esc(placeholder)+'</option>';
+            items.forEach(function(v){var value=String(v);html+='<option value="'+esc(value)+'"'+(value===String(selected||"")?' selected':'')+'>'+esc(value)+'</option>';});
+            return html;
+          }
           titleEl.textContent=cfgMenu.title;subEl.textContent=cfgMenu.subtitle;
           var fieldHtml=cfgMenu.fields.map(function(f){
             var val=(f[0]==="kelas"&&modalId==="bukuKasus")?waliDefault:"";
             if(f[2]==="textarea")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<textarea name="'+f[0]+'" rows="3" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></textarea></label>';
+            if(f[2]==="select_mapel")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(mapelSaya,"Pilih mata pelajaran")+'</select></label>';
+            if(f[2]==="select_kelas")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(kelasSaya,"Pilih kelas")+'</select></label>';
+            if(f[2]==="select_wali")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(waliDefault?[waliDefault]:[],"Pilih kelas wali",waliDefault)+'</select></label>';
+            if(f[2]==="select_siswa")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(siswaSemua.filter(function(st){return !val||String(st.kelas||"").trim()===val;}).map(function(st){return st.nama;}).filter(Boolean),"Pilih kelas terlebih dahulu")+'</select></label>';
             return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<input name="'+f[0]+'" type="'+f[2]+'" value="'+esc(val)+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></label>';
           }).join("");
           bodyEl.innerHTML='<form id="guruMenuEntryForm" data-gurumenu-operation="'+cfgMenu.save+'" class="space-y-3">'+fieldHtml+'<button type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-2.5">Simpan Data</button></form><div class="flex items-center justify-between pt-2"><b class="text-sm text-slate-800">Riwayat Data Saya</b><button type="button" data-gurumenu-load="'+cfgMenu.load+'" class="text-xs font-bold text-emerald-800">Muat Riwayat</button></div><div id="guruMenuRecords" class="space-y-2 text-xs text-slate-600">Tekan Muat Riwayat untuk melihat data tersimpan.</div>';
+          var kelasField=bodyEl.querySelector('#guruMenuEntryForm [name="kelas"]');
+          var siswaField=bodyEl.querySelector('#guruMenuEntryForm [name="namaSiswa"]');
+          if(kelasField&&siswaField&&siswaField.tagName==="SELECT"){
+            function refreshMenuStudents_(){
+              var selectedClass=String(kelasField.value||"").trim();
+              var names=siswaSemua.filter(function(st){return String(st.kelas||"").trim()===selectedClass;}).map(function(st){return String(st.nama||"").trim();}).filter(Boolean);
+              var previous=siswaField.value;
+              siswaField.innerHTML=menuOptions_(names,"Pilih nama siswa",previous);
+            }
+            kelasField.addEventListener("change",refreshMenuStudents_);
+            refreshMenuStudents_();
+          }
+          if(modalId==="remedialKktp"){
+            var kk=bodyEl.querySelector('[name="kktp"]');if(kk&&!kk.value)kk.value="75";
+          }
           if(modalId==="bukuKasus"&&!waliDefault)bodyEl.innerHTML=renderAccessDeniedCard("Menu Khusus Wali Kelas","Data penugasan wali kelas pada profil Anda belum tersedia.","jadwalKu");
           uiState.activeModal = modalId;
           var guruMenuBackdrop = document.getElementById("modalBackdrop");
