@@ -153,7 +153,7 @@ function doPost(e) {
 
     // PORTAL_AUTH_ADMIN_BRIDGE — jembatan POST + JSONP untuk UI lintas-origin.
     // Kunci hasil acak hanya dipakai sekali; token dan payload tetap di badan POST.
-    if (/^auth_admin_(list|create|reset|toggle)$/.test(action) && payload.bridgeRequestId) {
+    if (/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action) && payload.bridgeRequestId) {
       var bridgeId = String(payload.bridgeRequestId);
       if (!/^[A-Za-z0-9_-]{24,80}$/.test(bridgeId)) {
         return jsonResponse_({ ok:false, error:"ID permintaan admin tidak valid." });
