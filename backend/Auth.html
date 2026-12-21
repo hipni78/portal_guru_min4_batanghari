@@ -38,9 +38,9 @@
     <p>Langkah ini hanya untuk membuat akun Wakakur (GR-08) dan Kepala Madrasah (KM-01). Kunci bootstrap akan dinonaktifkan oleh server setelah berhasil.</p>
     <label for="bootstrapKey">Kunci bootstrap satu kali</label><input id="bootstrapKey" type="password" autocomplete="off">
     <label for="wakaUsername">Username Wakakur (opsional)</label><input id="wakaUsername" placeholder="Default: GR-08">
-    <label for="wakaPassword">Kata sandi awal Wakakur (min. 10 karakter)</label><input id="wakaPassword" type="password" autocomplete="new-password">
+    <label for="wakaPassword">Kata sandi awal Wakakur (min. 6 karakter)</label><input id="wakaPassword" type="password" autocomplete="new-password">
     <label for="headUsername">Username Kepala Madrasah (opsional)</label><input id="headUsername" placeholder="Default: KM-01">
-    <label for="headPassword">Kata sandi awal Kepala (min. 10 karakter)</label><input id="headPassword" type="password" autocomplete="new-password">
+    <label for="headPassword">Kata sandi awal Kepala (min. 6 karakter)</label><input id="headPassword" type="password" autocomplete="new-password">
     <button id="bootstrapBtn" type="button">BUAT DUA AKUN AWAL</button>
     <button id="backLoginBtn" class="secondary" type="button">Kembali ke Login</button>
     <div id="bootstrapMsg" class="msg"></div>
@@ -106,7 +106,7 @@
   });
   el("changeBtn").addEventListener("click",function(){
     var a=el("newPassword").value,b=el("confirmPassword").value;
-    if(a.length<10||a.length>128){message("changeMsg","Kata sandi harus 10–128 karakter.",false);return;}
+    if(a.length<6||a.length>128){message("changeMsg","Kata sandi harus 6–128 karakter.",false);return;}
     if(a!==b){message("changeMsg","Konfirmasi kata sandi tidak sama.",false);return;}
     run("auth_change_password",{token:token,oldPassword:el("loginPassword").value,newPassword:a},function(res){
       if(!res||!res.ok){message("changeMsg",res&&res.error||"Gagal mengganti kata sandi.",false);return;}
