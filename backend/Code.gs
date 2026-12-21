@@ -1200,7 +1200,7 @@ var AUTH_LOCK_MINUTES = 15;
  */
 function portalAuthBridge(action, payload) {
   var startedAt = Date.now();
-  var allowed = ["auth_bootstrap", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle"];
+  var allowed = ["auth_bootstrap", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_login_history", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle"];
   action = String(action || "").trim();
   if (allowed.indexOf(action) === -1) return { ok:false, error:"Aksi autentikasi tidak diizinkan." };
   payload = payload && typeof payload === "object" ? payload : {};
@@ -1223,6 +1223,7 @@ function handlePortalAuthAction_(action, p) {
   if (action === "auth_logout") return revokePortalSession_(session.tokenHash);
   if (action === "auth_change_password") return changePortalPassword_(session, p);
   if (action === "auth_admin_list") return listPortalAccounts_(session);
+  if (action === "auth_admin_login_history") return getPortalLoginHistory_(session, p);
   if (action === "auth_admin_create") return createPortalAccount_(session, p);
   if (action === "auth_admin_reset") return resetPortalAccountPassword_(session, p);
   if (action === "auth_admin_toggle") return togglePortalAccount_(session, p);
@@ -1354,6 +1355,8 @@ function loginPortalAccount_(p) {
     authAccountSheet_().getRange(a.row,10,1,2).setValues([[0,0]]);
     var token=authNewToken_(), hash=authTokenHash_(token), created=new Date(), expires=new Date(now+AUTH_SESSION_HOURS*3600000);
     authSessionSheet_().appendRow([hash,a.ptkId,a.role,created,expires,"",created]);
+    // Catat login berhasil saja; tidak menyimpan sandi atau token.
+    appendPortalLoginHistory_(a, created);
     return {ok:true,token:token,expiresAt:expires.toISOString(),account:publicPortalAccount_(a)};
   } finally {lock.releaseLock();}
 }
@@ -1386,6 +1389,38 @@ function changePortalPassword_(session,p) {
   var sh=authAccountSheet_();authSetPassword_(sh.getRange(a.row,1,1,11),next,false);
   return {ok:true,message:"Kata sandi berhasil diperbarui."};
 }
+
+var SHEET_LOGIN_HISTORY = "TB_LOGIN_HISTORY";
+function portalLoginHistorySheet_() {
+  var sh = getOrCreateSheet_(getTargetSpreadsheet_(), SHEET_LOGIN_HISTORY);
+  if (sh.getLastRow() === 0) sh.appendRow(["PTK_ID","USERNAME","ROLE","LOGIN_AT"]);
+  return sh;
+}
+function appendPortalLoginHistory_(account, at) {
+  portalLoginHistorySheet_().appendRow([String(account.ptkId || ""), String(account.username || ""), String(account.role || ""), at || new Date()]);
+}
+function getPortalLoginHistory_(session, p) {
+  if (!session || session.account.role !== "wakakur") return {ok:false,error:"Riwayat login hanya dapat dilihat oleh Wakakur."};
+  var sh = portalLoginHistorySheet_(), n = sh.getLastRow();
+  var rows = n < 2 ? [] : sh.getRange(2,1,n-1,4).getValues();
+  var filterId = String(p.ptkId || "").trim();
+  var since = p.from ? new Date(String(p.from) + "T00:00:00").getTime() : 0;
+  var until = p.to ? new Date(String(p.to) + "T23:59:59").getTime() : Date.now() + 86400000;
+  var people = {}, st = readFullPortalState_() || {};
+  (Array.isArray(st.guruList) ? st.guruList : []).concat(Array.isArray(st.tendikList) ? st.tendikList : []).forEach(function(x) {
+    if (x && x.id) people[String(x.id)] = String(x.nama || x.id);
+  });
+  var history = rows.filter(function(r) {
+    var ts = new Date(r[3]).getTime();
+    return (!filterId || String(r[0]) === filterId) && ts >= since && ts <= until;
+  }).map(function(r) {
+    return {ptkId:String(r[0]), username:String(r[1]), role:String(r[2]), loginAt:new Date(r[3]).toISOString(), name:people[String(r[0])] || String(r[0])};
+  }).sort(function(a,b) { return b.loginAt.localeCompare(a.loginAt); });
+  var counts = {};
+  history.forEach(function(x) { counts[x.ptkId] = (counts[x.ptkId] || 0) + 1; });
+  return {ok:true, history:history, counts:counts, total:history.length};
+}
+
 function listPortalAccounts_(session) {
   if(session.account.role!=="wakakur"&&session.account.role!=="kepala")return {ok:false,error:"Tidak memiliki hak melihat daftar akun."};
   return {ok:true,accounts:authRows_().map(publicPortalAccount_)};
