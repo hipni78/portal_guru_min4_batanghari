@@ -10736,7 +10736,11 @@
           "piketGuru",
           "unduhanApp",
           "imporEksporJson",
-          "pengumumanWa"
+          "pengumumanWa",
+          "perangkatAjar",
+          "bukuKasus",
+          "remedialKktp",
+          "skpBukti"
         ]
       };
 
@@ -10766,7 +10770,7 @@
           return false;
         }
         if (modalId === "jadwalKelas" && !isPimpinan && !waliRombel) return false;
-        if (modalId === "bukuKasus" && (roleKey !== "GURU" || !waliRombel)) return false;
+        if (modalId === "bukuKasus" && roleKey !== "WAKAKUR" && roleKey !== "KEPALA" && (roleKey !== "GURU" || !waliRombel)) return false;
         if (modalId === "jadwalKu" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
         if (modalId === "presensiGuru" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
 
