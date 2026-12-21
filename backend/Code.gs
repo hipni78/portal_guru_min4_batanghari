@@ -45,6 +45,15 @@ function doGet(e) {
   var action = String(params.action || "pull_state").trim();
 
   try {
+    if (action === "guru_menu_result") {
+      var menuKey=String(params.key||"");
+      if(!/^[A-Za-z0-9_-]{24,100}$/.test(menuKey)) return jsonpResponse_({ok:false,pending:false,error:"Kunci permintaan menu tidak valid."},params.callback);
+      var menuCache=CacheService.getScriptCache(), menuCached=menuCache.get("PORTAL_GURU_MENU_RESULT_"+menuKey);
+      if(!menuCached) return jsonpResponse_({ok:false,pending:true},params.callback);
+      menuCache.remove("PORTAL_GURU_MENU_RESULT_"+menuKey);
+      var menuResult; try{menuResult=JSON.parse(menuCached);}catch(menuParseErr){menuResult={ok:false,error:"Respons menu tidak dapat dibaca."};}
+      return jsonpResponse_({ok:true,pending:false,result:menuResult},params.callback);
+    }
     if (action === "auth_admin_result") {
       var resultKey = String(params.key || "");
       if (!/^[A-Za-z0-9_-]{24,80}$/.test(resultKey)) {
