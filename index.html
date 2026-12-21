@@ -13128,6 +13128,13 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           skpBukti:{title:"Bukti Dukung SKP",subtitle:"Catat bukti dukung berdasarkan RHK dan periode.",save:"simpanSkpBukti",load:"ambilSkpBukti",fields:[["triwulan","Triwulan (TW1–TW4/Tahunan)","text"],["tahun","Tahun","number"],["rhkKegiatan","RHK / Kegiatan","textarea"],["linkBukti","Tautan Bukti Google Drive","url"],["keterangan","Keterangan","textarea"]]}
         };
         if(guruMenuForms[modalId]){
+          var titleEl = document.getElementById("modalTitle");
+          var subEl = document.getElementById("modalSubtitle");
+          var bodyEl = document.getElementById("modalBody");
+          if (!titleEl || !subEl || !bodyEl) {
+            showToast("Komponen formulir belum tersedia. Muat ulang halaman.", "error");
+            return;
+          }
           var activeMenuData = (activeEntry && activeEntry.data) ? activeEntry.data : (activeEntry || {});
           var cfgMenu=guruMenuForms[modalId], waliDefault=String(activeMenuData.waliKelas||"");
           titleEl.textContent=cfgMenu.title;subEl.textContent=cfgMenu.subtitle;
