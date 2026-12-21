@@ -1715,6 +1715,11 @@ function guruMenuClassAllowed_(ctx,kelas) {
   });
 }
 function guruMenuRequireWali_(ctx,kelas) {
+  if(ctx.role==="wakakur" || ctx.role==="kepala") {
+    var knownClass=(Array.isArray(ctx.state.siswaList)?ctx.state.siswaList:[]).some(function(st){return st&&String(st.kelas||"").trim()===kelas;});
+    if(!knownClass) throw new Error("Kelas tidak ditemukan pada data siswa Portal Guru.");
+    return;
+  }
   if(ctx.role!=="guru" || !String(ctx.person.waliKelas||"").trim() || String(ctx.person.waliKelas).trim()!==kelas) {
     throw new Error("Buku Kasus hanya dapat diakses wali kelas yang terdaftar untuk kelas tersebut.");
   }
