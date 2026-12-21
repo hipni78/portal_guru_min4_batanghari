@@ -1458,8 +1458,20 @@
         var w = String(rec.waktu).trim();
         if (!w || w === "-") return "";
         var suffix = " (" + esc(w) + ")";
-        if (rec.susulan === true) {
-          var inputStamp = String(rec.inputAtDate || "") + (rec.inputAtTime ? (" " + String(rec.inputAtTime)) : "");
+        var isSusulan = rec.susulan === true;
+        var inputDate = String(rec.inputAtDate || "");
+        var recDate = String(rec.tanggal || "");
+        if (!isSusulan && recDate && recDate < getTodayISO()) isSusulan = true;
+        // Backward compatibility: records saved before the SUSULAN flag existed
+        // are inferred from their actual check-in time versus the scheduled end.
+        if (!isSusulan && rec.jamStr) {
+          var winRec = parseScheduleWindowMinutes({ jamStr: rec.jamStr, jtm: 1 });
+          var timeParts = w.replace(".", ":").split(":");
+          var recMin = (parseInt(timeParts[0], 10) || 0) * 60 + (parseInt(timeParts[1], 10) || 0);
+          if (timeParts.length === 2 && recMin > winRec.endMin) isSusulan = true;
+        }
+        if (isSusulan) {
+          var inputStamp = inputDate + (rec.inputAtTime ? (" " + String(rec.inputAtTime)) : "");
           suffix += ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black">SUSULAN' +
             (inputStamp.trim() ? " • " + esc(inputStamp) : "") + '</span>';
         }
