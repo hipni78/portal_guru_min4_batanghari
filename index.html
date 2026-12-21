@@ -14837,7 +14837,30 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 : ("Kalender Pendidikan: " + getKaldikStatusForDate(pDate).label + " • Perhitungan keterlambatan dinonaktifkan"));
 
           var kaldikPantauAktif = isKaldikKbmActiveForDate(pDate);
-          var daySchedules = (kaldikPantauAktif ? state.jadwalList.filter(function (j) { return j.hari === pDay; }) : []).slice().sort(function (a, b) {
+          // Pada hari KBM aktif, tampilkan seluruh jadwal. Pada hari libur,
+          // tampilkan hanya sesi yang benar-benar memiliki catatan presensi.
+          var daySchedules = (kaldikPantauAktif
+            ? state.jadwalList.filter(function (j) { return j.hari === pDay; })
+            : (function () {
+                var recorded = [];
+                var absMap = state.absensiGuruPertemuan || {};
+                Object.keys(absMap).forEach(function (key) {
+                  if (key.indexOf(pDate + "_") !== 0) return;
+                  var rec = getValidGuruAbsRecord(key);
+                  if (!rec) return;
+                  var found = (state.jadwalList || []).find(function (j) {
+                    return j && String(j.id) === String(rec.jadwalId);
+                  });
+                  if (found) recorded.push(found);
+                  else recorded.push({
+                    id: rec.jadwalId || key.slice(pDate.length + 1),
+                    hari: pDay, pengampuId: rec.pengampuId || "",
+                    kelas: rec.kelas || "", mapel: rec.mapel || "",
+                    jamStr: rec.jamStr || "", jtm: 1, jamKeMulai: ""
+                  });
+                });
+                return recorded;
+              })()).slice().sort(function (a, b) {
             var kCmp = String(a.kelas || "").localeCompare(String(b.kelas || ""));
             if (kCmp !== 0) return kCmp;
             return (parseInt(a.jamKeMulai, 10) || 0) - (parseInt(b.jamKeMulai, 10) || 0);
@@ -14870,9 +14893,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var scopedStudentsAll = state.siswaList.filter(function (s) { return pantauRombels.indexOf(s.kelas) !== -1; });
           var totSiswaScope = scopedStudentsAll.length;
           var cntSHadir = 0, cntSSakit = 0, cntSIzin = 0, cntSAlpa = 0;
+          var cntSBelum = 0;
           scopedStudentsAll.forEach(function (st) {
-            var v = daySMap[st.id] || "H";
-            if (v === "H") cntSHadir++;
+            var hasRecord = Object.prototype.hasOwnProperty.call(daySMap, st.id);
+            var v = hasRecord ? String(daySMap[st.id]) : "";
+            if (!hasRecord || !v) cntSBelum++;
+            else if (v === "H") cntSHadir++;
             else if (v === "S") cntSSakit++;
             else if (v === "I") cntSIzin++;
             else if (v === "A") cntSAlpa++;
@@ -14924,7 +14950,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                   '<p class="text-base sm:text-lg font-black text-white">' + cntSHadir + '<span class="text-xs font-bold text-emerald-200">/' + totSiswaScope + '</span></p>' +
                   '<span class="text-xs font-black text-emerald-300">' + pctSiswaHadir + '%</span>' +
                 '</div>' +
-                '<p class="text-[10px] text-emerald-100/90 mt-0.5">S:<b>' + cntSSakit + '</b> • I:<b>' + cntSIzin + '</b> • A:<b>' + cntSAlpa + '</b></p>' +
+                '<p class="text-[10px] text-emerald-100/90 mt-0.5">S:<b>' + cntSSakit + '</b> • I:<b>' + cntSIzin + '</b> • A:<b>' + cntSAlpa + '</b> • Belum:<b>' + cntSBelum + '</b></p>' +
               '</div>' +
             '</div>' +
 
@@ -19120,6 +19146,10 @@ function openF4Preview(reportType) {
             markSiswaKelasVerified(sTgl, jObjS.kelas, "presensi_sesi");
             uiState.expandedSessionSiswaKey = sesK;
             saveState();
+            var sesStudentPatch = {}; sesStudentPatch[sTgl] = {};
+            sesStudentPatch[sTgl][sId] = sVal;
+            var sesStudentSessionPatch = {}; sesStudentSessionPatch[sesK] = curSes;
+            sendTeacherDataPatch({ absensiSiswa: sesStudentPatch, absensiSiswaSesi: sesStudentSessionPatch });
             renderDashboard();
             if (uiState.activeModal) renderModalContent(uiState.activeModal);
           }
@@ -19156,6 +19186,10 @@ function openF4Preview(reportType) {
             markSiswaKelasVerified(aTgl, jObjA.kelas, "sesi_semua_hadir");
             uiState.expandedSessionSiswaKey = sesKeyA;
             saveState();
+            var allStudentPatch = {}; allStudentPatch[aTgl] = {};
+            Object.keys(recMapA).forEach(function(sidPatch){ allStudentPatch[aTgl][sidPatch] = recMapA[sidPatch]; });
+            var allStudentSessionPatch = {}; allStudentSessionPatch[sesKeyA] = state.absensiSiswaSesi[sesKeyA];
+            sendTeacherDataPatch({ absensiSiswa: allStudentPatch, absensiSiswaSesi: allStudentSessionPatch });
             renderDashboard();
             if (uiState.activeModal) renderModalContent(uiState.activeModal);
             showToast("Semua siswa Kelas " + jObjA.kelas + " pada sesi " + (jObjA.jamStr || jObjA.mapel) + " ditandai Hadir.", "success");
