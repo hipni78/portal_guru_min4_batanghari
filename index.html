@@ -10760,7 +10760,8 @@
         if (ADMIN_ONLY_MODALS.indexOf(modalId) !== -1 && !isPimpinan) {
           return false;
         }
-        if (modalId === "jadwalKelas" && !isPimpinan && !waliRombel) return false;\n        if (modalId === "bukuKasus" && (roleKey !== "GURU" || !waliRombel)) return false;
+        if (modalId === "jadwalKelas" && !isPimpinan && !waliRombel) return false;
+        if (modalId === "bukuKasus" && (roleKey !== "GURU" || !waliRombel)) return false;
         if (modalId === "jadwalKu" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
         if (modalId === "presensiGuru" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
 
