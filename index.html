@@ -22268,7 +22268,7 @@ function openF4Preview(reportType) {
         var gasUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         window.__portalAuthAdminPending = {};
         window.portalAuthAdminCall = function(action,payload,callback){
-          var done=callback||function(){}, allowed=/^auth_admin_(list|create|reset|toggle)$/.test(String(action||""));
+          var done=callback||function(){}, allowed=/^auth_admin_(list|login_history|create|reset|toggle)$/.test(String(action||""));
           if(!allowed){done({ok:false,error:"Aksi admin tidak diizinkan."});return;}
           var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
           var callbackName="portalAuthAdminCb_"+requestId.replace(/[^A-Za-z0-9_$]/g,"");
