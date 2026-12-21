@@ -1656,7 +1656,7 @@ function guruMenuContext_(token) {
   var matches=people.filter(function(x){return x&&String(x.id||"").trim()===id;});
   if(!id||matches.length!==1) throw new Error("Identitas PTK pada sesi tidak cocok dengan data Portal Guru.");
   var p=matches[0];
-  return {account:account,ptkId:id,nip:String(p.nip||"").trim(),name:String(p.nama||"").trim(),person:p,state:st,role:role};
+  var nip=String(p.nip||"").trim();\n  if(!nip || nip==="-" || !String(p.nama||"").trim()) throw new Error("NIP/nama PTK belum lengkap pada data master. Perbarui data guru terlebih dahulu.");\n  return {account:account,ptkId:id,nip:nip,name:String(p.nama||"").trim(),person:p,state:st,role:role};
 }
 
 function guruMenuClean_(value,max,label) {
@@ -1783,4 +1783,19 @@ function handleGuruMenuRequest_(payload) {
     else return {ok:false,error:"Operasi menu guru tidak dikenal."};
     return result;
   } catch(err) { return {ok:false,error:String(err&&err.message||err)}; }
+}
+
+function setupMenuBaruSheets() {
+  var ss=getTargetSpreadsheet_(), created=[], existing=[];
+  Object.keys(GURU_MENU_SHEETS_).forEach(function(key){
+    var cfg=GURU_MENU_SHEETS_[key], sh=ss.getSheetByName(cfg.name);
+    if(!sh){sh=ss.insertSheet(cfg.name);created.push(cfg.name);}
+    else existing.push(cfg.name);
+    if(sh.getLastRow()===0) sh.appendRow(cfg.headers);
+    var actual=sh.getRange(1,1,1,cfg.headers.length).getDisplayValues()[0];
+    for(var i=0;i<cfg.headers.length;i++){
+      if(String(actual[i]||"").trim()!==cfg.headers[i]) throw new Error("Header sheet "+cfg.name+" tidak cocok pada kolom "+(i+1)+". Tidak ada data yang diubah.");
+    }
+  });
+  return {ok:true,created:created,existing:existing,message:"Pemeriksaan dan penyiapan empat sheet menu guru selesai."};
 }
