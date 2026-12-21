@@ -13138,6 +13138,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }).join("");
           bodyEl.innerHTML='<form id="guruMenuEntryForm" data-gurumenu-operation="'+cfgMenu.save+'" class="space-y-3">'+fieldHtml+'<button type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-2.5">Simpan Data</button></form><div class="flex items-center justify-between pt-2"><b class="text-sm text-slate-800">Riwayat Data Saya</b><button type="button" data-gurumenu-load="'+cfgMenu.load+'" class="text-xs font-bold text-emerald-800">Muat Riwayat</button></div><div id="guruMenuRecords" class="space-y-2 text-xs text-slate-600">Tekan Muat Riwayat untuk melihat data tersimpan.</div>';
           if(modalId==="bukuKasus"&&!waliDefault)bodyEl.innerHTML=renderAccessDeniedCard("Menu Khusus Wali Kelas","Data penugasan wali kelas pada profil Anda belum tersedia.","jadwalKu");
+          uiState.activeModal = modalId;
+          var guruMenuBackdrop = document.getElementById("modalBackdrop");
+          if (guruMenuBackdrop) {
+            guruMenuBackdrop.classList.remove("hidden");
+            guruMenuBackdrop.classList.add("flex");
+          }
           return;
         }
 
