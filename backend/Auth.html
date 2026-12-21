@@ -30,7 +30,7 @@
     input:focus{border-color:#12845c;box-shadow:0 0 0 4px rgba(18,132,92,.1)}
     .password-wrap{position:relative}
     .password-wrap input{padding-right:52px}
-    .password-toggle{position:absolute;right:8px;top:7px;width:42px;height:42px;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#82918a;box-shadow:none;cursor:pointer}
+    .password-toggle{position:absolute;right:8px;top:7px;width:42px;height:42px;min-height:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:#82918a;box-shadow:none;cursor:pointer}
     .password-toggle:hover{background:#eef5f0;box-shadow:none;transform:none}
     .password-toggle svg{width:21px;height:21px}
     button{width:100%;min-height:55px;margin-top:22px;padding:14px 18px;border:0;border-radius:12px;background:linear-gradient(100deg,#087b53,#08714e);color:#fff;font-size:15px;font-weight:850;letter-spacing:.4px;cursor:pointer;box-shadow:0 7px 16px rgba(8,113,78,.17);transition:filter .2s,transform .2s}
@@ -128,17 +128,38 @@
   "use strict";
   var token = "";
   var busy = false;
+  var runQueue = [];
   function el(id){return document.getElementById(id);}
   function message(id,text,ok){var n=el(id);n.className="msg "+(ok?"ok":"error");n.textContent=text;}
   function show(panel){["loginPanel","bootstrapPanel","changePanel"].forEach(function(id){el(id).classList.toggle("hidden",id!==panel);});}
+  function setRunButtonsDisabled_(disabled){
+    ["loginBtn","bootstrapBtn","changeBtn"].forEach(function(id){if(el(id))el(id).disabled=disabled;});
+  }
   function run(action,payload,done){
-    if(busy)return;
+    runQueue.push({action:action,payload:payload||{},done:typeof done==="function"?done:function(){}});
+    pumpRunQueue_();
+  }
+  function pumpRunQueue_(){
+    if(busy||!runQueue.length)return;
     busy=true;
-    ["loginBtn","bootstrapBtn","changeBtn"].forEach(function(id){if(el(id))el(id).disabled=true;});
-    google.script.run
-      .withSuccessHandler(function(res){busy=false;["loginBtn","bootstrapBtn","changeBtn"].forEach(function(id){if(el(id))el(id).disabled=false;});done(res||{ok:false,error:"Respons server kosong."});})
-      .withFailureHandler(function(err){busy=false;["loginBtn","bootstrapBtn","changeBtn"].forEach(function(id){if(el(id))el(id).disabled=false;});done({ok:false,error:String(err&&err.message||err||"Koneksi server gagal.")});})
-      .portalAuthBridge(action,payload||{});
+    setRunButtonsDisabled_(true);
+    var job=runQueue.shift(),finished=false;
+    function finish(res){
+      if(finished)return;
+      finished=true;
+      busy=false;
+      setRunButtonsDisabled_(false);
+      try{job.done(res||{ok:false,error:"Respons server kosong."});}
+      finally{pumpRunQueue_();}
+    }
+    try{
+      google.script.run
+        .withSuccessHandler(finish)
+        .withFailureHandler(function(err){finish({ok:false,error:String(err&&err.message||err||"Koneksi server gagal.")});})
+        .portalAuthBridge(job.action,job.payload);
+    }catch(err){
+      finish({ok:false,error:String(err&&err.message||err||"Layanan autentikasi tidak tersedia.")});
+    }
   }
   function publish(account){
     // HtmlService dapat menempatkan konten pada iframe bersarang; kirim langsung ke halaman aplikasi teratas.
@@ -205,10 +226,11 @@
     });
   }
   window.addEventListener("hashchange",handleAdminHashRequest_);
+  handleAdminHashRequest_();
   window.addEventListener("message",function(e){
     if(!e.data||typeof e.data!=="object")return;
+    if(e.source!==parent&&e.source!==window.top)return;
     if(e.data.type==="PORTAL_AUTH_ADMIN_REQUEST"){
-      if(e.source!==parent&&e.source!==window.top)return;
       var request=e.data;
       var requestId=String(request.requestId||""),action=String(request.action||""),payload=request.payload||{};
       if(!requestId||!/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action))return;
@@ -234,7 +256,6 @@
       });
       return;
     }
-    if(e.source!==parent&&e.source!==window.top)return;
     if(e.data.type!=="PORTAL_AUTH_RESUME"||!e.data.token)return;
     run("auth_me",{token:String(e.data.token)},function(res){
       if(res&&res.ok){token=String(e.data.token);publish(res.account);}
