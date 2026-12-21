@@ -183,6 +183,10 @@ function doPost(e) {
       return jsonResponse_(saveTeacherDataPatch_(payload));
     }
 
+    if (action === "guru_menu") {
+      return jsonResponse_(handleGuruMenuRequest_(payload));
+    }
+
     if (action === "delete_announcement") {
       return jsonResponse_(deleteAnnouncementsServer_(payload.ids || []));
     }
@@ -1614,4 +1618,169 @@ function resetPortalTeacherTendikAccounts(confirmText) {
   } finally {
     lock.releaseLock();
   }
+}
+
+
+/* ============================================================================
+ * MENU GURU — PERANGKAT AJAR, REMEDIAL/KKTP, BUKU KASUS, SKP BUKTI
+ * Identitas pemilik selalu berasal dari sesi Portal Auth yang tervalidasi.
+ * Penyimpanan menggunakan spreadsheet Portal Guru yang sama dengan TB_AKUN.
+ * ============================================================================ */
+var GURU_MENU_SHEETS_ = {
+  perangkat: { name:"Perangkat_Ajar", headers:["Timestamp","NIP","Nama_Guru","Mapel","Kelas","Jenis_Dokumen","Judul","Link_Drive","Status"] },
+  remedial: { name:"Remedial_KKTP", headers:["Timestamp","NIP","Nama_Guru","Mapel","Kelas","KKTP","Nama_Siswa","Nilai_Asli","Tindak_Lanjut","Nilai_Akhir"] },
+  kasus: { name:"Buku_Kasus", headers:["Timestamp","NIP_Wali","Nama_Wali","Kelas","Tanggal","Nama_Siswa","Kategori","Catatan","Tindak_Lanjut"] },
+  skp: { name:"SKP_Bukti", headers:["Timestamp","NIP","Nama_Guru","Triwulan","Tahun","RHK_Kegiatan","Link_Bukti","Keterangan"] }
+};
+
+function guruMenuSheet_(key) {
+  var cfg=GURU_MENU_SHEETS_[key];
+  if(!cfg) throw new Error("Jenis data menu guru tidak dikenal.");
+  var sh=getTargetSpreadsheet_().getSheetByName(cfg.name);
+  if(!sh) sh=getTargetSpreadsheet_().insertSheet(cfg.name);
+  if(sh.getLastRow()===0) sh.appendRow(cfg.headers);
+  var actual=sh.getRange(1,1,1,cfg.headers.length).getDisplayValues()[0];
+  for(var i=0;i<cfg.headers.length;i++){
+    if(String(actual[i]||"").trim()!==cfg.headers[i]) throw new Error("Struktur kolom sheet "+cfg.name+" tidak sesuai. Periksa header sebelum digunakan.");
+  }
+  return sh;
+}
+
+function guruMenuContext_(token) {
+  var session=requirePortalSession_(token);
+  if(!session) throw new Error("Sesi tidak valid/kedaluwarsa. Silakan login kembali.");
+  var account=session.account||{}, role=String(account.role||"");
+  if(["guru","wakakur","kepala"].indexOf(role)===-1) throw new Error("Menu ini hanya tersedia untuk akun guru.");
+  var id=String(account.ptkId||"").trim(), st=readFullPortalState_()||{};
+  var people=(Array.isArray(st.guruList)?st.guruList:[]).concat(Array.isArray(st.tendikList)?st.tendikList:[]);
+  var matches=people.filter(function(x){return x&&String(x.id||"").trim()===id;});
+  if(!id||matches.length!==1) throw new Error("Identitas PTK pada sesi tidak cocok dengan data Portal Guru.");
+  var p=matches[0];
+  return {account:account,ptkId:id,nip:String(p.nip||"").trim(),name:String(p.nama||"").trim(),person:p,state:st,role:role};
+}
+
+function guruMenuClean_(value,max,label) {
+  var s=String(value===undefined||value===null?"":value).trim();
+  if(!s) throw new Error(label+" wajib diisi.");
+  if(s.length>max) throw new Error(label+" terlalu panjang (maksimal "+max+" karakter).");
+  return s;
+}
+function guruMenuNumber_(value,label,min,max) {
+  if(value===""||value===null||value===undefined) throw new Error(label+" wajib diisi.");
+  var n=Number(value);
+  if(!isFinite(n)||n<min||n>max) throw new Error(label+" harus berupa angka "+min+"–"+max+".");
+  return n;
+}
+function guruMenuClassAllowed_(ctx,kelas) {
+  var wali=String(ctx.person.waliKelas||"").trim();
+  if(wali && wali===kelas) return true;
+  return (Array.isArray(ctx.state.jadwalList)?ctx.state.jadwalList:[]).some(function(j){
+    return j&&String(j.pengampuId||"").trim()===ctx.ptkId&&String(j.kelas||"").trim()===kelas;
+  });
+}
+function guruMenuRequireWali_(ctx,kelas) {
+  if(ctx.role!=="guru" || !String(ctx.person.waliKelas||"").trim() || String(ctx.person.waliKelas).trim()!==kelas) {
+    throw new Error("Buku Kasus hanya dapat diakses wali kelas yang terdaftar untuk kelas tersebut.");
+  }
+}
+function guruMenuAppend_(key,row) {
+  var sh=guruMenuSheet_(key);
+  sh.appendRow(row);
+  return {ok:true,saved:true,recordNumber:sh.getLastRow()};
+}
+function guruMenuReadOwn_(key,ctx) {
+  var sh=guruMenuSheet_(key), n=sh.getLastRow();
+  if(n<2) return {ok:true,records:[]};
+  var rows=sh.getRange(2,1,n-1,sh.getLastColumn()).getValues();
+  var idCol=key==="kasus"?1:1;
+  var out=rows.filter(function(r){return String(r[idCol]||"").trim()===ctx.nip;}).map(function(r){
+    return r.map(function(v){return v instanceof Date?v.toISOString():v;});
+  });
+  return {ok:true,records:out};
+}
+
+function simpanPerangkatAjar(p) {
+  var c=guruMenuContext_(p&&p.token);
+  var mapel=guruMenuClean_(p.mapel,100,"Mata pelajaran"), kelas=guruMenuClean_(p.kelas,30,"Kelas");
+  if(!guruMenuClassAllowed_(c,kelas)) throw new Error("Kelas tidak termasuk kelas yang diampu.");
+  var jenis=guruMenuClean_(p.jenisDokumen||p.jenis_dokumen,80,"Jenis dokumen");
+  var judul=guruMenuClean_(p.judul,200,"Judul");
+  var link=String(p.linkDrive||p.link_drive||"").trim();
+  if(link && (!/^https:\/\/(drive\.google\.com|docs\.google\.com)\//i.test(link)||link.length>1000)) throw new Error("Tautan harus berupa tautan Google Drive/Docs yang valid.");
+  var status=String(p.status||"Draft").trim().slice(0,40);
+  return guruMenuAppend_("perangkat",[new Date(),c.nip,c.name,mapel,kelas,jenis,judul,link,status]);
+}
+function ambilPerangkatAjar(token) { return guruMenuReadOwn_("perangkat",guruMenuContext_(token&&token.token?token.token:token)); }
+
+function simpanRemedial(p) {
+  var c=guruMenuContext_(p&&p.token), kelas=guruMenuClean_(p.kelas,30,"Kelas");
+  if(!guruMenuClassAllowed_(c,kelas)) throw new Error("Kelas tidak termasuk kelas yang diampu.");
+  var student=guruMenuClean_(p.namaSiswa||p.nama_siswa,120,"Nama siswa");
+  var studentExists=(Array.isArray(c.state.siswaList)?c.state.siswaList:[]).some(function(s){
+    return s&&String(s.nama||"").trim().toLowerCase()===student.toLowerCase()&&String(s.kelas||"").trim()===kelas;
+  });
+  if(!studentExists) throw new Error("Nama siswa tidak ditemukan pada kelas tersebut.");
+  var mapel=guruMenuClean_(p.mapel,100,"Mata pelajaran");
+  var kktp=guruMenuNumber_(p.kktp,"KKTP",0,100);
+  var asli=guruMenuNumber_(p.nilaiAsli||p.nilai_asli,"Nilai asli",0,100);
+  var akhir=guruMenuNumber_(p.nilaiAkhir||p.nilai_akhir,"Nilai akhir",0,100);
+  var tindak=guruMenuClean_(p.tindakLanjut||p.tindak_lanjut,500,"Tindak lanjut");
+  return guruMenuAppend_("remedial",[new Date(),c.nip,c.name,mapel,kelas,kktp,student,asli,tindak,akhir]);
+}
+function ambilRemedial(token) { return guruMenuReadOwn_("remedial",guruMenuContext_(token&&token.token?token.token:token)); }
+
+function simpanBukuKasus(p) {
+  var c=guruMenuContext_(p&&p.token), kelas=guruMenuClean_(p.kelas,30,"Kelas");
+  guruMenuRequireWali_(c,kelas);
+  var tanggal=guruMenuClean_(p.tanggal,10,"Tanggal");
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error("Format tanggal harus YYYY-MM-DD.");
+  var siswa=guruMenuClean_(p.namaSiswa||p.nama_siswa,120,"Nama siswa");
+  var exists=(Array.isArray(c.state.siswaList)?c.state.siswaList:[]).some(function(s){
+    return s&&String(s.nama||"").trim().toLowerCase()===siswa.toLowerCase()&&String(s.kelas||"").trim()===kelas;
+  });
+  if(!exists) throw new Error("Nama siswa tidak ditemukan pada kelas wali.");
+  var kategori=guruMenuClean_(p.kategori,80,"Kategori"), catatan=guruMenuClean_(p.catatan,3000,"Catatan");
+  var tindak=String(p.tindakLanjut||p.tindak_lanjut||"").trim().slice(0,2000);
+  return guruMenuAppend_("kasus",[new Date(),c.nip,c.name,kelas,tanggal,siswa,kategori,catatan,tindak]);
+}
+function ambilBukuKasus(p) {
+  var c=guruMenuContext_(p&&p.token?p.token:p), kelas=guruMenuClean_(p&&p.kelas,30,"Kelas");
+  guruMenuRequireWali_(c,kelas);
+  var sh=guruMenuSheet_("kasus"),n=sh.getLastRow();
+  if(n<2) return {ok:true,records:[]};
+  var rows=sh.getRange(2,1,n-1,sh.getLastColumn()).getValues();
+  return {ok:true,records:rows.filter(function(r){return String(r[1]||"").trim()===c.nip&&String(r[3]||"").trim()===kelas;}).map(function(r){return r.map(function(v){return v instanceof Date?v.toISOString():v;});})};
+}
+
+function simpanSkpBukti(p) {
+  var c=guruMenuContext_(p&&p.token);
+  var tw=guruMenuClean_(p.triwulan,10,"Triwulan").toUpperCase();
+  if(["TW1","TW2","TW3","TW4","TAHUNAN"].indexOf(tw)===-1) throw new Error("Triwulan tidak valid.");
+  var tahun=Number(p.tahun);
+  if(!Number.isInteger(tahun)||tahun<2020||tahun>2100) throw new Error("Tahun tidak valid.");
+  var rhk=guruMenuClean_(p.rhkKegiatan||p.rhk_kegiatan,1000,"RHK/Kegiatan");
+  var link=String(p.linkBukti||p.link_bukti||"").trim();
+  if(link && (!/^https:\/\/(drive\.google\.com|docs\.google\.com)\//i.test(link)||link.length>1000)) throw new Error("Tautan bukti harus berupa tautan Google Drive/Docs yang valid.");
+  var ket=String(p.keterangan||"").trim().slice(0,1000);
+  return guruMenuAppend_("skp",[new Date(),c.nip,c.name,tw,tahun,rhk,link,ket]);
+}
+function ambilSkpBukti(token) { return guruMenuReadOwn_("skp",guruMenuContext_(token&&token.token?token.token:token)); }
+
+function handleGuruMenuRequest_(payload) {
+  payload=payload&&typeof payload==="object"?payload:{};
+  var op=String(payload.operation||"").trim(), p=payload.data&&typeof payload.data==="object"?payload.data:{};
+  p.token=payload.token;
+  try {
+    var result;
+    if(op==="simpanPerangkatAjar") result=simpanPerangkatAjar(p);
+    else if(op==="ambilPerangkatAjar") result=ambilPerangkatAjar(p);
+    else if(op==="simpanRemedial") result=simpanRemedial(p);
+    else if(op==="ambilRemedial") result=ambilRemedial(p);
+    else if(op==="simpanBukuKasus") result=simpanBukuKasus(p);
+    else if(op==="ambilBukuKasus") result=ambilBukuKasus(p);
+    else if(op==="simpanSkpBukti") result=simpanSkpBukti(p);
+    else if(op==="ambilSkpBukti") result=ambilSkpBukti(p);
+    else return {ok:false,error:"Operasi menu guru tidak dikenal."};
+    return result;
+  } catch(err) { return {ok:false,error:String(err&&err.message||err)}; }
 }
