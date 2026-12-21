@@ -13137,8 +13137,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
           var activeMenuData = (activeEntry && activeEntry.data) ? activeEntry.data : (activeEntry || {});
           var cfgMenu=guruMenuForms[modalId], waliDefault=String(activeMenuData.waliKelas||"");
-          var jadwalSaya=(Array.isArray(state.jadwalList)?state.jadwalList:[]).filter(function(j){return j&&String(j.pengampuId||"").trim()===String(activeMenuData.id||"").trim();});
-          var kelasSaya=Array.from(new Set(jadwalSaya.map(function(j){return String(j.kelas||"").trim();}).concat(waliDefault?[waliDefault]:[]).filter(Boolean))).sort();
+          var jadwalSemuaMenu=Array.isArray(state.jadwalList)?state.jadwalList:[];
+          var menuRoleKey=getRoleKeyOfPtk(activeEntry), menuAdmin=["WAKAKUR","KEPALA"].indexOf(menuRoleKey)!==-1;
+          var jadwalSaya=menuAdmin?jadwalSemuaMenu.filter(Boolean):jadwalSemuaMenu.filter(function(j){return j&&String(j.pengampuId||"").trim()===String(activeMenuData.id||"").trim();});
+          var kelasSemuaMenu=Array.from(new Set(jadwalSemuaMenu.map(function(j){return String(j&&j.kelas||"").trim();}).concat(siswaSemuaPlaceholder_()).filter(Boolean))).sort();
+          function siswaSemuaPlaceholder_(){return (Array.isArray(state.siswaList)?state.siswaList:[]).map(function(st){return String(st&&st.kelas||"").trim();});}
+          var kelasSaya=Array.from(new Set(jadwalSaya.map(function(j){return String(j.kelas||"").trim();}).concat(waliDefault?[waliDefault]:[],menuAdmin?kelasSemuaMenu:[]).filter(Boolean))).sort();
           var mapelSaya=Array.from(new Set(jadwalSaya.map(function(j){return String(j.mapel||"").trim();}).concat(Array.isArray(activeMenuData.mapel)?activeMenuData.mapel:[]).filter(Boolean))).sort();
           var siswaSemua=Array.isArray(state.siswaList)?state.siswaList:[];
           function menuOptions_(items,placeholder,selected){
@@ -13152,7 +13156,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             if(f[2]==="textarea")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<textarea name="'+f[0]+'" rows="3" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></textarea></label>';
             if(f[2]==="select_mapel")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(mapelSaya,"Pilih mata pelajaran")+'</select></label>';
             if(f[2]==="select_kelas")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(kelasSaya,"Pilih kelas")+'</select></label>';
-            if(f[2]==="select_wali")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(waliDefault?[waliDefault]:[],"Pilih kelas wali",waliDefault)+'</select></label>';
+            if(f[2]==="select_wali")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(menuAdmin?kelasSaya:(waliDefault?[waliDefault]:[]),"Pilih kelas wali",waliDefault)+'</select></label>';
             if(f[2]==="select_siswa")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(siswaSemua.filter(function(st){return !val||String(st.kelas||"").trim()===val;}).map(function(st){return st.nama;}).filter(Boolean),"Pilih kelas terlebih dahulu")+'</select></label>';
             return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<input name="'+f[0]+'" type="'+f[2]+'" value="'+esc(val)+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></label>';
           }).join("");
@@ -13197,7 +13201,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             refreshMenuStudents_();
             syncRemedialFromRdm_();
           }
-          if(modalId==="bukuKasus"&&!waliDefault)bodyEl.innerHTML=renderAccessDeniedCard("Menu Khusus Wali Kelas","Data penugasan wali kelas pada profil Anda belum tersedia.","jadwalKu");
+          if(modalId==="bukuKasus"&&!waliDefault&&!menuAdmin)bodyEl.innerHTML=renderAccessDeniedCard("Menu Khusus Wali Kelas","Data penugasan wali kelas pada profil Anda belum tersedia.","jadwalKu");
           uiState.activeModal = modalId;
           var guruMenuBackdrop = document.getElementById("modalBackdrop");
           if (guruMenuBackdrop) {
