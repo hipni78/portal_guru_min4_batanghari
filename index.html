@@ -280,8 +280,11 @@
 
   <!-- SERVER-VERIFIED LOGIN GATE: Auth.html is served by the configured Apps Script Web App. -->
   <div id="portalAuthGate" class="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 p-0 sm:p-4">
-    <div class="w-full h-full sm:h-[min(720px,94vh)] sm:max-w-[520px] overflow-hidden sm:rounded-3xl bg-slate-100 shadow-2xl border border-white/20">
-      <iframe id="portalAuthFrame" title="Login Portal Guru MIN 4" class="w-full h-full border-0" referrerpolicy="no-referrer"></iframe>
+    <div class="w-full h-full sm:h-[min(720px,94vh)] sm:max-w-[520px] overflow-hidden sm:rounded-3xl bg-slate-100 shadow-2xl border border-white/20 flex flex-col">
+      <div class="shrink-0 flex items-center justify-center bg-white px-4 py-3 border-b border-emerald-100">
+        <img id="authGateLogoImg" alt="Logo Kemenag MIN 4 Batang Hari" class="h-14 w-14 object-contain" />
+      </div>
+      <iframe id="portalAuthFrame" title="Login Portal Guru MIN 4" class="w-full flex-1 min-h-0 border-0" referrerpolicy="no-referrer"></iframe>
       <div id="portalAuthGateError" class="hidden p-5 text-center text-sm font-bold text-rose-800">Halaman autentikasi belum dapat dibuka. Periksa URL Web App GAS pada pengaturan aplikasi.</div>
     </div>
   </div>
@@ -20917,6 +20920,8 @@ function openF4Preview(reportType) {
       // INITIALIZE APP
       var hdrLogo = document.getElementById("headerKemenagLogoImg");
       if (hdrLogo) hdrLogo.src = LOGO_KEMENAG_URI;
+      var authGateLogo = document.getElementById("authGateLogoImg");
+      if (authGateLogo) authGateLogo.src = LOGO_KEMENAG_URI;
       updateLiveClock();
       setInterval(updateLiveClock, 1000);
       renderDashboard();
