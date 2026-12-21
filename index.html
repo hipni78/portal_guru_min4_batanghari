@@ -16241,6 +16241,14 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }
 
           bodyEl.innerHTML = mHtml;
+          // Pulihkan hasil monitoring login setelah modal dirender ulang.
+          if (uiState.masterTab === "akun" && window.__portalLoginHistoryRender) {
+            var savedLoginRender = window.__portalLoginHistoryRender;
+            var savedLoginSummary = bodyEl.querySelector("#portalLoginSummary");
+            var savedLoginHistory = bodyEl.querySelector("#portalLoginHistory");
+            if (savedLoginSummary) savedLoginSummary.textContent = savedLoginRender.summary || "";
+            if (savedLoginHistory) savedLoginHistory.innerHTML = savedLoginRender.html || "";
+          }
           if (uiState.masterTab === "akun" &&
               ["wakakur","kepala"].includes(String(window.__portalAuthAccount && window.__portalAuthAccount.role || "")) &&
               typeof window.portalAuthAdminCall === "function") {
@@ -19502,7 +19510,8 @@ function openF4Preview(reportType) {
               var all=accounts.filter(function(a){return a.role==="guru"||a.role==="tendik";});
               var logged=all.filter(function(a){return !!byId[a.ptkId];}).length;
               var never=all.length-logged;
-              if(summary)summary.textContent="Total akun: "+all.length+" · Pernah login: "+logged+" · Belum pernah login: "+never+" · Total login tercatat: "+history.length;
+              var loginSummaryText="Total akun: "+all.length+" · Pernah login: "+logged+" · Belum pernah login: "+never+" · Total login tercatat: "+history.length;
+              if(summary)summary.textContent=loginSummaryText;
               if(histBox){
                 var cards=all.map(function(a){
                   var p=people.find(function(x){return String(x.id)===String(a.ptkId);});
@@ -19515,6 +19524,7 @@ function openF4Preview(reportType) {
                 var list=document.createElement("div");list.className="mt-2 space-y-1 text-xs";
                 list.innerHTML=history.map(function(x){return '<div class="border-b py-1">'+esc(x.name)+' · '+esc(x.ptkId)+' · '+esc(new Date(x.loginAt).toLocaleString("id-ID"))+'</div>';}).join("")||"Belum ada login berhasil tercatat.";
                 detail.appendChild(list);histBox.appendChild(detail);
+                window.__portalLoginHistoryRender={summary:loginSummaryText,html:histBox.innerHTML};
               }
             }); return;
           }
