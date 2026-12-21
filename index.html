@@ -12099,6 +12099,29 @@ function buildFormattedWaAnnouncementText(pgmObj) {
         return true;
       }
 
+
+      // Jalur khusus data guru: token sesi dikirim ke endpoint patch terverifikasi.
+      function sendTeacherDataPatch(dataPatch) {
+        try {
+          var active = window.__portalAuthAccount || {};
+          var role = String(active.role || "").toLowerCase();
+          if (role !== "guru") return false;
+          var token = "";
+          try { token = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eToken) {}
+          var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+          if (!token || !gasUrl) return false;
+          var body = JSON.stringify({ action:"teacher_data_sync", token:token, data:dataPatch || {} });
+          fetch(gasUrl, {
+            method:"POST", mode:"no-cors", keepalive:true, redirect:"follow",
+            headers:{"Content-Type":"text/plain;charset=utf-8"}, body:body
+          }).catch(function(err){ console.warn("MIN4 teacher data sync:", err); });
+          return true;
+        } catch (err) {
+          console.warn("MIN4 teacher data sync:", err);
+          return false;
+        }
+      }
+
       function pullCloudStateJsonp(url) {
         return new Promise(function (resolve, reject) {
           var callbackName = "__min4CloudVerify_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
@@ -12936,6 +12959,17 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         }
 
         syncMateriToJurnalKbc(j, tglIso, materiText, ptk);
+        var attendancePatch = { absensiGuruPertemuan: {} };
+        attendancePatch.absensiGuruPertemuan[key] = state.absensiGuruPertemuan[key];
+        if (state.absensiSiswaSesi && state.absensiSiswaSesi[key]) {
+          attendancePatch.absensiSiswaSesi = {};
+          attendancePatch.absensiSiswaSesi[key] = state.absensiSiswaSesi[key];
+          attendancePatch.absensiSiswa = {};
+          attendancePatch.absensiSiswa[tglIso] = Object.assign({}, state.absensiSiswa[tglIso] || {});
+        }
+        var jurnalTerbaru = (state.jurnalKbc || []).filter(function(x){return x && x.guruId===ptk.id && x.tanggal===tglIso && x.kelas===j.kelas && x.mapel===j.mapel;});
+        if (jurnalTerbaru.length) attendancePatch.jurnalKbc = [jurnalTerbaru[jurnalTerbaru.length - 1]];
+        sendTeacherDataPatch(attendancePatch);
         enqueueSyncEvent("presensi_guru", {
           jadwalId: j.id,
           tanggal: tglIso,
@@ -19134,6 +19168,8 @@ function openF4Preview(reportType) {
             status: val
           }, true);
           saveState();
+          var siswaPatch = {}; siswaPatch[dt] = {}; siswaPatch[dt][sid] = val;
+          sendTeacherDataPatch({ absensiSiswa: siswaPatch });
           renderDashboard();
           renderModalContent("presensiSiswa");
           return;
@@ -20265,6 +20301,8 @@ function openF4Preview(reportType) {
             state.nilaiRdm[rKey][fld] = Math.min(100, Math.max(0, parseInt(t.value, 10) || 0));
           }
           saveState();
+          var rdmPatch = {}; rdmPatch[rKey] = Object.assign({}, state.nilaiRdm[rKey]);
+          sendTeacherDataPatch({ nilaiRdm: rdmPatch });
           renderModalContent("nilaiRdm");
         } else if (t.hasAttribute("data-rdm-materi-key")) {
           var mKey = t.getAttribute("data-rdm-materi-key");
@@ -20272,6 +20310,8 @@ function openF4Preview(reportType) {
           if (!state.rdmMateri[mKey]) state.rdmMateri[mKey] = { materi: "", kktp: 75 };
           state.rdmMateri[mKey][mFld] = mFld === "kktp" ? (parseInt(t.value, 10) || 75) : t.value;
           saveState();
+          var materiPatch = {}; materiPatch[mKey] = Object.assign({}, state.rdmMateri[mKey]);
+          sendTeacherDataPatch({ rdmMateri: materiPatch });
           renderModalContent("nilaiRdm");
         } else if (t.id === "inputImportJsonFile" && t.files && t.files[0]) {
           var jFile = t.files[0];
@@ -20500,6 +20540,7 @@ function openF4Preview(reportType) {
           state.jurnalKbc.push(newKbcPayload);
           enqueueSyncEvent("jurnal_kbc", newKbcPayload, true);
           saveState();
+          sendTeacherDataPatch({ jurnalKbc: [newKbcPayload] });
           renderModalContent("jurnalKbc");
           showToast("Jurnal Harian KBC (Alur 4D & Panca Cinta) tersimpan!", "success");
         } else if (form.id === "formBuatPengumumanWa") {
