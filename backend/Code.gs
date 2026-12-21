@@ -620,9 +620,31 @@ function saveTeacherDataPatch_(payload) {
       });
       saved.nilaiRdm = Object.keys(patch.nilaiRdm).length;
     }
-    // Lingkup materi/katrol belum diterima sebelum struktur datanya tervalidasi.
-    if (patch.rdmMateri !== undefined || patch.rdmKatrol !== undefined) {
-      return { ok:false, error:"Sinkronisasi lingkup materi/katrol RDM belum diaktifkan; data lokal tetap aman." };
+    if (patch.rdmMateri && typeof patch.rdmMateri === "object") {
+      if (!st.rdmMateri || typeof st.rdmMateri !== "object") st.rdmMateri = {};
+      Object.keys(patch.rdmMateri).forEach(function(key) {
+        var rec = patch.rdmMateri[key];
+        if (!rec || typeof rec !== "object" || Array.isArray(rec)) throw new Error("Format lingkup materi RDM tidak valid.");
+        var parts = key.split("_");
+        var kelas = parts.shift() || "";
+        var mapel = parts.slice(0, -1).join("_");
+        var tab = parts[parts.length - 1] || "";
+        if (!kelas || !mapel || !/^sum\d{1,2}$|^sas$/i.test(tab) || !assigned(kelas, mapel)) {
+          throw new Error("Lingkup materi RDM ditolak: kelas/mapel bukan penugasan akun ini.");
+        }
+        var clean = {};
+        if (rec.materi !== undefined) clean.materi = String(rec.materi).slice(0, 2000);
+        if (rec.kktp !== undefined) {
+          var kktp = Number(rec.kktp);
+          if (!isFinite(kktp) || kktp < 50 || kktp > 100) throw new Error("KKTP harus berada pada rentang 50-100.");
+          clean.kktp = kktp;
+        }
+        st.rdmMateri[key] = Object.assign({}, st.rdmMateri[key] || {}, clean);
+      });
+      saved.rdmMateri = Object.keys(patch.rdmMateri).length;
+    }
+    if (patch.rdmKatrol !== undefined) {
+      return { ok:false, error:"Sinkronisasi katrol RDM belum diaktifkan karena struktur dan aturan datanya belum terverifikasi." };
     }
     st.teacherDataUpdatedAt = Date.now();
     // Simpan JSON utama saja. Jangan menulis ulang TB_GURU/TB_SISWA/TB_JADWAL.
