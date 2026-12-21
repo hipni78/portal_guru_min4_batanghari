@@ -12103,9 +12103,6 @@ function buildFormattedWaAnnouncementText(pgmObj) {
       // Jalur khusus data guru: token sesi dikirim ke endpoint patch terverifikasi.
       function sendTeacherDataPatch(dataPatch) {
         try {
-          var active = window.__portalAuthAccount || {};
-          var role = String(active.role || "").toLowerCase();
-          if (role !== "guru") return false;
           var token = "";
           try { token = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eToken) {}
           var gasUrl = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
@@ -12120,6 +12117,33 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           console.warn("MIN4 teacher data sync:", err);
           return false;
         }
+      }
+
+
+      // Wakakur menarik pembaruan operasional guru berkala; tidak berjalan saat tab tersembunyi/ada input aktif.
+      if (!window.__min4WakaAutoPullStarted) {
+        window.__min4WakaAutoPullStarted = true;
+        window.__min4WakaPullBusy = false;
+        setInterval(function() {
+          if (!state || document.hidden || String(state.activePtkId || "") !== "GR-08") return;
+          var activeEl = document.activeElement;
+          if (activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName)) return;
+          if (window.__min4WakaPullBusy) return;
+          var authToken = "";
+          try { authToken = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eToken) {}
+          if (!authToken) return;
+          window.__min4WakaPullBusy = true;
+          try {
+            var pullResult = syncFromCloud({ silent:true });
+            if (pullResult && typeof pullResult.finally === "function") {
+              pullResult.finally(function(){ window.__min4WakaPullBusy = false; });
+            } else {
+              window.__min4WakaPullBusy = false;
+            }
+          } catch (errPull) {
+            window.__min4WakaPullBusy = false;
+          }
+        }, 30000);
       }
 
       function pullCloudStateJsonp(url) {
@@ -12965,7 +12989,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           attendancePatch.absensiSiswaSesi = {};
           attendancePatch.absensiSiswaSesi[key] = state.absensiSiswaSesi[key];
           attendancePatch.absensiSiswa = {};
-          attendancePatch.absensiSiswa[tglIso] = Object.assign({}, state.absensiSiswa[tglIso] || {});
+          attendancePatch.absensiSiswa[tglIso] = {};
+          state.siswaList.forEach(function(stPatch) {
+            if (stPatch && stPatch.kelas === j.kelas && Object.prototype.hasOwnProperty.call(state.absensiSiswa[tglIso] || {}, stPatch.id)) {
+              attendancePatch.absensiSiswa[tglIso][stPatch.id] = state.absensiSiswa[tglIso][stPatch.id];
+            }
+          });
         }
         var jurnalTerbaru = (state.jurnalKbc || []).filter(function(x){return x && x.guruId===ptk.id && x.tanggal===tglIso && x.kelas===j.kelas && x.mapel===j.mapel;});
         if (jurnalTerbaru.length) attendancePatch.jurnalKbc = [jurnalTerbaru[jurnalTerbaru.length - 1]];
