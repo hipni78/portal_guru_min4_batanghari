@@ -19861,6 +19861,14 @@ function openF4Preview(reportType) {
           delete state.rdmKatrol[rClsReset + "_" + rMapReset];
           uiState.rdmShowKatrol = false;
           saveState();
+          var katrolDataPatch = {};
+          katrolDataPatch[kCls + "_" + kMap] = Object.assign({}, state.rdmKatrol[kCls + "_" + kMap]);
+          var nilaiKatrolPatch = {};
+          var nilaiPrefix = kCls + "_" + kMap + "_";
+          Object.keys(state.nilaiRdm || {}).forEach(function(rkPatch) {
+            if (rkPatch.indexOf(nilaiPrefix) === 0) nilaiKatrolPatch[rkPatch] = Object.assign({}, state.nilaiRdm[rkPatch]);
+          });
+          sendTeacherDataPatch({ rdmKatrol: katrolDataPatch, nilaiRdm: nilaiKatrolPatch });
           renderModalContent("nilaiRdm");
           showToast(restored ? "Nilai asli sebelum katrol dikembalikan!" : "Tidak ada data katrol tersimpan.", "success");
         } else if (act === "rdm-isi-default-tab") {
