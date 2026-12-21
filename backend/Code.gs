@@ -643,8 +643,25 @@ function saveTeacherDataPatch_(payload) {
       });
       saved.rdmMateri = Object.keys(patch.rdmMateri).length;
     }
-    if (patch.rdmKatrol !== undefined) {
-      return { ok:false, error:"Sinkronisasi katrol RDM belum diaktifkan karena struktur dan aturan datanya belum terverifikasi." };
+    if (patch.rdmKatrol && typeof patch.rdmKatrol === "object") {
+      if (!st.rdmKatrol || typeof st.rdmKatrol !== "object") st.rdmKatrol = {};
+      Object.keys(patch.rdmKatrol).forEach(function(key) {
+        var rec = patch.rdmKatrol[key], parts = key.split("_");
+        var kelas = parts.shift() || "", mapel = parts.join("_");
+        if (!rec || typeof rec !== "object" || !kelas || !mapel || !assigned(kelas, mapel)) {
+          throw new Error("Pengaturan katrol ditolak: kelas/mapel bukan penugasan akun ini.");
+        }
+        var clean = {};
+        ["minIn","maxIn","minOut","maxOut"].forEach(function(field) {
+          var val = Number(rec[field]);
+          if (!isFinite(val) || val < 0 || val > 100) throw new Error("Rentang katrol harus 0-100.");
+          clean[field] = val;
+        });
+        if (clean.maxIn <= clean.minIn || clean.maxOut < clean.minOut) throw new Error("Rentang asal/target katrol tidak valid.");
+        clean.scope = rec.scope === "ACTIVE" ? "ACTIVE" : "ALL";
+        st.rdmKatrol[key] = clean;
+      });
+      saved.rdmKatrol = Object.keys(patch.rdmKatrol).length;
     }
     st.teacherDataUpdatedAt = Date.now();
     // Simpan JSON utama saja. Jangan menulis ulang TB_GURU/TB_SISWA/TB_JADWAL.
