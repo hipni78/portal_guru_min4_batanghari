@@ -1457,7 +1457,13 @@
         if (!rec || !rec.waktu) return "";
         var w = String(rec.waktu).trim();
         if (!w || w === "-") return "";
-        return " (" + esc(w) + ")";
+        var suffix = " (" + esc(w) + ")";
+        if (rec.susulan === true) {
+          var inputStamp = String(rec.inputAtDate || "") + (rec.inputAtTime ? (" " + String(rec.inputAtTime)) : "");
+          suffix += ' <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[9px] font-black">SUSULAN' +
+            (inputStamp.trim() ? " • " + esc(inputStamp) : "") + '</span>';
+        }
+        return suffix;
       }
 
       function openPengingatWaktuSubModal() {
@@ -12924,6 +12930,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           ? String(customMateri).trim()
           : ((uiState.presensiMateriDraft[key] || "").trim() || "-");
 
+        var tanggalInput = getTodayISO();
+        var isPresensiSusulan = String(tglIso) < String(tanggalInput);
         state.absensiGuruPertemuan[key] = {
           jadwalId: j.id,
           tanggal: tglIso,
@@ -12935,7 +12943,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           nip: ptk.nip,
           mapel: j.mapel,
           kelas: j.kelas,
-          jamStr: j.jamStr
+          jamStr: j.jamStr,
+          susulan: isPresensiSusulan,
+          inputAtDate: tanggalInput,
+          inputAtTime: waktuNow,
+          inputBy: ptk.id
         };
 
         var autoSiswaCount = 0;
@@ -13679,6 +13691,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 '<p class="text-sm font-black text-sky-950">' + doneCnt + ' / ' + filtered.length + '</p>' +
               '</div>' +
             '</div>' +
+            (tgl < getTodayISO()
+              ? '<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-900">⚠️ Tanggal KBM lampau: input yang dibuat hari ini akan ditandai PRESENSI SUSULAN. Tanggal KBM asli tetap dipertahankan.</div>'
+              : '') +
             '<div class="grid grid-cols-1 ' + (allMode ? "sm:grid-cols-3" : "sm:grid-cols-2") + ' gap-2.5 bg-slate-50/90 p-3 rounded-2xl border border-slate-200/90">' +
               '<div>' +
                 '<label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Tanggal Pertemuan</label>' +
