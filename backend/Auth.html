@@ -199,7 +199,7 @@
     try{history.replaceState(null,document.title,window.location.pathname+window.location.search);}catch(clearErr){}
     if(!request||request.type!=="PORTAL_AUTH_ADMIN_REQUEST")return;
     var requestId=String(request.requestId||""),action=String(request.action||""),payload=request.payload||{};
-    if(!requestId||!/^auth_admin_(list|create|reset|toggle)$/.test(action))return;
+    if(!requestId||!/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action))return;
     run(action,payload,function(result){
       window.top.postMessage({type:"PORTAL_AUTH_ADMIN_RESULT",requestId:requestId,result:result||{ok:false,error:"Respons server kosong."}},"*");
     });
@@ -211,7 +211,7 @@
       if(e.source!==parent&&e.source!==window.top)return;
       var request=e.data;
       var requestId=String(request.requestId||""),action=String(request.action||""),payload=request.payload||{};
-      if(!requestId||!/^auth_admin_(list|create|reset|toggle)$/.test(action))return;
+      if(!requestId||!/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action))return;
       run(action,payload,function(result){
         window.top.postMessage({type:"PORTAL_AUTH_ADMIN_RESULT",requestId:requestId,result:result||{ok:false,error:"Respons server kosong."}},"*");
       });
