@@ -178,6 +178,11 @@ function doPost(e) {
       return jsonResponse_(appendPortalEvent_(payload));
     }
 
+    // Sinkronisasi terbatas dari akun guru: tidak pernah menerima fullState/master.
+    if (action === "teacher_data_sync") {
+      return jsonResponse_(saveTeacherDataPatch_(payload));
+    }
+
     if (action === "delete_announcement") {
       return jsonResponse_(deleteAnnouncementsServer_(payload.ids || []));
     }
@@ -475,6 +480,157 @@ function readPortalEvents_(params) {
   }
   if (out.length > limit) out = out.slice(out.length - limit);
   return { ok: true, events: out, count: out.length, warning: "Actor pada event belum diverifikasi server; endpoint ini masih tahap pengujian." };
+}
+
+
+/**
+ * Menyimpan perubahan operasional guru secara parsial.
+ * Identitas pemilik selalu diambil dari sesi server, bukan dari payload klien.
+ * Tidak memanggil syncStructuredTables_ dan tidak menerima data master/jadwal.
+ */
+function saveTeacherDataPatch_(payload) {
+  var session = requirePortalSession_(payload && payload.token);
+  if (!session) return { ok:false, error:"Sesi tidak valid/kedaluwarsa. Silakan login kembali." };
+  var account = session.account || {};
+  if (String(account.role || "") !== "guru") {
+    return { ok:false, error:"Sinkronisasi data operasional ini hanya untuk akun guru." };
+  }
+  var ptkId = String(account.ptkId || "").trim();
+  var patch = payload && payload.data;
+  if (!ptkId || !patch || typeof patch !== "object" || Array.isArray(patch)) {
+    return { ok:false, error:"Identitas atau data perubahan tidak valid." };
+  }
+  var raw = JSON.stringify(patch);
+  if (raw.length > 60000) return { ok:false, error:"Data perubahan terlalu besar (maksimal 60 KB)." };
+  var allowed = ["absensiGuruPertemuan","absensiSiswaSesi","absensiSiswa","jurnalKbc","nilaiRdm","rdmMateri","rdmKatrol"];
+  Object.keys(patch).forEach(function(k) {
+    if (allowed.indexOf(k) === -1) throw new Error("Bagian data tidak diizinkan: " + k);
+  });
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var st = readFullPortalState_() || {};
+    var guru = (Array.isArray(st.guruList) ? st.guruList : []).filter(function(g) {
+      return g && String(g.id || "").trim() === ptkId;
+    })[0];
+    if (!guru) return { ok:false, error:"Data guru pemilik sesi tidak ditemukan." };
+    var schedules = Array.isArray(st.jadwalList) ? st.jadwalList : [];
+    function assigned(kelas, mapel) {
+      kelas = String(kelas || "").trim();
+      mapel = String(mapel || "").trim().toLowerCase();
+      if (guru.waliKelas && String(guru.waliKelas).trim() === kelas) return true;
+      return schedules.some(function(j) {
+        return j && String(j.pengampuId || "") === ptkId &&
+          String(j.kelas || "").trim() === kelas &&
+          (!mapel || String(j.mapel || "").trim().toLowerCase() === mapel);
+      });
+    }
+    function studentInClass(studentId, kelas) {
+      return (Array.isArray(st.siswaList) ? st.siswaList : []).some(function(s) {
+        return s && String(s.id || "") === String(studentId) && String(s.kelas || "").trim() === String(kelas || "").trim();
+      });
+    }
+    var saved = {};
+    if (patch.absensiGuruPertemuan && typeof patch.absensiGuruPertemuan === "object") {
+      if (!st.absensiGuruPertemuan || typeof st.absensiGuruPertemuan !== "object") st.absensiGuruPertemuan = {};
+      Object.keys(patch.absensiGuruPertemuan).forEach(function(key) {
+        var rec = patch.absensiGuruPertemuan[key];
+        if (!rec || String(rec.pengampuId || "") !== ptkId ||
+            !assigned(rec.kelas, rec.mapel) ||
+            !schedules.some(function(j){return j && String(j.id)===String(rec.jadwalId) && String(j.kelas)===String(rec.kelas) && String(j.mapel)===String(rec.mapel);})) {
+          throw new Error("Presensi guru ditolak: jadwal atau pemilik tidak cocok.");
+        }
+        st.absensiGuruPertemuan[key] = rec;
+      });
+      saved.absensiGuruPertemuan = Object.keys(patch.absensiGuruPertemuan).length;
+    }
+    if (patch.absensiSiswaSesi && typeof patch.absensiSiswaSesi === "object") {
+      if (!st.absensiSiswaSesi || typeof st.absensiSiswaSesi !== "object") st.absensiSiswaSesi = {};
+      Object.keys(patch.absensiSiswaSesi).forEach(function(key) {
+        var rec = patch.absensiSiswaSesi[key], records = rec && rec.records;
+        if (!rec || String(rec.guruId || "") !== ptkId || !assigned(rec.kelas, rec.mapel) ||
+            !records || typeof records !== "object" || Array.isArray(records)) {
+          throw new Error("Presensi siswa sesi ditolak: pemilik/kelas tidak cocok.");
+        }
+        Object.keys(records).forEach(function(sid) {
+          if (!studentInClass(sid, rec.kelas) || ["H","S","I","A","T"].indexOf(String(records[sid])) === -1) {
+            throw new Error("Presensi siswa ditolak: siswa/status tidak valid.");
+          }
+        });
+        st.absensiSiswaSesi[key] = rec;
+      });
+      saved.absensiSiswaSesi = Object.keys(patch.absensiSiswaSesi).length;
+    }
+    if (patch.absensiSiswa && typeof patch.absensiSiswa === "object") {
+      if (!st.absensiSiswa || typeof st.absensiSiswa !== "object") st.absensiSiswa = {};
+      Object.keys(patch.absensiSiswa).forEach(function(tanggal) {
+        var dayPatch = patch.absensiSiswa[tanggal];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal) || !dayPatch || typeof dayPatch !== "object" || Array.isArray(dayPatch)) {
+          throw new Error("Tanggal/rekaman presensi siswa tidak valid.");
+        }
+        if (!st.absensiSiswa[tanggal]) st.absensiSiswa[tanggal] = {};
+        Object.keys(dayPatch).forEach(function(sid) {
+          var student = (st.siswaList || []).filter(function(s){return s && String(s.id)===String(sid);})[0];
+          if (!student || !assigned(student.kelas, "") || ["H","S","I","A","T"].indexOf(String(dayPatch[sid])) === -1) {
+            throw new Error("Presensi siswa ditolak: siswa di luar kelas binaan atau status tidak valid.");
+          }
+          st.absensiSiswa[tanggal][sid] = dayPatch[sid];
+        });
+      });
+      saved.absensiSiswa = Object.keys(patch.absensiSiswa).length;
+    }
+    if (patch.jurnalKbc !== undefined) {
+      if (!Array.isArray(st.jurnalKbc)) st.jurnalKbc = [];
+      if (!Array.isArray(patch.jurnalKbc)) throw new Error("Format jurnal KBC tidak valid.");
+      patch.jurnalKbc.forEach(function(rec) {
+        if (!rec || String(rec.guruId || "") !== ptkId || !assigned(rec.kelas, rec.mapel) || !rec.id) {
+          throw new Error("Jurnal KBC ditolak: pemilik/kelas/mapel tidak cocok.");
+        }
+        var ix = st.jurnalKbc.findIndex(function(old){return old && String(old.id)===String(rec.id);});
+        if (ix >= 0) {
+          if (String(st.jurnalKbc[ix].guruId || "") !== ptkId) throw new Error("Jurnal milik pengguna lain tidak boleh diubah.");
+          st.jurnalKbc[ix] = rec;
+        } else st.jurnalKbc.push(rec);
+      });
+      saved.jurnalKbc = patch.jurnalKbc.length;
+    }
+    // Nilai RDM disimpan per siswa/mapel; hanya kolom nilai numerik 0-100 yang diterima.
+    if (patch.nilaiRdm && typeof patch.nilaiRdm === "object") {
+      if (!st.nilaiRdm || typeof st.nilaiRdm !== "object") st.nilaiRdm = {};
+      Object.keys(patch.nilaiRdm).forEach(function(key) {
+        var rec = patch.nilaiRdm[key];
+        if (!rec || typeof rec !== "object" || Array.isArray(rec)) throw new Error("Format nilai RDM tidak valid.");
+        var student = (st.siswaList || []).filter(function(s){return s && key.endsWith("_" + String(s.id));})[0];
+        if (!student) throw new Error("Siswa untuk nilai RDM tidak ditemukan.");
+        var prefix = key.slice(0, key.length - String(student.id).length - 1);
+        var cut = prefix.indexOf("_");
+        var kelas = cut > 0 ? prefix.slice(0, cut) : "";
+        var mapel = cut > 0 ? prefix.slice(cut + 1) : "";
+        if (String(student.kelas) !== kelas || !assigned(kelas, mapel)) throw new Error("Nilai RDM ditolak: kelas/mapel bukan penugasan akun ini.");
+        var clean = {};
+        Object.keys(rec).forEach(function(field) {
+          if (!/^(sum\d{1,2}|sas|sat|formatif\d*|rapor)$/i.test(field)) return;
+          var val = rec[field];
+          if (val === "" || val === null || val === undefined) clean[field] = "";
+          else if (isFinite(Number(val)) && Number(val) >= 0 && Number(val) <= 100) clean[field] = Number(val);
+          else throw new Error("Nilai RDM harus berada pada rentang 0-100.");
+        });
+        st.nilaiRdm[key] = Object.assign({}, st.nilaiRdm[key] || {}, clean);
+      });
+      saved.nilaiRdm = Object.keys(patch.nilaiRdm).length;
+    }
+    // Lingkup materi/katrol belum diterima sebelum struktur datanya tervalidasi.
+    if (patch.rdmMateri !== undefined || patch.rdmKatrol !== undefined) {
+      return { ok:false, error:"Sinkronisasi lingkup materi/katrol RDM belum diaktifkan; data lokal tetap aman." };
+    }
+    st.teacherDataUpdatedAt = Date.now();
+    // Simpan JSON utama saja. Jangan menulis ulang TB_GURU/TB_SISWA/TB_JADWAL.
+    writeChunksToSheet_(getOrCreateSheet_(getTargetSpreadsheet_(), SHEET_STATE), JSON.stringify(st));
+    return { ok:true, action:"teacher_data_sync", saved:saved, savedAt:new Date().toISOString(), owner:ptkId };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function writeChunksToSheet_(sh, jsonStr) {
