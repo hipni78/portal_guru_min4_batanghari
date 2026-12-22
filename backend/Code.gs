@@ -54,6 +54,15 @@ function doGet(e) {
       var menuResult; try{menuResult=JSON.parse(menuCached);}catch(menuParseErr){menuResult={ok:false,error:"Respons menu tidak dapat dibaca."};}
       return jsonpResponse_({ok:true,pending:false,result:menuResult},params.callback);
     }
+    if (action === "auth_password_result") {
+      var pwdKey=String(params.key||"");
+      if(!/^pwd_[0-9a-f]{48}$/.test(pwdKey))return jsonpResponse_({ok:false,pending:false,error:"Kunci tidak valid."},params.callback);
+      var pwdCache=CacheService.getScriptCache(), cachedPwd=pwdCache.get("PORTAL_PASSWORD_RESULT_"+pwdKey);
+      if(!cachedPwd)return jsonpResponse_({ok:false,pending:true},params.callback);
+      pwdCache.remove("PORTAL_PASSWORD_RESULT_"+pwdKey);
+      var pwdResult;try{pwdResult=JSON.parse(cachedPwd);}catch(ignore){pwdResult={ok:false,error:"Respons tidak dapat dibaca."};}
+      return jsonpResponse_({ok:true,pending:false,result:pwdResult},params.callback);
+    }
     if (action === "auth_admin_result") {
       var resultKey = String(params.key || "");
       if (!/^[A-Za-z0-9_-]{24,80}$/.test(resultKey)) {
@@ -160,6 +169,19 @@ function doPost(e) {
     }
     var action = String(payload.action || "push_state").trim();
 
+    // Perubahan sandi mandiri: token dan sandi hanya di badan POST, cache hanya hasil.
+    if(action==="auth_change_password"&&payload.bridgeRequestId){
+      var pwdBridgeId=String(payload.bridgeRequestId);
+      if(!/^pwd_[0-9a-f]{48}$/.test(pwdBridgeId))return jsonResponse_({ok:false,error:"ID permintaan tidak valid."});
+      var pwdBridgeResult;
+      try{pwdBridgeResult=handlePortalAuthAction_(action,payload);}
+      catch(ignore){pwdBridgeResult={ok:false,error:"Perubahan sandi tidak dapat diproses. Periksa hasil sebelum mengulang."};}
+      var safePwdResult=pwdBridgeResult&&pwdBridgeResult.ok
+        ?{ok:true,message:String(pwdBridgeResult.message||"Kata sandi berhasil diperbarui.")}
+        :{ok:false,error:String(pwdBridgeResult&&pwdBridgeResult.error||"Perubahan gagal.")};
+      CacheService.getScriptCache().put("PORTAL_PASSWORD_RESULT_"+pwdBridgeId,JSON.stringify(safePwdResult),120);
+      return jsonResponse_({ok:true,queued:true});
+    }
     // PORTAL_AUTH_ADMIN_BRIDGE — jembatan POST + JSONP untuk UI lintas-origin.
     // Kunci hasil acak hanya dipakai sekali; token dan payload tetap di badan POST.
     if (/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action) && payload.bridgeRequestId) {
@@ -1450,11 +1472,32 @@ function revokePortalSession_(hash) {
 }
 function changePortalPassword_(session,p) {
   var old=String(p.oldPassword||""), next=String(p.newPassword||"");
-  if(!authPasswordValid_(next))return {ok:false,error:"Kata sandi baru minimal 6 karakter dan maksimal 128 karakter."};
-  var a=session.account;
-  if(authPbkdf2_(old,a.salt)!==a.hash)return {ok:false,error:"Kata sandi lama tidak cocok."};
-  var sh=authAccountSheet_();authSetPassword_(sh.getRange(a.row,1,1,11),next,false);
-  return {ok:true,message:"Kata sandi berhasil diperbarui."};
+  if(!authPasswordValid_(old)||!authPasswordValid_(next))return {ok:false,error:"Kata sandi harus 6–128 karakter."};
+  if(old===next)return {ok:false,error:"Kata sandi baru harus berbeda dari kata sandi lama."};
+  var lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try{
+    // Periksa ulang sesi di dalam lock, sehingga sandi lama yang baru diubah tidak bisa dipakai lagi.
+    var live=requirePortalSession_(p.token);
+    if(!live||!session||live.account.ptkId!==session.account.ptkId)return {ok:false,error:"Sesi tidak valid. Silakan login kembali."};
+    var a=live.account, now=Date.now(), sh=authAccountSheet_();
+    if(a.lockUntil>now)return {ok:false,error:"Akun terkunci sementara. Coba kembali setelah 15 menit."};
+    if(authPbkdf2_(old,a.salt)!==a.hash){
+      var failures=a.failures+1, until=failures>=AUTH_MAX_FAILURES?now+AUTH_LOCK_MINUTES*60000:0;
+      sh.getRange(a.row,10,1,2).setValues([[failures,until]]);
+      return {ok:false,error:until?"Terlalu banyak percobaan. Akun dikunci 15 menit.":"Kata sandi lama tidak cocok."};
+    }
+    authSetPassword_(sh.getRange(a.row,1,1,11),next,false);
+    // Pertahankan sesi ini (termasuk alur wajib ganti sandi), akhiri sesi lain.
+    try{
+      var ss=authSessionSheet_(), n=ss.getLastRow();
+      if(n>=2){
+        var rows=ss.getRange(2,1,n-1,7).getValues();
+        for(var i=0;i<rows.length;i++)if(String(rows[i][1])===a.ptkId&&String(rows[i][0])!==live.tokenHash&&!rows[i][5])ss.getRange(i+2,6).setValue(new Date(now));
+      }
+    }catch(ignore){return {ok:true,message:"Kata sandi berhasil diperbarui; sesi perangkat lain belum dapat diakhiri."};}
+    return {ok:true,message:"Kata sandi berhasil diperbarui."};
+  }finally{lock.releaseLock();}
 }
 
 var SHEET_LOGIN_HISTORY = "TB_LOGIN_HISTORY";

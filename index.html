@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.75-DEV • Pengujian)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.76-DEV • Pengujian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -299,7 +299,7 @@
           <div class="text-[11px] sm:text-base lg:text-lg font-extrabold tracking-[0.08em] uppercase text-amber-300 leading-snug">Kementerian Agama Kabupaten<br class="hidden sm:block" /> Batang Hari</div>
           <h1 class="mt-1 text-[clamp(1.55rem,5.6vw,3.5rem)] font-black tracking-tight leading-[1.05] text-white">MIN 4 BATANG HARI</h1>
           <p class="mt-2 text-sm sm:text-xl lg:text-2xl font-light leading-snug text-emerald-100/90">Sistem Pembagian Tugas GTK, Ekuivalensi TPG &amp; Jadwal Pelajaran Full Day</p>
-          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.75-DEV</div>
+          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.76-DEV</div>
           <a id="portalAppSettingsLink" href="min4portal://app-settings" hidden class="ml-1 text-[10px] font-semibold text-amber-200 underline">⚙ Pengaturan aplikasi</a>
         </div>
       </div>
@@ -356,6 +356,7 @@
           </div>
           <p id="profileNipMapelText" class="text-xs font-semibold text-slate-600 truncate">NIP. 197803082007101001 • Fiqih, Bahasa Arab</p>
           <button type="button" id="profileEmailBtn" class="hidden mt-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-900">✉️ Email Guru</button>
+          <button type="button" id="profilePasswordBtn" class="hidden mt-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-900">🔒 Ubah Kata Sandi</button>
           <p id="profileKamadText" class="text-[11px] font-bold text-emerald-800 truncate">Kepala Madrasah: RAMLINA, S.Pd.I (NIP. 197002051999032005)</p>
         </div>
       </div>
@@ -13402,12 +13403,78 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       }
 
 
+
+      // Ubah sandi mandiri: semua peran, hanya sesi autentikasi yang sedang aktif.
+      function profilePasswordAllowed_(){
+        var a=window.__portalAuthAccount,t="";
+        try{t=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(ignore){}
+        return !!(t&&a&&a.active&&!a.mustChangePassword&&a.ptkId&&["guru","tendik","wakakur","kepala"].indexOf(String(a.role))!==-1);
+      }
+      function clearProfilePasswordPanel_(){
+        var panel=document.getElementById("profilePasswordPanel");
+        if(!panel)return;
+        panel.querySelectorAll('input[type="password"]').forEach(function(input){input.value="";});
+        panel.remove();
+      }
+      function syncProfilePasswordAccess_(){
+        var btn=document.getElementById("profilePasswordBtn");
+        if(btn)btn.classList.toggle("hidden",!profilePasswordAllowed_());
+        if(document.getElementById("profilePasswordPanel"))closeSubModal();
+      }
+      function openProfilePassword_(){
+        if(!profilePasswordAllowed_()||typeof window.portalOwnPasswordChangeCall!=="function"){showToast("Silakan login kembali untuk mengubah kata sandi.","warn");return;}
+        var id=String(window.__portalAuthAccount.ptkId), token="";
+        try{token=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(ignore){}
+        if(!token||id!==String(state.activePtkId)){showToast("Sesi akun tidak cocok. Silakan login kembali.","warn");return;}
+        openSubModal("Ubah Kata Sandi","Keamanan Akun • "+id,
+          '<div id="profilePasswordPanel" class="space-y-3"><form id="profilePasswordForm" class="space-y-3">'+
+          '<label class="block text-sm font-bold text-slate-700">Kata sandi lama<input type="password" id="profileOldPassword" autocomplete="current-password" required minlength="6" maxlength="128" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"></label>'+
+          '<label class="block text-sm font-bold text-slate-700">Kata sandi baru<input type="password" id="profileNewPassword" autocomplete="new-password" required minlength="6" maxlength="128" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"></label>'+
+          '<label class="block text-sm font-bold text-slate-700">Konfirmasi kata sandi baru<input type="password" id="profileConfirmPassword" autocomplete="new-password" required minlength="6" maxlength="128" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"></label>'+
+          '<p class="text-xs text-slate-600">Gunakan kata sandi unik, 6–128 karakter. Setelah berhasil, sesi di perangkat lain akan diakhiri.</p>'+
+          '<p id="profilePasswordStatus" role="status" aria-live="polite" class="text-sm break-words"></p>'+
+          '<button id="profilePasswordSave" type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-3 disabled:opacity-50">Simpan Kata Sandi</button></form></div>');
+        var panel=document.getElementById("profilePasswordPanel"),form=document.getElementById("profilePasswordForm"),old=document.getElementById("profileOldPassword"),next=document.getElementById("profileNewPassword"),confirmField=document.getElementById("profileConfirmPassword"),status=document.getElementById("profilePasswordStatus"),save=document.getElementById("profilePasswordSave"),busy=false;
+        function current_(){
+          try{return panel.isConnected&&!document.getElementById("subModalBackdrop").classList.contains("hidden")&&profilePasswordAllowed_()&&String(window.__portalAuthAccount.ptkId)===id&&String(state.activePtkId)===id&&sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")===token;}catch(ignore){return false;}
+        }
+        function report_(msg,ok){status.textContent=msg;status.className="text-sm break-words "+(ok?"text-emerald-800":"text-rose-700");}
+        form.addEventListener("submit",function(ev){
+          ev.preventDefault();ev.stopPropagation();
+          if(busy||!current_())return;
+          if(old.value.length<6||old.value.length>128||next.value.length<6||next.value.length>128){report_("Kata sandi harus 6–128 karakter.",false);return;}
+          if(next.value!==confirmField.value){report_("Konfirmasi kata sandi baru tidak sama.",false);return;}
+          if(next.value===old.value){report_("Kata sandi baru harus berbeda dari kata sandi lama.",false);return;}
+          busy=true;save.disabled=true;
+          var oldValue=old.value,newValue=next.value;
+          old.value="";next.value="";confirmField.value="";
+          old.disabled=next.disabled=confirmField.disabled=true;
+          report_("Memverifikasi kata sandi...",true);
+          window.portalOwnPasswordChangeCall(oldValue,newValue,token,function(res){
+            if(!current_())return;
+            busy=false;
+            if(res&&res.ok){
+              report_(String(res.message||"Kata sandi berhasil diperbarui."),true);
+              save.textContent="Kata sandi berhasil diubah";save.disabled=true;
+              showToast("Kata sandi berhasil diperbarui.","success");
+            }else{
+              old.disabled=next.disabled=confirmField.disabled=false;save.disabled=false;
+              report_(String(res&&res.error||"Perubahan kata sandi gagal."),false);
+              old.focus();
+            }
+          });
+          oldValue="";newValue="";
+        });
+      }
+      document.getElementById("profilePasswordBtn").addEventListener("click",openProfilePassword_);
+
       // EMAIL PROFIL GURU — tidak menggunakan form perubahan data master.
       function profileEmailAllowed_(){
         var a=window.__portalAuthAccount;
         return !!(a&&a.ptkId&&a.active&&!a.mustChangePassword&&["guru","wakakur","kepala"].indexOf(String(a.role))!==-1);
       }
       function syncProfileEmailAccess_(){
+        syncProfilePasswordAccess_();
         if(min4DriveIsAndroid_())min4NativeSyncSession_();
         var btn=document.getElementById("profileEmailBtn");
         if(btn)btn.classList.toggle("hidden",!profileEmailAllowed_());
@@ -13499,6 +13566,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       }
 
       function closeSubModal() {
+        clearProfilePasswordPanel_();
         var bd = document.getElementById("subModalBackdrop");
         if (bd) {
           bd.classList.add("hidden");
@@ -22876,6 +22944,44 @@ function openF4Preview(reportType) {
           timeoutTimer=setTimeout(function(){finish({ok:false,error:"Permintaan melewati batas 30 detik. Periksa koneksi dan log Apps Script."});},30000);
           try{postForm.submit();pollTimer=setTimeout(poll,500);}
           catch(err){finish({ok:false,error:String(err&&err.message||err)});}
+        };
+
+
+        // POST khusus perubahan sandi; hasil hanya status melalui kunci acak sekali pakai.
+        window.portalOwnPasswordChangeCall=function(oldPassword,newPassword,sessionToken,callback){
+          var done=typeof callback==="function"?callback:function(){}, requestId;
+          if(!profilePasswordAllowed_()||!sessionToken||!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(?:\?.*)?$/.test(gasUrl)){
+            done({ok:false,error:"Sesi atau koneksi autentikasi tidak valid."});return;
+          }
+          try{var entropy=new Uint8Array(24);window.crypto.getRandomValues(entropy);requestId="pwd_"+Array.from(entropy,function(v){return v.toString(16).padStart(2,"0");}).join("");}
+          catch(ignore){done({ok:false,error:"Perangkat tidak menyediakan kunci permintaan aman."});return;}
+          var cbName="portalPasswordCb_"+requestId, finished=false, pollTimer=null, timeoutTimer=null, pollScript=null;
+          function cleanup(){
+            if(pollTimer)clearTimeout(pollTimer);if(timeoutTimer)clearTimeout(timeoutTimer);
+            if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);
+            try{delete window[cbName];}catch(ignore){}
+          }
+          function finish(result){if(finished)return;finished=true;cleanup();done(result||{ok:false,error:"Respons server kosong."});}
+          function poll(){
+            if(finished)return;
+            if(pollScript&&pollScript.parentNode)pollScript.parentNode.removeChild(pollScript);
+            pollScript=document.createElement("script");
+            window[cbName]=function(response){
+              if(response&&response.pending){pollTimer=setTimeout(poll,1000);return;}
+              if(response&&response.ok&&response.result){finish(response.result);return;}
+              finish({ok:false,error:"Hasil perubahan sandi tidak dapat diverifikasi. Periksa deployment Apps Script."});
+            };
+            pollScript.onerror=function(){pollTimer=setTimeout(poll,1200);};
+            pollScript.src=gasUrl+(gasUrl.indexOf("?")===-1?"?":"&")+"action=auth_password_result&key="+encodeURIComponent(requestId)+"&callback="+encodeURIComponent(cbName)+"&_="+Date.now();
+            document.head.appendChild(pollScript);
+          }
+          timeoutTimer=setTimeout(function(){finish({ok:false,error:"Hasil belum diterima. Jangan langsung ulangi; coba login dengan sandi baru untuk memastikan, atau periksa deployment Apps Script."});},45000);
+          try{
+            var body="payload="+encodeURIComponent(JSON.stringify({action:"auth_change_password",token:sessionToken,oldPassword:oldPassword,newPassword:newPassword,bridgeRequestId:requestId}));
+            fetch(gasUrl,{method:"POST",mode:"no-cors",redirect:"follow",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body:body}).catch(function(){if(!finished)finish({ok:false,error:"Koneksi terputus. Periksa apakah perubahan sudah berlaku sebelum mencoba ulang."});});
+            body="";oldPassword="";newPassword="";sessionToken="";
+            pollTimer=setTimeout(poll,700);
+          }catch(ignore){finish({ok:false,error:"Permintaan tidak dapat dikirim."});}
         };
 
         window.portalGuruMenuCall = function(operation,data,callback){
