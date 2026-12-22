@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
     private static final String KEY_CACHED_HTML = "cached_server_html";
     private static final String KEY_CACHED_VER = "cached_server_version";
-    private static final String CURRENT_VERSION = "14.9.67-DEV";
+    private static final String CURRENT_VERSION = "14.9.68-DEV";
 
     private PermissionRequest pendingWebPermissionRequest;
 
