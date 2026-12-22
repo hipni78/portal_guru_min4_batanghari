@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
     private static final String KEY_CACHED_HTML = "cached_server_html";
     private static final String KEY_CACHED_VER = "cached_server_version";
-    private static final String CURRENT_VERSION = "14.9.76-DEV";
+    private static final String CURRENT_VERSION = "14.9.77-DEV";
 
     private PermissionRequest pendingWebPermissionRequest;
 
@@ -84,6 +84,7 @@ public class MainActivity extends AppCompatActivity {
         webView.addJavascriptInterface(new NativeBellBridge(this), "AndroidBell");
         // Restrict the new Drive flow to the DEV bundled portal. Existing WebView state stays intact.
         skpDrive = new SkpDriveAndroid(this, webView);
+        new RememberedPortalSession(this, webView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);

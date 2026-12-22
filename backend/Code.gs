@@ -1246,6 +1246,8 @@ var SHEET_AUTH_ACCOUNTS = "TB_AKUN";
 var SHEET_AUTH_SESSIONS = "TB_SESI";
 var AUTH_PASSWORD_ITERATIONS = 12000;
 var AUTH_SESSION_HOURS = 12;
+// Explicit opt-in on personal devices; a first-login password change stays short-lived.
+var AUTH_REMEMBER_HOURS = 7 * 24;
 var AUTH_MAX_FAILURES = 5;
 var AUTH_LOCK_MINUTES = 15;
 
@@ -1274,8 +1276,8 @@ function handlePortalAuthAction_(action, p) {
   if (action === "auth_login_choices") return portalLoginChoices_();
   if (action === "auth_login") return loginPortalAccount_(p);
   var session = requirePortalSession_(p.token);
-  if (!session) return { ok:false, error:"Sesi tidak valid atau sudah kedaluwarsa. Silakan login kembali." };
-  if (action === "auth_me") return { ok:true, account:publicPortalAccount_(session.account), expiresAt:session.expiresAt };
+  if (!session) return { ok:false, errorCode:"SESSION_INVALID", error:"Sesi tidak valid atau sudah kedaluwarsa. Silakan login kembali." };
+  if (action === "auth_me") return { ok:true, account:publicPortalAccount_(session.account), expiresAt:session.expiresAt, rememberDevice:session.rememberDevice };
   if (action === "auth_logout") return revokePortalSession_(session.tokenHash);
   if (action === "auth_change_password") return changePortalPassword_(session, p);
   if (action === "auth_admin_list") return listPortalAccounts_(session);
@@ -1442,11 +1444,12 @@ function loginPortalAccount_(p) {
       return {ok:false,error:until?"Terlalu banyak percobaan. Akun dikunci 15 menit.":"Kata sandi salah."};
     }
     authAccountSheet_().getRange(a.row,10,1,2).setValues([[0,0]]);
-    var token=authNewToken_(), hash=authTokenHash_(token), created=new Date(), expires=new Date(now+AUTH_SESSION_HOURS*3600000);
+    var rememberDevice=p.rememberDevice===true&&!a.mustChange;
+    var token=authNewToken_(), hash=authTokenHash_(token), created=new Date(now), expires=new Date(now+(rememberDevice?AUTH_REMEMBER_HOURS:AUTH_SESSION_HOURS)*3600000);
     authSessionSheet_().appendRow([hash,a.ptkId,a.role,created,expires,"",created]);
     // Catat login berhasil saja; tidak menyimpan sandi atau token.
     appendPortalLoginHistory_(a, created);
-    return {ok:true,token:token,expiresAt:expires.toISOString(),account:publicPortalAccount_(a)};
+    return {ok:true,token:token,expiresAt:expires.toISOString(),rememberDevice:rememberDevice,account:publicPortalAccount_(a)};
   } finally {lock.releaseLock();}
 }
 function requirePortalSession_(token) {
@@ -1459,7 +1462,7 @@ function requirePortalSession_(token) {
       var a=authRows_().filter(function(x){return x.ptkId===String(r[1]);})[0];
       if(!a||!a.active||a.role!==String(r[2]))return null;
       sh.getRange(i+2,7).setValue(new Date());
-      return {tokenHash:hash,account:a,expiresAt:new Date(expiry).toISOString()};
+      return {tokenHash:hash,account:a,expiresAt:new Date(expiry).toISOString(),rememberDevice:!a.mustChange&&expiry-new Date(r[3]).getTime()>AUTH_SESSION_HOURS*3600000};
     }
   }
   return null;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.76-DEV • Pengujian)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.77-DEV • Pengujian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -299,7 +299,7 @@
           <div class="text-[11px] sm:text-base lg:text-lg font-extrabold tracking-[0.08em] uppercase text-amber-300 leading-snug">Kementerian Agama Kabupaten<br class="hidden sm:block" /> Batang Hari</div>
           <h1 class="mt-1 text-[clamp(1.55rem,5.6vw,3.5rem)] font-black tracking-tight leading-[1.05] text-white">MIN 4 BATANG HARI</h1>
           <p class="mt-2 text-sm sm:text-xl lg:text-2xl font-light leading-snug text-emerald-100/90">Sistem Pembagian Tugas GTK, Ekuivalensi TPG &amp; Jadwal Pelajaran Full Day</p>
-          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.76-DEV</div>
+          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.77-DEV</div>
           <a id="portalAppSettingsLink" href="min4portal://app-settings" hidden class="ml-1 text-[10px] font-semibold text-amber-200 underline">⚙ Pengaturan aplikasi</a>
         </div>
       </div>
@@ -22906,6 +22906,47 @@ function openF4Preview(reportType) {
         var token = "";
         try { token = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eStore) {}
         var gasUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
+        // Remembered sessions are APK-only, encrypted by Android Keystore. Web uses sessionStorage.
+        var nativeReady=false, nativeAvailable=false, rememberCancelled=false, authPeer=null, authPeerOrigin="", resumeSent=false;
+        var nativeBridge=window.Min4RememberNative, nativePending=Object.create(null), nativeCounter=0;
+        function nativeSessionCall_(op,record,done){
+          if(!nativeBridge||typeof nativeBridge.postMessage!=="function"){done({ok:false});return;}
+          var id="rem_"+Date.now()+"_"+(++nativeCounter), timer=setTimeout(function(){delete nativePending[id];done({ok:false});},2500);
+          nativePending[id]=function(res){clearTimeout(timer);done(res);};
+          try{nativeBridge.postMessage(JSON.stringify({id:id,op:op,record:record||null}));}
+          catch(ignore){clearTimeout(timer);delete nativePending[id];done({ok:false});}
+        }
+        if(nativeBridge)nativeBridge.onmessage=function(ev){
+          try{var res=JSON.parse(ev.data), cb=nativePending[res.id];if(cb){delete nativePending[res.id];cb(res);}}catch(ignore){}
+        };
+        function trustedAuthPeer_(source,origin){
+          if(!source||!(origin==="https://script.google.com"||/^https:\/\/[^/]+\.googleusercontent\.com$/.test(origin)))return false;
+          try{for(var current=source,i=0;i<8&&current&&current!==window;i++){if(current===frame.contentWindow)return true;var up=current.parent;if(up===current)break;current=up;}}catch(ignore){}
+          return false;
+        }
+        function notifyAuthPeer_(){
+          if(!nativeReady||!authPeer)return;
+          try{
+            authPeer.postMessage({type:"PORTAL_AUTH_DEVICE_CONFIG",available:nativeAvailable},authPeerOrigin);
+            if(token&&!resumeSent){resumeSent=true;authPeer.postMessage({type:"PORTAL_AUTH_RESUME",token:token},authPeerOrigin);}
+          }catch(ignore){}
+        }
+        function clearRememberedPortalSession_(){
+          token="";rememberCancelled=true;
+          try{sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN");}catch(ignore){}
+          if(nativeBridge)nativeSessionCall_("clear",null,function(res){
+            if(!res.ok)showToast("Sesi lokal diakhiri, tetapi penyimpanan sesi perangkat tidak dapat dibersihkan. Periksa koneksi dan keluar kembali bila perlu.","warning");
+          });
+        }
+        window.clearPortalRememberedSession_=clearRememberedPortalSession_;
+        nativeSessionCall_("load",null,function(res){
+          nativeAvailable=res.ok===true&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(gasUrl);
+          nativeReady=true;
+          var rec=res.record;
+          if(!rememberCancelled&&!token&&nativeAvailable&&rec&&rec.gasUrl===gasUrl&&typeof rec.token==="string"&&rec.expiresAt>Date.now())token=rec.token;
+          if(rec&&rec.gasUrl!==gasUrl)nativeSessionCall_("clear",null,function(){});
+          notifyAuthPeer_();
+        });
         window.__portalAuthAdminPending = {};
         window.portalAuthAdminCall = function(action,payload,callback){
           var done=callback||function(){}, allowed=/^auth_admin_(list|login_history|create|reset|toggle)$/.test(String(action||""));
@@ -23034,7 +23075,7 @@ function openF4Preview(reportType) {
               showToast(String(ev.data.error || "Gagal keluar dari akun."), "error");
               return;
             }
-            try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClearLogout) {}
+            clearRememberedPortalSession_();
             window.__portalAuthAccount = null;
             syncProfileEmailAccess_();
             if (selector) { selector.disabled = false; }
@@ -23042,9 +23083,14 @@ function openF4Preview(reportType) {
             showToast("Berhasil keluar. Silakan masuk dengan akun lain.", "success");
             return;
           }
-          if (!(authOrigin === "https://script.google.com" || authOrigin.endsWith(".googleusercontent.com"))) return;
+          if (!trustedAuthPeer_(ev.source,authOrigin)) return;
+          if(ev.data.type==="PORTAL_AUTH_READY"){
+            if(authPeer!==ev.source){authPeer=ev.source;authPeerOrigin=authOrigin;resumeSent=false;}
+            notifyAuthPeer_();return;
+          }
+          if(ev.data.type==="PORTAL_AUTH_RETRY"){return;}
           if (ev.data.type === "PORTAL_AUTH_INVALID") {
-            try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClear) {}
+            clearRememberedPortalSession_();
             window.__portalAuthAccount = null;
             syncProfileEmailAccess_();
             if (gate) gate.classList.remove("hidden");
@@ -23055,8 +23101,17 @@ function openF4Preview(reportType) {
           var account = ev.data.account || {};
           var newToken = String(ev.data.token || "");
           var ptkId = String(account.ptkId || "").trim();
-          if (!newToken || !ptkId || !["wakakur","kepala","guru","tendik"].includes(String(account.role || ""))) return;
+          if (!newToken || !ptkId || account.mustChangePassword || !["wakakur","kepala","guru","tendik"].includes(String(account.role || ""))) return;
+          token=newToken;rememberCancelled=false;resumeSent=true;
           try { sessionStorage.setItem("MIN4_PORTAL_AUTH_TOKEN", newToken); } catch (eSaveToken) {}
+          if(nativeAvailable){
+            var expiry=Date.parse(ev.data.expiresAt||"");
+            if(ev.data.rememberDevice===true&&Number.isFinite(expiry)&&expiry>Date.now()){
+              nativeSessionCall_("save",{gasUrl:gasUrl,token:newToken,expiresAt:expiry},function(res){
+                if(!res.ok){nativeSessionCall_("clear",null,function(){});showToast("Login berhasil, tetapi sesi perangkat tidak dapat disimpan.","warning");}
+              });
+            }else{nativeSessionCall_("clear",null,function(){});}
+          }
           window.__portalAuthAccount = account;
           syncProfileEmailAccess_();
           state.activePtkId = ptkId;
@@ -23077,11 +23132,9 @@ function openF4Preview(reportType) {
         });
         // Handler logout dipasang melalui delegasi dokumen di bawah agar tetap aktif
         // walaupun kartu profil dirender ulang oleh dashboard.
-        frame.addEventListener("load", function () {
-          if (token) {
-            try { frame.contentWindow.postMessage({type:"PORTAL_AUTH_RESUME",token:token}, "*"); } catch (eResume) {}
-          }
-        });
+        // New Auth.html announces its actual nested frame; reply to that verified origin.
+        // Do not send a remembered bearer token to an arbitrary top-level iframe.
+        frame.addEventListener("load", function () { notifyAuthPeer_(); });
         var authUrl = gasUrl + (gasUrl.indexOf("?") === -1 ? "?" : "&") + "page=auth_ui";
         frame.src = authUrl;
       })();
@@ -23095,6 +23148,7 @@ function openF4Preview(reportType) {
         var currentToken = "";
         try { currentToken = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eReadToken) {}
         if (!currentToken) {
+          if(window.clearPortalRememberedSession_)window.clearPortalRememberedSession_();
           var authGate = document.getElementById("portalAuthGate");
           if (authGate) authGate.classList.remove("hidden");
           showToast("Sesi lokal tidak ditemukan. Silakan masuk kembali.", "warn");
@@ -23102,12 +23156,21 @@ function openF4Preview(reportType) {
         }
         if (!window.confirm("Keluar dari akun ini dan kembali ke halaman login?")) return;
         target.disabled = true;
+        if(window.clearPortalRememberedSession_)window.clearPortalRememberedSession_();
         showToast("Memproses keluar dari akun...", "info");
+        function finishLocalLogout_(serverSent){
+          window.__portalAuthAccount=null;
+          syncProfileEmailAccess_();
+          var gate=document.getElementById("portalAuthGate"), selector=document.getElementById("headerActivePtkSelect");
+          if(selector)selector.disabled=false;
+          if(gate)gate.classList.remove("hidden");
+          target.disabled=false;
+          showToast(serverSent?"Anda telah keluar. Silakan masuk kembali.":"Sesi di perangkat diakhiri; pengakhiran di server belum terkonfirmasi.","warning");
+        }
         var logoutUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         var logoutPayload = {action:"auth_logout", token:currentToken};
         if (!logoutUrl || logoutUrl.indexOf("https://script.google.com/macros/s/") !== 0 || typeof fetch !== "function") {
-          target.disabled = false;
-          showToast("Koneksi logout belum tersedia. Periksa URL Apps Script.", "error");
+          finishLocalLogout_(false);
           return;
         }
         // Kirim langsung ke doPost Apps Script; tidak melewati iframe Auth yang bersarang.
@@ -23118,20 +23181,7 @@ function openF4Preview(reportType) {
           redirect:"follow",
           headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
           body:"payload=" + encodeURIComponent(JSON.stringify(logoutPayload))
-        }).then(function () {
-          try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClearLogout) {}
-          window.__portalAuthAccount = null;
-            syncProfileEmailAccess_();
-          var gate = document.getElementById("portalAuthGate");
-          var selector = document.getElementById("headerActivePtkSelect");
-          if (selector) selector.disabled = false;
-          if (gate) gate.classList.remove("hidden");
-          target.disabled = false;
-          showToast("Permintaan logout telah dikirim. Silakan masuk kembali.", "success");
-        }).catch(function (eLogoutSend) {
-          target.disabled = false;
-          showToast("Pengiriman logout gagal: " + String(eLogoutSend && eLogoutSend.message || eLogoutSend), "error");
-        });
+        }).then(function () {finishLocalLogout_(true);}).catch(function () {finishLocalLogout_(false);});
       }, true);
 
             // Fallback safety check for menu cards & dashboard schedule + auto-sync cloud

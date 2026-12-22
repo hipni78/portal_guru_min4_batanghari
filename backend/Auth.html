@@ -102,7 +102,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
-        <div class="login-options"><input type="checkbox" id="rememberLoginId"><label for="rememberLoginId">Ingat ID PTK di perangkat ini</label></div><button id="loginBtn" type="button">MASUK</button>
+        <div class="login-options"><input type="checkbox" id="rememberLoginId"><label for="rememberLoginId">Ingat ID PTK di perangkat ini</label></div><div class="hidden" id="rememberDeviceWrap"><div class="login-options"><input type="checkbox" id="rememberDevice"><label for="rememberDevice">Tetap masuk di perangkat pribadi (7 hari)</label></div><p class="quick-account-status">Jangan aktifkan pada perangkat bersama. Pilih Keluar untuk mengakhiri sesi.</p></div><button id="loginBtn" type="button">MASUK</button>
         <div id="loginMsg" class="msg"></div>
         <details class="help-link"><summary>Lupa sandi? / Hubungi Administrator</summary><p>Hubungi administrator madrasah untuk meminta bantuan reset kata sandi. Jangan bagikan kata sandi Anda.</p></details><div class="login-foot">Portal Digital MIN 4 Batang Hari</div>
       </section>
@@ -121,7 +121,7 @@
 <script>
 (function(){
   "use strict";
-  var token = "";
+  var token = "", deviceRememberAvailable=false;
   var busy = false;
   var runQueue = [];
   function el(id){return document.getElementById(id);}
@@ -207,15 +207,16 @@
     try{
       google.script.run
         .withSuccessHandler(finish)
-        .withFailureHandler(function(err){finish({ok:false,error:String(err&&err.message||err||"Koneksi server gagal.")});})
+        .withFailureHandler(function(err){finish({ok:false,transportError:true,error:String(err&&err.message||err||"Koneksi server gagal.")});})
         .portalAuthBridge(job.action,job.payload);
     }catch(err){
       finish({ok:false,error:String(err&&err.message||err||"Layanan autentikasi tidak tersedia.")});
     }
   }
-  function publish(account){
+  function publish(account,session){
+    session=session||{};
     // HtmlService dapat menempatkan konten pada iframe bersarang; kirim langsung ke halaman aplikasi teratas.
-    window.top.postMessage({type:"PORTAL_AUTH_RESULT",token:token,account:account},"*");
+    window.top.postMessage({type:"PORTAL_AUTH_RESULT",token:token,account:account,rememberDevice:session.rememberDevice===true,expiresAt:session.expiresAt||""},"*");
     el("loginPassword").value="";
   }
   function afterAuth(res){
@@ -224,11 +225,11 @@
     token=res.token||"";
     if(!token){message("loginMsg","Server tidak mengembalikan token sesi.",false);return;}
     if(res.account&&res.account.mustChangePassword){show("changePanel");return;}
-    publish(res.account);
+    publish(res.account,res);
   }
   el("loginBtn").addEventListener("click",function(){
     message("loginMsg","Memeriksa akun...",true);
-    run("auth_login",{login:el("loginId").value.trim(),password:el("loginPassword").value},afterAuth);
+    run("auth_login",{login:el("loginId").value.trim(),password:el("loginPassword").value,rememberDevice:deviceRememberAvailable&&el("rememberDevice").checked},afterAuth);
   });
   el("loginPassword").addEventListener("keydown",function(e){if(e.key==="Enter")el("loginBtn").click();});
   el("toggleLoginPassword").addEventListener("click",function(){
@@ -246,7 +247,7 @@
       run("auth_me",{token:token},function(me){
         if(!me||!me.ok){message("changeMsg",me&&me.error||"Sesi tidak dapat diverifikasi.",false);return;}
         message("changeMsg","Kata sandi berhasil diperbarui. Membuka portal...",true);
-        publish(me.account);
+        publish(me.account,me);
       });
     });
   });
@@ -297,12 +298,21 @@
       });
       return;
     }
+    if(e.data.type==="PORTAL_AUTH_DEVICE_CONFIG"){
+      deviceRememberAvailable=e.data.available===true;
+      el("rememberDeviceWrap").classList.toggle("hidden",!deviceRememberAvailable);
+      if(!deviceRememberAvailable)el("rememberDevice").checked=false;
+      return;
+    }
     if(e.data.type!=="PORTAL_AUTH_RESUME"||!e.data.token)return;
+    message("loginMsg","Memeriksa sesi perangkat...",true);
     run("auth_me",{token:String(e.data.token)},function(res){
-      if(res&&res.ok){token=String(e.data.token);publish(res.account);}
-      else{parent.postMessage({type:"PORTAL_AUTH_INVALID"},"*");}
+      if(res&&res.ok&&res.account&&!res.account.mustChangePassword){token=String(e.data.token);publish(res.account,res);}
+      else if(res&&res.transportError){message("loginMsg","Koneksi terputus. Buka ulang aplikasi untuk mencoba sesi tersimpan.",false);window.top.postMessage({type:"PORTAL_AUTH_RETRY"},"*");}
+      else{message("loginMsg","Sesi telah berakhir. Silakan masuk kembali.",false);window.top.postMessage({type:"PORTAL_AUTH_INVALID"},"*");}
     });
   });
+  if(!isAdminHashRequest)window.top.postMessage({type:"PORTAL_AUTH_READY"},"*");
 })();
 </script>
 </body>
