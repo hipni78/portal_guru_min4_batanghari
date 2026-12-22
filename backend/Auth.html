@@ -68,7 +68,10 @@
       button{min-height:48px;margin-top:15px}
     }
     @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-  </style>
+  
+    .login-heading{font-size:24px;margin-bottom:8px}.login-options{display:flex;align-items:center;gap:9px;margin-top:16px;font-size:13px;color:#365449}.login-options input{width:18px;height:18px;accent-color:#08734e;flex:none}.login-options label{margin:0;font-weight:500}.help-link{display:block;text-align:center;margin-top:18px;color:#08734e;font-size:13px;font-weight:700}.help-link summary{cursor:pointer}.help-link p{font-weight:400;line-height:1.5}.login-foot{line-height:1.6}
+    @media(max-width:760px){.auth-shell{background:#08734e}.brand-panel{padding:24px 20px 32px;grid-template-columns:72px minmax(0,1fr);gap:14px}.auth-content{border-radius:28px 28px 0 0;padding:24px 22px 26px;background:#fff}.form-intro{margin-bottom:12px}.login-heading{font-size:22px}label{margin-top:12px}input{height:48px}.password-toggle{top:3px}button{min-height:48px;margin-top:16px}.login-foot{margin-top:16px}.help-link{margin-top:12px}}
+</style>
 </head>
 <body>
   <main class="auth-shell">
@@ -82,7 +85,7 @@
     </aside>
     <section class="auth-content">
       <section class="card" id="loginPanel">
-        <p class="form-intro">Masuk menggunakan ID PTK atau username yang telah terdaftar.</p>
+        <h1 class="login-heading">Masuk ke akun Anda</h1><p class="form-intro">Masuk menggunakan ID PTK atau username yang telah terdaftar.</p>
         <label for="loginId">ID PTK / Username</label>
         <input id="loginId" autocomplete="username" placeholder="Contoh: GR-08">
         <label for="loginPassword">Kata sandi</label>
@@ -92,9 +95,9 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
           </button>
         </div>
-        <button id="loginBtn" type="button">MASUK</button>
+        <div class="login-options"><input type="checkbox" id="rememberLoginId"><label for="rememberLoginId">Ingat ID PTK di perangkat ini</label></div><button id="loginBtn" type="button">MASUK</button>
         <div id="loginMsg" class="msg"></div>
-        <div class="login-foot">Portal Digital MIN 4 Batang Hari</div>
+        <details class="help-link"><summary>Lupa sandi? / Hubungi Administrator</summary><p>Hubungi administrator madrasah untuk meminta bantuan reset kata sandi. Jangan bagikan kata sandi Anda.</p></details><div class="login-foot">Portal Digital MIN 4 Batang Hari</div>
       </section>
   <section class="card hidden" id="changePanel">
     <h1>Ganti Kata Sandi</h1>
@@ -115,6 +118,8 @@
   var busy = false;
   var runQueue = [];
   function el(id){return document.getElementById(id);}
+  try{var savedId=localStorage.getItem("min4RememberLoginId");if(savedId){el("loginId").value=savedId;el("rememberLoginId").checked=true;}}catch(ignore){}
+  el("rememberLoginId").addEventListener("change",function(){if(!this.checked){try{localStorage.removeItem("min4RememberLoginId");}catch(ignore){}}});
   function message(id,text,ok){var n=el(id);n.className="msg "+(ok?"ok":"error");n.textContent=text;}
   function show(panel){["loginPanel","changePanel"].forEach(function(id){el(id).classList.toggle("hidden",id!==panel);});}
   function setRunButtonsDisabled_(disabled){
@@ -153,6 +158,7 @@
   }
   function afterAuth(res){
     if(!res||!res.ok){message("loginMsg",res&&res.error||"Login gagal.",false);return;}
+    try{if(el("rememberLoginId").checked)localStorage.setItem("min4RememberLoginId",el("loginId").value.trim());else localStorage.removeItem("min4RememberLoginId");}catch(ignore){}
     token=res.token||"";
     if(!token){message("loginMsg","Server tidak mengembalikan token sesi.",false);return;}
     if(res.account&&res.account.mustChangePassword){show("changePanel");return;}
