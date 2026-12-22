@@ -43,8 +43,8 @@
     .hidden{display:none!important}
     .hint{margin:18px 0 0;padding:12px 14px;border-radius:9px;background:#f4f6f5;color:#718078;font-size:11px;line-height:1.55}
     .login-foot{margin-top:22px;color:#98a49d;text-align:center;font-size:10px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase}
-    #bootstrapPanel h1,#changePanel h1{font-size:27px}
-    #bootstrapPanel .form-intro,#changePanel .form-intro{margin-bottom:20px}
+    #changePanel h1{font-size:27px}
+    #changePanel .form-intro{margin-bottom:20px}
     @media(max-width:760px){
       .auth-shell{height:auto;min-height:100%;grid-template-columns:1fr;grid-template-rows:auto 1fr}
       .brand-panel{min-height:0;padding:30px 24px;display:grid;grid-template-columns:clamp(82px,22vw,112px) minmax(0,1fr);align-items:center;justify-content:stretch;gap:18px;text-align:left}
@@ -93,24 +93,9 @@
           </button>
         </div>
         <button id="loginBtn" type="button">MASUK</button>
-        <button id="showBootstrapBtn" class="secondary" type="button">Inisialisasi dua akun pertama</button>
         <div id="loginMsg" class="msg"></div>
-        <div class="hint">Jika akun belum tersedia, inisialisasi hanya dapat dilakukan menggunakan kunci khusus dari administrator sistem.</div>
         <div class="login-foot">Portal Digital MIN 4 Batang Hari</div>
       </section>
-  <section class="card hidden" id="bootstrapPanel">
-    <h1>Inisialisasi Akun Awal</h1>
-    <p>Langkah ini hanya untuk membuat akun Wakakur (GR-08) dan Kepala Madrasah (KM-01). Kunci bootstrap akan dinonaktifkan oleh server setelah berhasil.</p>
-    <label for="bootstrapKey">Kunci bootstrap satu kali</label><input id="bootstrapKey" type="password" autocomplete="off">
-    <label for="wakaUsername">Username Wakakur (opsional)</label><input id="wakaUsername" placeholder="Default: GR-08">
-    <label for="wakaPassword">Kata sandi awal Wakakur (min. 6 karakter)</label><input id="wakaPassword" type="password" autocomplete="new-password">
-    <label for="headUsername">Username Kepala Madrasah (opsional)</label><input id="headUsername" placeholder="Default: KM-01">
-    <label for="headPassword">Kata sandi awal Kepala (min. 6 karakter)</label><input id="headPassword" type="password" autocomplete="new-password">
-    <button id="bootstrapBtn" type="button">BUAT DUA AKUN AWAL</button>
-    <button id="backLoginBtn" class="secondary" type="button">Kembali ke Login</button>
-    <div id="bootstrapMsg" class="msg"></div>
-  </section>
-
   <section class="card hidden" id="changePanel">
     <h1>Ganti Kata Sandi</h1>
     <p>Akun awal atau akun yang direset wajib mengganti kata sandi sebelum masuk ke portal.</p>
@@ -131,9 +116,9 @@
   var runQueue = [];
   function el(id){return document.getElementById(id);}
   function message(id,text,ok){var n=el(id);n.className="msg "+(ok?"ok":"error");n.textContent=text;}
-  function show(panel){["loginPanel","bootstrapPanel","changePanel"].forEach(function(id){el(id).classList.toggle("hidden",id!==panel);});}
+  function show(panel){["loginPanel","changePanel"].forEach(function(id){el(id).classList.toggle("hidden",id!==panel);});}
   function setRunButtonsDisabled_(disabled){
-    ["loginBtn","bootstrapBtn","changeBtn"].forEach(function(id){if(el(id))el(id).disabled=disabled;});
+    ["loginBtn","changeBtn"].forEach(function(id){if(el(id))el(id).disabled=disabled;});
   }
   function run(action,payload,done){
     runQueue.push({action:action,payload:payload||{},done:typeof done==="function"?done:function(){}});
@@ -183,21 +168,6 @@
     field.type=showing?"text":"password";
     this.setAttribute("aria-label",showing?"Sembunyikan kata sandi":"Tampilkan kata sandi");
     this.setAttribute("title",showing?"Sembunyikan kata sandi":"Tampilkan kata sandi");
-  });
-  el("showBootstrapBtn").addEventListener("click",function(){show("bootstrapPanel");});
-  el("backLoginBtn").addEventListener("click",function(){show("loginPanel");});
-  el("bootstrapBtn").addEventListener("click",function(){
-    var a=[
-      {ptkId:"GR-08",username:el("wakaUsername").value.trim()||"GR-08",password:el("wakaPassword").value},
-      {ptkId:"KM-01",username:el("headUsername").value.trim()||"KM-01",password:el("headPassword").value}
-    ];
-    message("bootstrapMsg","Memproses inisialisasi...",true);
-    run("auth_bootstrap",{bootstrapKey:el("bootstrapKey").value,accounts:a},function(res){
-      if(!res||!res.ok){message("bootstrapMsg",res&&res.error||"Inisialisasi gagal.",false);return;}
-      ["bootstrapKey","wakaPassword","headPassword"].forEach(function(id){el(id).value="";});
-      message("bootstrapMsg",res.message||"Akun awal berhasil dibuat. Silakan login.",true);
-      setTimeout(function(){show("loginPanel");el("loginId").value="GR-08";},1200);
-    });
   });
   el("changeBtn").addEventListener("click",function(){
     var a=el("newPassword").value,b=el("confirmPassword").value;
