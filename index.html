@@ -19202,7 +19202,17 @@ function openF4Preview(reportType) {
 
         var openModalBtn = target.closest("[data-open-modal]");
         if (openModalBtn) {
-          openModal(openModalBtn.getAttribute("data-open-modal"));
+          var requestedModalId = openModalBtn.getAttribute("data-open-modal");
+          if (requestedModalId === "remedialKktp") {
+            try {
+              openModal(requestedModalId);
+            } catch (errRemedialOpen) {
+              console.error("Gagal membuka Remedial & KKTP:", errRemedialOpen);
+              showToast("Remedial & KKTP gagal dibuka: " + String(errRemedialOpen && errRemedialOpen.message || errRemedialOpen), "error");
+            }
+          } else {
+            openModal(requestedModalId);
+          }
           return;
         }
 
