@@ -528,7 +528,7 @@
           <div class="icon-3d-badge bg-gradient-to-br from-blue-500 to-indigo-800 text-white flex items-center justify-center"><span class="text-2xl">📚</span></div>
           <span class="font-extrabold text-slate-800">Perangkat Ajar</span>
         </button>
-        <button type="button" data-open-modal="remedialKktp" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+        <button type="button" data-open-modal="remedialKktp" onclick="event.stopPropagation(); window.openModal && window.openModal(\'remedialKktp\')" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-amber-500 to-orange-800 text-white flex items-center justify-center"><span class="text-2xl">📝</span></div>
           <span class="font-extrabold text-slate-800">Remedial &amp; KKTP</span>
         </button>
