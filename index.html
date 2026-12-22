@@ -354,6 +354,7 @@
             </button>
           </div>
           <p id="profileNipMapelText" class="text-xs font-semibold text-slate-600 truncate">NIP. 197803082007101001 • Fiqih, Bahasa Arab</p>
+          <button type="button" id="profileEmailBtn" class="hidden mt-1 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-900">✉️ Email Guru</button>
           <p id="profileKamadText" class="text-[11px] font-bold text-emerald-800 truncate">Kepala Madrasah: RAMLINA, S.Pd.I (NIP. 197002051999032005)</p>
         </div>
       </div>
@@ -13380,6 +13381,88 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           });
       }
 
+
+      // EMAIL PROFIL GURU — tidak menggunakan form perubahan data master.
+      function profileEmailAllowed_(){
+        var a=window.__portalAuthAccount;
+        return !!(a&&a.ptkId&&a.active&&!a.mustChangePassword&&["guru","wakakur","kepala"].indexOf(String(a.role))!==-1);
+      }
+      function syncProfileEmailAccess_(){
+        var btn=document.getElementById("profileEmailBtn");
+        if(btn)btn.classList.toggle("hidden",!profileEmailAllowed_());
+        // Hapus data email ketika sesi berubah agar tidak tampil pada akun berikutnya.
+        var panel=document.getElementById("profileEmailPanel");
+        if(panel){closeSubModal();panel.remove();}
+      }
+      function openProfileEmail_(){
+        if(!profileEmailAllowed_()||typeof window.portalGuruMenuCall!=="function"){showToast("Silakan login sebagai guru terlebih dahulu.","warn");return;}
+        var account=window.__portalAuthAccount, id=String(account.ptkId), isWakur=account.role==="wakakur";
+        var token="";try{token=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
+        if(!token){showToast("Sesi login tidak ditemukan.","warn");return;}
+        openSubModal("Email Guru","Profil Saya • "+id,
+          '<div id="profileEmailPanel" class="space-y-4">'+
+            '<p class="text-xs text-slate-600">Simpan alamat email pribadi untuk administrasi madrasah. Ini bukan pengganti akun login dan tidak menghubungkan Google Drive secara otomatis.</p>'+
+            '<form id="profileEmailForm" class="space-y-3">'+
+              '<label class="block text-xs font-bold text-slate-700">Alamat Email<input id="profileEmailInput" name="email" type="email" autocomplete="email" required maxlength="254" disabled placeholder="nama@gmail.com" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>'+
+              '<p id="profileEmailStatus" role="status" aria-live="polite" class="text-xs text-slate-600 break-words">Memuat email...</p>'+
+              '<button id="profileEmailSave" type="submit" disabled class="w-full rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white font-extrabold py-2.5 disabled:opacity-50">Simpan Perubahan</button>'+
+              '<button id="profileEmailReload" type="button" class="w-full rounded-xl border border-slate-300 text-slate-700 font-semibold py-2">Muat Ulang Email</button>'+
+            '</form>'+
+            (isWakur?'<div class="border-t border-slate-200 pt-3 space-y-2"><button id="profileEmailDirectoryBtn" type="button" class="w-full rounded-xl border border-emerald-700 text-emerald-800 font-bold py-2.5">Lihat Daftar Email Guru</button><div id="profileEmailDirectory" class="space-y-2 text-xs text-slate-700"></div></div>':'')+
+          '</div>');
+        var panel=document.getElementById("profileEmailPanel"), form=document.getElementById("profileEmailForm"), input=document.getElementById("profileEmailInput"), save=document.getElementById("profileEmailSave"), reload=document.getElementById("profileEmailReload"), status=document.getElementById("profileEmailStatus");
+        function current_(){
+          try{return panel.isConnected&&!document.getElementById("subModalBackdrop").classList.contains("hidden")&&profileEmailAllowed_()&&String(window.__portalAuthAccount.ptkId)===id&&sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")===token;}catch(e){return false;}
+        }
+        function busy_(isBusy){input.disabled=isBusy;save.disabled=isBusy;reload.disabled=isBusy;}
+        function load_(){
+          busy_(true);status.textContent="Memuat email...";
+          window.portalGuruMenuCall("ambilEmailGuru",{},function(res){
+            if(!current_())return;
+            if(!res||!res.ok||String(res.ptkId)!==id){
+              status.textContent=res&&res.error||"Email tidak dapat dimuat. Hubungi admin jika backend belum diperbarui.";
+              input.disabled=true;save.disabled=true;reload.disabled=false;return;
+            }
+            input.value=String(res.email||"");
+            status.textContent=res.email?"Alamat email tersimpan.":"Belum ada email tersimpan.";
+            busy_(false);
+          });
+        }
+        reload.addEventListener("click",load_);
+        form.addEventListener("submit",function(ev){
+          ev.preventDefault();if(!current_()||save.disabled||!form.reportValidity())return;
+          var email=input.value.trim();busy_(true);status.textContent="Menyimpan email...";
+          window.portalGuruMenuCall("simpanEmailGuru",{email:email},function(res){
+            if(!current_())return;busy_(false);
+            if(!res||!res.ok||!res.saved||String(res.ptkId)!==id){status.textContent=res&&res.error||"Penyimpanan belum terkonfirmasi. Coba muat ulang.";return;}
+            input.value=String(res.email||"");status.textContent="Email berhasil disimpan.";showToast("Email berhasil disimpan.","success");
+            var directory=document.getElementById("profileEmailDirectory");
+            if(directory)directory.textContent="";
+          });
+        });
+        if(isWakur){
+          var dirBtn=document.getElementById("profileEmailDirectoryBtn"), dir=document.getElementById("profileEmailDirectory");
+          dirBtn.addEventListener("click",function(){
+            if(!current_())return;
+            dirBtn.disabled=true;dir.textContent="Memuat daftar...";
+            window.portalGuruMenuCall("daftarEmailGuru",{},function(res){
+              if(!current_())return;dirBtn.disabled=false;
+              if(!res||!res.ok||!Array.isArray(res.records)){dir.textContent=res&&res.error||"Daftar tidak dapat dimuat.";return;}
+              dir.textContent="";
+              if(!res.records.length){dir.textContent="Belum ada data guru.";return;}
+              res.records.forEach(function(r){
+                var item=document.createElement("div");item.className="rounded-xl border border-slate-200 bg-slate-50 p-3 break-words";
+                var name=document.createElement("p");name.className="font-bold";name.textContent=String(r.nama||r.ptkId||"")+" ("+String(r.ptkId||"")+")";
+                var value=document.createElement("p");value.textContent=String(r.email||"Belum diisi");
+                item.appendChild(name);item.appendChild(value);dir.appendChild(item);
+              });
+            });
+          });
+        }
+        load_();
+      }
+      document.getElementById("profileEmailBtn").addEventListener("click",openProfileEmail_);
+
       function openSubModal(title, subtitle, htmlContent) {
         var bd = document.getElementById("subModalBackdrop");
         var tEl = document.getElementById("subModalTitle");
@@ -17257,7 +17340,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           '<button type="submit" data-action="save-profil-guru" class="w-full py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">Simpan Profil Guru & Sinkronkan</button>' +
         '</form>';
 
+        if(!isNew && profileEmailAllowed_() && String(window.__portalAuthAccount.ptkId)===String(g.id)) html += '<button type="button" id="profileEmailFromProfile" class="mt-3 w-full rounded-xl border border-emerald-700 text-emerald-800 font-bold py-2.5">✉️ Kelola Email Saya</button>';
         openSubModal(isNew ? "Tambah Profil Guru Baru" : "Profil Guru: " + g.nama, "Kepegawaian EMIS GTK & Perhitungan JTM", html);
+        var emailBtn=document.getElementById("profileEmailFromProfile");if(emailBtn)emailBtn.addEventListener("click",openProfileEmail_);
       }
 
       function openProfilTendikModal(tendikId) {
@@ -22537,9 +22622,14 @@ function openF4Preview(reportType) {
         };
 
         window.portalGuruMenuCall = function(operation,data,callback){
-          var done=callback||function(){}, allowed=["simpanPerangkatAjar","ambilPerangkatAjar","simpanRemedial","ambilRemedial","simpanBukuKasus","ambilBukuKasus","simpanSkpBukti","ambilSkpBukti"];
+          var done=callback||function(){}, allowed=["simpanPerangkatAjar","ambilPerangkatAjar","simpanRemedial","ambilRemedial","simpanBukuKasus","ambilBukuKasus","simpanSkpBukti","ambilSkpBukti","ambilEmailGuru","simpanEmailGuru","daftarEmailGuru"];
           if(allowed.indexOf(String(operation||""))===-1){done({ok:false,error:"Operasi menu tidak diizinkan."});return;}
           var requestId="gmenu_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+          // Email memakai kunci hasil acak kriptografis; jalur SKP lama tetap utuh.
+          if(["ambilEmailGuru","simpanEmailGuru","daftarEmailGuru"].indexOf(operation)!==-1){
+            try{var entropy=new Uint8Array(24);window.crypto.getRandomValues(entropy);requestId="gmenu_email_"+Array.from(entropy,function(v){return v.toString(16).padStart(2,"0");}).join("");}
+            catch(e){done({ok:false,error:"Perangkat tidak menyediakan keamanan permintaan email."});return;}
+          }
           var callbackName="portalGuruMenuCb_"+requestId.replace(/[^A-Za-z0-9_$]/g,"");
           var sessionToken="";try{sessionToken=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
           if(!sessionToken){done({ok:false,error:"Sesi login tidak ditemukan. Silakan login kembali."});return;}
@@ -22583,6 +22673,7 @@ function openF4Preview(reportType) {
             }
             try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClearLogout) {}
             window.__portalAuthAccount = null;
+            syncProfileEmailAccess_();
             if (selector) { selector.disabled = false; }
             if (gate) gate.classList.remove("hidden");
             showToast("Berhasil keluar. Silakan masuk dengan akun lain.", "success");
@@ -22591,6 +22682,8 @@ function openF4Preview(reportType) {
           if (!(authOrigin === "https://script.google.com" || authOrigin.endsWith(".googleusercontent.com"))) return;
           if (ev.data.type === "PORTAL_AUTH_INVALID") {
             try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClear) {}
+            window.__portalAuthAccount = null;
+            syncProfileEmailAccess_();
             if (gate) gate.classList.remove("hidden");
             if (selector) selector.disabled = false;
             return;
@@ -22602,6 +22695,7 @@ function openF4Preview(reportType) {
           if (!newToken || !ptkId || !["wakakur","kepala","guru","tendik"].includes(String(account.role || ""))) return;
           try { sessionStorage.setItem("MIN4_PORTAL_AUTH_TOKEN", newToken); } catch (eSaveToken) {}
           window.__portalAuthAccount = account;
+          syncProfileEmailAccess_();
           state.activePtkId = ptkId;
           try { saveState(); } catch (eSaveState) {}
           if (selector) { selector.value = ptkId; selector.disabled = true; }
@@ -22664,6 +22758,7 @@ function openF4Preview(reportType) {
         }).then(function () {
           try { sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN"); } catch (eClearLogout) {}
           window.__portalAuthAccount = null;
+            syncProfileEmailAccess_();
           var gate = document.getElementById("portalAuthGate");
           var selector = document.getElementById("headerActivePtkSelect");
           if (selector) selector.disabled = false;

@@ -1807,11 +1807,80 @@ function simpanSkpBukti(p) {
 }
 function ambilSkpBukti(token) { return guruMenuReadOwn_("skp",guruMenuContext_(token&&token.token?token.token:token)); }
 
+
+/* EMAIL PROFIL GURU — data terpisah dari TB_AKUN, master dan sinkronisasi umum. */
+var SHEET_PROFILE_EMAIL_ = "TB_EMAIL_GURU";
+var PROFILE_EMAIL_HEADERS_ = ["PTK_ID","EMAIL","UPDATED_AT"];
+
+function profileEmailSheet_(create) {
+  var ss=getTargetSpreadsheet_(), sh=ss.getSheetByName(SHEET_PROFILE_EMAIL_);
+  if(!sh && create) sh=ss.insertSheet(SHEET_PROFILE_EMAIL_);
+  if(!sh) return null;
+  if(sh.getLastRow()===0 && create) sh.appendRow(PROFILE_EMAIL_HEADERS_);
+  if(sh.getLastRow()===0) return null;
+  var headers=sh.getRange(1,1,1,3).getDisplayValues()[0];
+  if(PROFILE_EMAIL_HEADERS_.some(function(h,i){return String(headers[i]||"")!==h;}))
+    throw new Error("Header TB_EMAIL_GURU tidak sesuai. Data tidak diubah.");
+  return sh;
+}
+
+function profileEmailRows_(sh) {
+  if(!sh || sh.getLastRow()<2) return [];
+  return sh.getRange(2,1,sh.getLastRow()-1,3).getDisplayValues().map(function(r,i){
+    return {row:i+2,ptkId:String(r[0]||"").trim(),email:String(r[1]||"").trim()};
+  }).filter(function(r){return !!r.ptkId;});
+}
+
+function validateProfileEmail_(raw) {
+  if(typeof raw!=="string") throw new Error("Email wajib diisi.");
+  var email=raw.trim(), parts=email.split("@");
+  if(email.length>254 || parts.length!==2 || parts[0].length>64 ||
+      !/^[A-Za-z0-9][A-Za-z0-9._%+-]*$/.test(parts[0]) ||
+      parts[0].indexOf("..")!==-1 || parts[0].slice(-1)==="." ||
+      !/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(parts[1]))
+    throw new Error("Masukkan alamat email yang valid, misalnya nama@gmail.com.");
+  return email;
+}
+
+function handleProfileEmail_(op,p) {
+  // Pemilik berasal dari sesi server, bukan ID yang dikirim oleh klien.
+  var session=requirePortalSession_(p.token), a=session&&session.account;
+  if(!a || !a.active || a.mustChange || ["guru","wakakur","kepala"].indexOf(a.role)===-1)
+    throw new Error("Login dengan akun guru yang aktif terlebih dahulu.");
+  var id=String(a.ptkId||"").trim();
+  if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(id)) throw new Error("Identitas akun tidak valid.");
+  if(op==="daftarEmailGuru" && a.role!=="wakakur") throw new Error("Daftar email hanya dapat dilihat Wakakur.");
+  var email=op==="simpanEmailGuru"?validateProfileEmail_(p.email):"";
+  var lock=LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh=profileEmailSheet_(op==="simpanEmailGuru"), rows=profileEmailRows_(sh);
+    var own=rows.filter(function(r){return r.ptkId===id;});
+    if(own.length>1) throw new Error("Data email ganda. Mohon hubungi administrator.");
+    if(op==="ambilEmailGuru") return {ok:true,ptkId:id,email:own.length?own[0].email:""};
+    if(op==="simpanEmailGuru"){
+      var row=own.length?own[0].row:sh.getLastRow()+1;
+      // Format teks agar alamat email tidak dieksekusi sebagai formula.
+      sh.getRange(row,1,1,2).setNumberFormat("@").setValues([[id,email]]);
+      sh.getRange(row,3).setValue(new Date());
+      return {ok:true,ptkId:id,email:email,saved:true};
+    }
+    if(op==="daftarEmailGuru"){
+      var st=readFullPortalState_()||{}, byId=Object.create(null);
+      rows.forEach(function(r){if(Object.prototype.hasOwnProperty.call(byId,r.ptkId)) throw new Error("Data email ganda. Periksa TB_EMAIL_GURU.");byId[r.ptkId]=r.email;});
+      var people=(Array.isArray(st.guruList)?st.guruList:[]).filter(function(g){return g&&g.id;});
+      return {ok:true,records:people.map(function(g){var key=String(g.id).trim();return {ptkId:key,nama:String(g.nama||key),email:byId[key]||""};})};
+    }
+    throw new Error("Operasi email tidak dikenal.");
+  } finally {lock.releaseLock();}
+}
+
 function handleGuruMenuRequest_(payload) {
   payload=payload&&typeof payload==="object"?payload:{};
   var op=String(payload.operation||"").trim(), p=payload.data&&typeof payload.data==="object"?payload.data:{};
   p.token=payload.token;
   try {
+    if(["ambilEmailGuru","simpanEmailGuru","daftarEmailGuru"].indexOf(op)!==-1) return handleProfileEmail_(op,p);
     var result;
     var ctxRole=String((requirePortalSession_(payload.token)||{}).account?.role||"");
     if(ctxRole==="tendik" && ["simpanSkpBukti","ambilSkpBukti"].indexOf(op)===-1) throw new Error("Akun Tendik hanya dapat menggunakan menu Bukti Dukung SKP.");
