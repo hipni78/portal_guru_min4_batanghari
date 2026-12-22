@@ -9,7 +9,7 @@ android {
     defaultConfig {
         // Paket DEV tetap terpisah agar tidak menimpa aplikasi stabil.
         applicationId "com.min4batanghari.portal.dev"
-        minSdk 21
+        minSdk 24
         targetSdk 34
         versionCode 14966
         versionName "14.9.66-DEV"
