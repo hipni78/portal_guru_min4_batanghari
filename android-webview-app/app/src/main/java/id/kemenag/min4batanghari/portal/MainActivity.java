@@ -44,11 +44,12 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private SkpDriveAndroid skpDrive;
+    private ApkUpdater apkUpdater;
     private static final int PERM_REQUEST_CODE = 101;
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
     private static final String KEY_CACHED_HTML = "cached_server_html";
     private static final String KEY_CACHED_VER = "cached_server_version";
-    private static final String CURRENT_VERSION = "14.9.66-DEV";
+    private static final String CURRENT_VERSION = "14.9.67-DEV";
 
     private PermissionRequest pendingWebPermissionRequest;
 
@@ -77,7 +78,19 @@ public class MainActivity extends AppCompatActivity {
 
         // Jangan meminta izin kamera/mikrofon sebelum Activity dan WebView siap.
         webView = new WebView(this);
-        setContentView(webView);
+        // Native update action; keep the WebView and its existing origin intact.
+        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        android.widget.Button checkApk = new android.widget.Button(this);
+        checkApk.setText("Cek pembaruan APK");
+        checkApk.setAllCaps(false);
+        root.addView(checkApk, new android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(webView, new android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(root);
+        apkUpdater = new ApkUpdater(this);
+        checkApk.setOnClickListener(v -> apkUpdater.manualCheck());
         webView.addJavascriptInterface(new NativeBellBridge(this), "AndroidBell");
         // Restrict the new Drive flow to the DEV bundled portal. Existing WebView state stays intact.
         skpDrive = new SkpDriveAndroid(this, webView);
@@ -490,6 +503,24 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (apkUpdater != null) apkUpdater.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (apkUpdater != null) apkUpdater.pause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (apkUpdater != null) apkUpdater.result(requestCode, resultCode);
+    }
+
+    @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
@@ -500,6 +531,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (apkUpdater != null) { apkUpdater.destroy(); apkUpdater = null; }
         if (skpDrive != null) { skpDrive.destroy(); skpDrive = null; }
         if (pendingWebPermissionRequest != null) {
             pendingWebPermissionRequest.deny();
