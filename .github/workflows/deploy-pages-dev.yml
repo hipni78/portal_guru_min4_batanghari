@@ -8,6 +8,9 @@ on:
       - "index.html"
       - "manifest.json"
       - "version.json"
+      - "tentang.html"
+      - "privasi.html"
+      - "ketentuan.html"
       - ".github/workflows/deploy-pages-dev.yml"
   workflow_dispatch:
 
@@ -31,10 +34,13 @@ jobs:
         shell: bash
         run: |
           mkdir -p _site
-          cp index.html manifest.json version.json _site/
+          cp index.html manifest.json version.json tentang.html privasi.html ketentuan.html _site/
           touch _site/.nojekyll
           test -s _site/index.html
           test -s _site/manifest.json
+          test -s _site/tentang.html
+          test -s _site/privasi.html
+          test -s _site/ketentuan.html
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
