@@ -13157,6 +13157,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var fieldHtml=cfgMenu.fields.map(function(f){
             var val=(f[0]==="kelas"&&modalId==="bukuKasus")?waliDefault:"";
             if(f[2]==="textarea")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<textarea name="'+f[0]+'" rows="3" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></textarea></label>';
+            if(f[2]==="file" && modalId==="skpBukti" && min4DriveIsAndroid_())return '<div class="block text-xs font-bold text-slate-700">Pilih Berkas Bukti<button type="button" id="skpNativePick" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5 text-left">Pilih Berkas</button><p id="skpNativeFileName" class="mt-1 text-xs font-normal break-words">Belum ada berkas dipilih.</p></div>';
             if(f[2]==="file")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<input name="'+f[0]+'" type="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></label>';
             if(f[2]==="select_triwulan")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"><option value="">Pilih periode</option><option>TW1</option><option>TW2</option><option>TW3</option><option>TW4</option><option>TAHUNAN</option></select></label>';
             if(f[2]==="select_mapel")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(mapelSaya,"Pilih mata pelajaran")+'</select></label>';
@@ -13167,6 +13168,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           }).join("");
           bodyEl.innerHTML='<form id="guruMenuEntryForm" data-gurumenu-operation="'+cfgMenu.save+'" class="space-y-3">'+(modalId==="skpBukti"?'<button type="button" id="skpDriveConnect" class="w-full rounded-xl border border-emerald-700 text-emerald-800 font-bold py-2.5">Hubungkan Google Drive</button><p id="skpDriveStatus" class="text-xs text-slate-600">Drive belum terhubung.</p>':'')+fieldHtml+'<button type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-2.5">Simpan Data</button></form><div class="flex items-center justify-between pt-2"><b class="text-sm text-slate-800">Riwayat Data Saya</b><button type="button" data-gurumenu-load="'+cfgMenu.load+'" class="text-xs font-bold text-emerald-800">Muat Riwayat</button></div><div id="guruMenuRecords" class="space-y-2 text-xs text-slate-600">Tekan Muat Riwayat untuk melihat data tersimpan.</div>';
           if(modalId==="skpBukti"){var driveStatus=document.getElementById("skpDriveStatus");if(driveStatus){var wasLinked=false;try{wasLinked=sessionStorage.getItem("MIN4_SKP_DRIVE_LINKED")==="1";}catch(e){}driveStatus.textContent=min4DriveToken?"Drive terhubung pada sesi ini.":(wasLinked?"Akun Drive pernah dipilih. Klik Hubungkan kembali bila diperlukan.":"Drive belum terhubung.");}}
+          if(modalId==="skpBukti"&&min4DriveIsAndroid_()){min4NativeFile=null;min4NativeUploaded=null;min4NativeSetStatus_();}
           var kelasField=bodyEl.querySelector('#guruMenuEntryForm [name="kelas"]');
           var siswaField=bodyEl.querySelector('#guruMenuEntryForm [name="namaSiswa"]');
           function refreshMenuStudents_(){
@@ -13388,6 +13390,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         return !!(a&&a.ptkId&&a.active&&!a.mustChangePassword&&["guru","wakakur","kepala"].indexOf(String(a.role))!==-1);
       }
       function syncProfileEmailAccess_(){
+        if(min4DriveIsAndroid_())min4NativeSyncSession_();
         var btn=document.getElementById("profileEmailBtn");
         if(btn)btn.classList.toggle("hidden",!profileEmailAllowed_());
         // Hapus data email ketika sesi berubah agar tidak tampil pada akun berikutnya.
@@ -22497,6 +22500,103 @@ function openF4Preview(reportType) {
       // Upload bukti SKP langsung ke Drive pribadi guru melalui OAuth browser.
       var MIN4_DRIVE_CLIENT_ID="772228660329-42jcuclk5dtevun7j7ua4ck63vtu7qj0.apps.googleusercontent.com";
       var min4DriveToken="",min4DriveTokenClient=null;
+      // Native-only bridge: token and file bytes never enter this WebView.
+      var min4NativeSession="",min4NativeLogin="",min4NativeAccount="",min4NativeFile=null,min4NativeUploaded=null,min4NativeBusy=false,min4NativeSeq=0,min4NativePending=Object.create(null);
+      function min4DriveIsAndroid_(){return !!(window.AndroidBell||window.Min4DriveNative);}
+      function min4NativeLogin_(){
+        var a=window.__portalAuthAccount,t="";try{t=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
+        return a&&a.ptkId&&a.active&&!a.mustChangePassword&&t?String(a.ptkId)+"|"+t:"";
+      }
+      function min4NativeSyncSession_(){
+        var login=min4NativeLogin_();
+        if(login===min4NativeLogin && (login?!!min4NativeSession:true))return;
+        var old=min4NativeSession;
+        if(old&&window.Min4DriveNative)try{window.Min4DriveNative.postMessage(JSON.stringify({op:"reset",id:"reset",session:old}));}catch(e){}
+        Object.keys(min4NativePending||{}).forEach(function(id){var q=min4NativePending[id];clearTimeout(q.timer);q.reject(new Error("Sesi berubah."));delete min4NativePending[id];});
+        min4NativeLogin=login;min4NativeSession=login?("s"+Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)):"";
+        min4NativeAccount="";min4NativeFile=null;min4NativeUploaded=null;min4NativeBusy=false;
+        min4NativeSetStatus_();
+      }
+      function min4NativeSetStatus_(){
+        var st=document.getElementById("skpDriveStatus");
+        if(st)st.textContent=min4NativeAccount?"Drive terhubung: "+min4NativeAccount:"Drive belum terhubung. Pilih akun Google pribadi.";
+      }
+      function min4NativeRequest_(op,data){
+        min4NativeSyncSession_();
+        return new Promise(function(resolve,reject){
+          if(!min4NativeSession){reject(new Error("Silakan login ke Portal Guru terlebih dahulu."));return;}
+          var bridge=window.Min4DriveNative;
+          if(!bridge||typeof bridge.postMessage!=="function"){reject(new Error("Perbarui Android System WebView dan APK. Gunakan portal melalui Chrome sementara."));return;}
+          var id="r"+Date.now().toString(36)+"_"+(++min4NativeSeq), key=min4NativeSession;
+          bridge.onmessage=function(ev){
+            var res;try{res=JSON.parse(ev.data);}catch(e){return;}
+            var q=min4NativePending[res.id];if(!q)return;
+            clearTimeout(q.timer);delete min4NativePending[res.id];
+            if(q.session!==min4NativeSession||min4NativeLogin_()!==min4NativeLogin){q.reject(new Error("Sesi berubah."));return;}
+            if(res.ok)q.resolve(res);else q.reject(new Error(res.error||"Proses Android gagal."));
+          };
+          var timer=setTimeout(function(){delete min4NativePending[id];reject(new Error("Proses belum terkonfirmasi. Cek Google Drive sebelum mengulangi."));},op==="upload"?600000:300000);
+          min4NativePending[id]={resolve:resolve,reject:reject,timer:timer,session:key};
+          try{bridge.postMessage(JSON.stringify(Object.assign({},data||{},{id:id,op:op,session:key})));}catch(e){clearTimeout(timer);delete min4NativePending[id];reject(new Error("Jalur Android belum tersedia."));}
+        });
+      }
+      function min4NativeControls_(busy){
+        min4NativeBusy=busy;
+        var f=document.getElementById("guruMenuEntryForm");
+        if(!f||f.getAttribute("data-gurumenu-operation")!=="simpanSkpBukti")return;
+        var buttons=f.querySelectorAll("button");Array.prototype.forEach.call(buttons,function(b){b.disabled=busy;});
+      }
+      function min4NativeConnect_(button){
+        min4NativeSyncSession_();if(min4NativeBusy)return;
+        min4NativeAccount="";min4NativeSetStatus_();min4NativeControls_(true);
+        var key=min4NativeSession;button.textContent="Menghubungkan...";
+        min4NativeRequest_("connect",{}).then(function(res){
+          if(key!==min4NativeSession)return;
+          min4NativeAccount=String(res.email||"");
+          min4NativeSetStatus_();showToast("Google Drive terhubung.","success");
+        }).catch(function(e){if(key===min4NativeSession){min4NativeAccount="";min4NativeSetStatus_();showToast(e.message,"error");}})
+          .finally(function(){if(key===min4NativeSession){button.textContent="Hubungkan Google Drive";min4NativeControls_(false);}});
+      }
+      document.addEventListener("click",function(ev){
+        var b=ev.target&&ev.target.closest?ev.target.closest("#skpNativePick"):null;if(!b)return;
+        min4NativeSyncSession_();if(min4NativeBusy)return;
+        min4NativeFile=null;min4NativeUploaded=null;min4NativeControls_(true);
+        var key=min4NativeSession,label=document.getElementById("skpNativeFileName");
+        if(label)label.textContent="Memilih berkas...";
+        min4NativeRequest_("pick",{}).then(function(res){
+          if(key!==min4NativeSession)return;
+          min4NativeFile={id:String(res.fileId),name:String(res.name||"")};
+          if(label&&label.isConnected)label.textContent=min4NativeFile.name;
+        }).catch(function(e){if(key===min4NativeSession){if(label)label.textContent="Belum ada berkas dipilih.";showToast(e.message,"warn");}})
+          .finally(function(){if(key===min4NativeSession)min4NativeControls_(false);});
+      });
+      function min4NativeSubmit_(form,data,btn){
+        min4NativeSyncSession_();
+        function end_(){if(btn){btn.disabled=false;btn.textContent="Unggah & Simpan Bukti";}min4NativeControls_(false);}
+        if(min4NativeBusy)return;
+        if(!min4NativeAccount||!min4NativeFile){end_();showToast(!min4NativeAccount?"Hubungkan Google Drive terlebih dahulu.":"Pilih berkas bukti terlebih dahulu.","error");return;}
+        var key=min4NativeSession,signature=JSON.stringify([min4NativeAccount,min4NativeFile.id,data.tahun,data.triwulan,data.rhkKegiatan]);
+        min4NativeControls_(true);
+        function record_(link){
+          if(key!==min4NativeSession||min4NativeLogin_()!==min4NativeLogin)return;
+          min4NativeUploaded={signature:signature,link:link};
+          data.linkBukti=link;
+          window.portalGuruMenuCall("simpanSkpBukti",data,function(res){
+            if(key!==min4NativeSession||min4NativeLogin_()!==min4NativeLogin)return;
+            end_();
+            if(!res||!res.ok){showToast("Berkas sudah di Drive. Catatan belum tersimpan; tekan Simpan lagi tanpa mengganti berkas.","error");return;}
+            min4NativeUploaded=null;min4NativeFile=null;
+            var label=document.getElementById("skpNativeFileName");if(label)label.textContent="Belum ada berkas dipilih.";
+            showToast("Bukti berhasil diunggah dan dicatat.","success");
+            var load=form.parentNode&&form.parentNode.querySelector("[data-gurumenu-load]");if(load)load.click();
+          });
+        }
+        if(min4NativeUploaded&&min4NativeUploaded.signature===signature){record_(min4NativeUploaded.link);return;}
+        min4NativeRequest_("upload",{fileId:min4NativeFile.id,tahun:String(data.tahun),triwulan:String(data.triwulan),rhkKegiatan:String(data.rhkKegiatan||"")})
+          .then(function(res){if(key!==min4NativeSession)return;var link=String(res.link||"");if(!/^https:\/\/(drive\.google\.com|docs\.google\.com)\//i.test(link))throw new Error("Tautan Drive belum terkonfirmasi.");record_(link);})
+          .catch(function(e){if(key===min4NativeSession){end_();showToast("Unggah gagal: "+e.message,"error");}});
+      }
+
       function min4DriveConnect_(callback){
         function start(){
           try{
@@ -22544,6 +22644,7 @@ function openF4Preview(reportType) {
       }
       document.addEventListener("click",function(ev){
         var b=ev.target&&ev.target.closest?ev.target.closest("#skpDriveConnect"):null;if(!b)return;
+        if(min4DriveIsAndroid_()){min4NativeConnect_(b);return;}
         b.disabled=true;b.textContent="Menghubungkan...";
         min4DriveConnect_(function(ok){b.disabled=false;b.textContent="Hubungkan Google Drive";var st=document.getElementById("skpDriveStatus");if(ok){try{sessionStorage.setItem("MIN4_SKP_DRIVE_LINKED","1");}catch(e){}if(st)st.textContent="Drive terhubung pada sesi ini. Unggahan akan masuk ke akun Google yang dipilih.";}else if(st)st.textContent="Drive belum terhubung. Silakan hubungkan kembali.";});
       });
@@ -22556,6 +22657,7 @@ function openF4Preview(reportType) {
           window.portalGuruMenuCall(op,data,function(res){if(btn){btn.disabled=false;btn.textContent=op==="simpanSkpBukti"?"Unggah & Simpan Bukti":"Simpan Data";}if(!res||!res.ok){showToast(res&&res.error||"Gagal mencatat bukti.","error");return;}showToast("Bukti berhasil diunggah dan dicatat.","success");var load=form.parentNode.querySelector("[data-gurumenu-load]");if(load)load.click();});
         }
         if(op==="simpanSkpBukti"){
+          if(min4DriveIsAndroid_()){min4NativeSubmit_(form,data,btn);return;}
           var input=form.querySelector('input[name="fileBukti"]'),file=input&&input.files&&input.files[0];
           if(!file){if(btn){btn.disabled=false;btn.textContent="Unggah & Simpan Bukti";}showToast("Pilih berkas bukti terlebih dahulu.","error");return;}
           var upload=function(){min4UploadSkp_(file,data).then(function(x){saveRecord(x.webViewLink||("https://drive.google.com/file/d/"+x.id+"/view"));}).catch(function(e){if(btn){btn.disabled=false;btn.textContent="Unggah & Simpan Bukti";}showToast("Unggah gagal: "+String(e&&e.message||e),"error");});};

@@ -11,8 +11,8 @@ android {
         applicationId "com.min4batanghari.portal.dev"
         minSdk 21
         targetSdk 34
-        versionCode 14965
-        versionName "14.9.65-DEV"
+        versionCode 14966
+        versionName "14.9.66-DEV"
     }
 
     signingConfigs {
@@ -42,4 +42,5 @@ android {
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'androidx.webkit:webkit:1.10.0'
+    implementation 'com.google.android.gms:play-services-auth:22.0.0'
 }
