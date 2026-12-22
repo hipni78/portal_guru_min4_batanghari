@@ -13127,7 +13127,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           perangkatAjar:{title:"Perangkat Ajar",subtitle:"Kelas dan mata pelajaran dibaca dari jadwal mengajar Anda.",save:"simpanPerangkatAjar",load:"ambilPerangkatAjar",fields:[["mapel","Mata Pelajaran","select_mapel"],["kelas","Kelas","select_kelas"],["jenisDokumen","Jenis Dokumen","text"],["judul","Judul Dokumen","text"],["linkDrive","Tautan Google Drive","url"],["status","Status","text"]]},
           remedialKktp:{title:"Remedial & KKTP",subtitle:"Kelas, mata pelajaran, dan siswa diambil dari data jadwal serta data siswa.",save:"simpanRemedial",load:"ambilRemedial",fields:[["mapel","Mata Pelajaran","select_mapel"],["kelas","Kelas","select_kelas"],["kktp","KKTP (0–100)","number"],["namaSiswa","Nama Siswa","select_siswa"],["nilaiAsli","Nilai Asli (0–100)","number"],["tindakLanjut","Tindak Lanjut","text"],["nilaiAkhir","Nilai Akhir (0–100)","number"]]},
           bukuKasus:{title:"Buku Kasus Wali Kelas",subtitle:"Nama siswa dibaca otomatis dari data siswa kelas wali.",save:"simpanBukuKasus",load:"ambilBukuKasus",fields:[["kelas","Kelas Wali","select_wali"],["tanggal","Tanggal","date"],["namaSiswa","Nama Siswa","select_siswa"],["kategori","Kategori","text"],["catatan","Catatan Kasus","textarea"],["tindakLanjut","Tindak Lanjut","textarea"]]},
-          skpBukti:{title:"Bukti Dukung SKP",subtitle:"Catat bukti dukung berdasarkan RHK dan periode.",save:"simpanSkpBukti",load:"ambilSkpBukti",fields:[["triwulan","Triwulan (TW1–TW4/Tahunan)","text"],["tahun","Tahun","number"],["rhkKegiatan","RHK / Kegiatan","textarea"],["linkBukti","Tautan Bukti Google Drive","url"],["keterangan","Keterangan","textarea"]]}
+          skpBukti:{title:"Bukti Dukung SKP",subtitle:"Unggah bukti langsung ke Google Drive pribadi. Portal hanya menyimpan tautan dan keterangan.",save:"simpanSkpBukti",load:"ambilSkpBukti",fields:[["triwulan","Periode","select_triwulan"],["tahun","Tahun","number"],["rhkKegiatan","RHK / Kegiatan","textarea"],["fileBukti","Pilih Berkas Bukti","file"],["keterangan","Keterangan","textarea"]]}
         };
         if(guruMenuForms[modalId]){
           var titleEl = document.getElementById("modalTitle");
@@ -13156,13 +13156,15 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var fieldHtml=cfgMenu.fields.map(function(f){
             var val=(f[0]==="kelas"&&modalId==="bukuKasus")?waliDefault:"";
             if(f[2]==="textarea")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<textarea name="'+f[0]+'" rows="3" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></textarea></label>';
+            if(f[2]==="file")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<input name="'+f[0]+'" type="file" required accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp" class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></label>';
+            if(f[2]==="select_triwulan")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"><option value="">Pilih periode</option><option>TW1</option><option>TW2</option><option>TW3</option><option>TW4</option><option>TAHUNAN</option></select></label>';
             if(f[2]==="select_mapel")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(mapelSaya,"Pilih mata pelajaran")+'</select></label>';
             if(f[2]==="select_kelas")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(kelasSaya,"Pilih kelas")+'</select></label>';
             if(f[2]==="select_wali")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(menuAdmin?kelasSaya:(waliDefault?[waliDefault]:[]),"Pilih kelas wali",waliDefault)+'</select></label>';
             if(f[2]==="select_siswa")return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<select name="'+f[0]+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5">'+menuOptions_(siswaSemua.filter(function(st){return !val||String(st.kelas||"").trim()===val;}).map(function(st){return st.nama;}).filter(Boolean),"Pilih kelas terlebih dahulu")+'</select></label>';
             return '<label class="block text-xs font-bold text-slate-700">'+f[1]+'<input name="'+f[0]+'" type="'+f[2]+'" value="'+esc(val)+'" required class="mt-1 w-full rounded-xl border border-slate-300 p-2.5"></label>';
           }).join("");
-          bodyEl.innerHTML='<form id="guruMenuEntryForm" data-gurumenu-operation="'+cfgMenu.save+'" class="space-y-3">'+fieldHtml+'<button type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-2.5">Simpan Data</button></form><div class="flex items-center justify-between pt-2"><b class="text-sm text-slate-800">Riwayat Data Saya</b><button type="button" data-gurumenu-load="'+cfgMenu.load+'" class="text-xs font-bold text-emerald-800">Muat Riwayat</button></div><div id="guruMenuRecords" class="space-y-2 text-xs text-slate-600">Tekan Muat Riwayat untuk melihat data tersimpan.</div>';
+          bodyEl.innerHTML='<form id="guruMenuEntryForm" data-gurumenu-operation="'+cfgMenu.save+'" class="space-y-3"'+(modalId==="skpBukti"?'<button type="button" id="skpDriveConnect" class="w-full rounded-xl border border-emerald-700 text-emerald-800 font-bold py-2.5">Hubungkan Google Drive</button><p id="skpDriveStatus" class="text-xs text-slate-600">Drive belum terhubung.</p>':'')+fieldHtml+'<button type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-2.5">Simpan Data</button></form><div class="flex items-center justify-between pt-2"><b class="text-sm text-slate-800">Riwayat Data Saya</b><button type="button" data-gurumenu-load="'+cfgMenu.load+'" class="text-xs font-bold text-emerald-800">Muat Riwayat</button></div><div id="guruMenuRecords" class="space-y-2 text-xs text-slate-600">Tekan Muat Riwayat untuk melihat data tersimpan.</div>';
           var kelasField=bodyEl.querySelector('#guruMenuEntryForm [name="kelas"]');
           var siswaField=bodyEl.querySelector('#guruMenuEntryForm [name="namaSiswa"]');
           function refreshMenuStudents_(){
@@ -22406,10 +22408,74 @@ function openF4Preview(reportType) {
       });
 
             // SERVER-VERIFIED ACCOUNT SESSION (staged rollout).
+      // Upload bukti SKP langsung ke Drive pribadi guru melalui OAuth browser.
+      var MIN4_DRIVE_CLIENT_ID="772228660329-42jcuclk5dtevun7j7ua4ck63vtu7qj0.apps.googleusercontent.com";
+      var min4DriveToken="",min4DriveTokenClient=null;
+      function min4DriveConnect_(callback){
+        function start(){
+          try{
+            if(!min4DriveTokenClient)min4DriveTokenClient=google.accounts.oauth2.initTokenClient({
+              client_id:MIN4_DRIVE_CLIENT_ID,
+              scope:"https://www.googleapis.com/auth/drive.file",
+              callback:function(r){if(r&&r.access_token){min4DriveToken=r.access_token;callback(true);}else{callback(false);showToast("Izin Google Drive belum diberikan.","error");}},
+              error_callback:function(e){callback(false);showToast(e&&e.message||"Koneksi Google Drive gagal.","error");}
+            });
+            min4DriveTokenClient.requestAccessToken({prompt:min4DriveToken?"":"consent"});
+          }catch(e){callback(false);showToast(String(e&&e.message||e),"error");}
+        }
+        if(window.google&&google.accounts&&google.accounts.oauth2){start();return;}
+        var sc=document.getElementById("min4GoogleIdentityScript");
+        if(sc){sc.addEventListener("load",start,{once:true});return;}
+        sc=document.createElement("script");sc.id="min4GoogleIdentityScript";sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.defer=true;sc.onload=start;sc.onerror=function(){callback(false);showToast("Layanan Google tidak dapat dimuat.","error");};document.head.appendChild(sc);
+      }
+      function min4DriveApi_(url,options){
+        options=options||{};options.headers=options.headers||{};options.headers.Authorization="Bearer "+min4DriveToken;
+        return fetch(url,options).then(function(r){return r.text().then(function(t){var j={};try{j=JSON.parse(t);}catch(e){}if(!r.ok)throw new Error(j.error&&j.error.message||"Drive API gagal ("+r.status+").");return j;});});
+      }
+      function min4DriveFolder_(name,parent){
+        var q="mimeType='application/vnd.google-apps.folder' and name='"+String(name).replace(/'/g,"\\'")+"' and trashed=false"+(parent?" and '"+parent+"' in parents":"");
+        return min4DriveApi_("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id)&pageSize=10").then(function(r){
+          if(r.files&&r.files.length)return r.files[0].id;
+          var meta={name:name,mimeType:"application/vnd.google-apps.folder"};if(parent)meta.parents=[parent];
+          return min4DriveApi_("https://www.googleapis.com/drive/v3/files?fields=id",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(meta)}).then(function(x){return x.id;});
+        });
+      }
+      function min4UploadSkp_(file,data){
+        if(!file)return Promise.reject(new Error("Pilih berkas bukti."));
+        if(file.size>15*1024*1024)return Promise.reject(new Error("Ukuran maksimal berkas 15 MB."));
+        var rhk=String(data.rhkKegiatan||"RHK").replace(/[\\/:*?"<>|#%{}~&]/g," ").replace(/\\s+/g," ").trim().slice(0,70)||"RHK";
+        return min4DriveFolder_("Bukti Dukung SKP MIN4").then(function(root){return min4DriveFolder_(String(data.tahun),root);})
+          .then(function(y){return min4DriveFolder_(String(data.triwulan),y);})
+          .then(function(tw){return min4DriveFolder_(rhk,tw);})
+          .then(function(folder){
+            var boundary="min4skp"+Date.now(),mime=file.type||"application/octet-stream";
+            var meta={name:file.name,mimeType:mime,parents:[folder]};
+            return file.arrayBuffer().then(function(buf){
+              var body=new Blob(["--"+boundary+"\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n"+JSON.stringify(meta)+"\\r\\n--"+boundary+"\\r\\nContent-Type: "+mime+"\\r\\n\\r\\n",buf,"\\r\\n--"+boundary+"--"],{type:"multipart/related; boundary="+boundary});
+              return min4DriveApi_("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:body});
+            });
+          });
+      }
+      document.addEventListener("click",function(ev){
+        var b=ev.target&&ev.target.closest?ev.target.closest("#skpDriveConnect"):null;if(!b)return;
+        b.disabled=true;b.textContent="Menghubungkan...";
+        min4DriveConnect_(function(ok){b.disabled=false;b.textContent="Hubungkan Google Drive";var st=document.getElementById("skpDriveStatus");if(ok&&st)st.textContent="Drive terhubung. Unggahan akan masuk ke akun Google yang dipilih.";});
+      });
       document.addEventListener("submit",function(ev){
         var form=ev.target&&ev.target.closest?ev.target.closest("#guruMenuEntryForm"):null;if(!form)return;ev.preventDefault();
-        var op=form.getAttribute("data-gurumenu-operation"),data={};Array.prototype.forEach.call(form.elements,function(el){if(el.name)data[el.name]=el.value;});
-        var btn=form.querySelector('button[type="submit"]');if(btn){btn.disabled=true;btn.textContent="Menyimpan...";}
+        var op=form.getAttribute("data-gurumenu-operation"),data={};Array.prototype.forEach.call(form.elements,function(el){if(el.name&&el.type!=="file")data[el.name]=el.value;});
+        var btn=form.querySelector('button[type="submit"]');if(btn){btn.disabled=true;btn.textContent="Memproses...";}
+        function saveRecord(link){
+          data.linkBukti=link;
+          window.portalGuruMenuCall(op,data,function(res){if(btn){btn.disabled=false;btn.textContent=op==="simpanSkpBukti"?"Unggah & Simpan Bukti":"Simpan Data";}if(!res||!res.ok){showToast(res&&res.error||"Gagal mencatat bukti.","error");return;}showToast("Bukti berhasil diunggah dan dicatat.","success");var load=form.parentNode.querySelector("[data-gurumenu-load]");if(load)load.click();});
+        }
+        if(op==="simpanSkpBukti"){
+          var input=form.querySelector('input[name="fileBukti"]'),file=input&&input.files&&input.files[0];
+          if(!file){if(btn){btn.disabled=false;btn.textContent="Unggah & Simpan Bukti";}showToast("Pilih berkas bukti terlebih dahulu.","error");return;}
+          var upload=function(){min4UploadSkp_(file,data).then(function(x){saveRecord(x.webViewLink||("https://drive.google.com/file/d/"+x.id+"/view"));}).catch(function(e){if(btn){btn.disabled=false;btn.textContent="Unggah & Simpan Bukti";}showToast("Unggah gagal: "+String(e&&e.message||e),"error");});};
+          if(min4DriveToken)upload();else min4DriveConnect_(function(ok){if(ok)upload();else if(btn){btn.disabled=false;btn.textContent="Unggah & Simpan Bukti";}});
+          return;
+        }
         window.portalGuruMenuCall(op,data,function(res){if(btn){btn.disabled=false;btn.textContent="Simpan Data";}if(!res||!res.ok){showToast(res&&res.error||"Gagal menyimpan data.","error");return;}showToast("Data berhasil disimpan.","success");var load=form.parentNode.querySelector("[data-gurumenu-load]");if(load)load.click();});
       });
       document.addEventListener("click",function(ev){
