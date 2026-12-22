@@ -71,6 +71,7 @@
   
     .login-heading{font-size:24px;margin-bottom:8px}.login-options{display:flex;align-items:center;gap:9px;margin-top:16px;font-size:13px;color:#365449}.login-options input{width:18px;height:18px;accent-color:#08734e;flex:none}.login-options label{margin:0;font-weight:500}.help-link{display:block;text-align:center;margin-top:18px;color:#08734e;font-size:13px;font-weight:700}.help-link summary{cursor:pointer}.help-link p{font-weight:400;line-height:1.5}.login-foot{line-height:1.6}
     @media(max-width:760px){.auth-shell{background:#08734e}.brand-panel{padding:24px 20px 32px;grid-template-columns:72px minmax(0,1fr);gap:14px}.auth-content{border-radius:28px 28px 0 0;padding:24px 22px 26px;background:#fff}.form-intro{margin-bottom:12px}.login-heading{font-size:22px}label{margin-top:12px}input{height:48px}.password-toggle{top:3px}button{min-height:48px;margin-top:16px}.login-foot{margin-top:16px}.help-link{margin-top:12px}}
+    .quick-account{width:100%;height:56px;padding:0 15px;border:1px solid #d7dfda;border-radius:12px;color:#18362c;background:#fff;font:inherit;font-size:16px;outline:none;max-width:100%;text-overflow:ellipsis}.quick-account:focus{border-color:#12845c;box-shadow:0 0 0 4px rgba(18,132,92,.1)}.quick-account:disabled{opacity:.65}.quick-account-status{margin:5px 0 0;font-size:12px;color:#687a72;line-height:1.4}.quick-account-retry{background:none;color:#08734e;width:auto;margin:0;padding:0;min-height:0;box-shadow:none;font-size:12px;text-decoration:underline}.quick-account-retry:hover{transform:none}@media(max-width:760px),(max-height:620px) and (min-width:761px){.quick-account{height:48px}}
 </style>
 </head>
 <body>
@@ -86,6 +87,12 @@
     <section class="auth-content">
       <section class="card" id="loginPanel">
         <h1 class="login-heading">Masuk ke akun Anda</h1><p class="form-intro">Masuk menggunakan ID PTK atau username yang telah terdaftar.</p>
+        <label for="quickAccount">Pilih akun cepat (opsional)</label>
+        <select id="quickAccount" class="quick-account" aria-describedby="quickAccountStatus" disabled>
+          <option value="">Memuat daftar GTK...</option>
+        </select>
+        <p id="quickAccountStatus" class="quick-account-status" role="status">Memuat nama dan ID PTK.</p>
+        <button type="button" id="quickAccountRetry" class="quick-account-retry hidden">Muat ulang daftar</button>
         <label for="loginId">ID PTK / Username</label>
         <input id="loginId" autocomplete="username" placeholder="Contoh: GR-08">
         <label for="loginPassword">Kata sandi</label>
@@ -120,10 +127,65 @@
   function el(id){return document.getElementById(id);}
   try{var savedId=localStorage.getItem("min4RememberLoginId");if(savedId){el("loginId").value=savedId;el("rememberLoginId").checked=true;}}catch(ignore){}
   el("rememberLoginId").addEventListener("change",function(){if(!this.checked){try{localStorage.removeItem("min4RememberLoginId");}catch(ignore){}}});
+  // Pilihan akun hanya mengisi ID; autentikasi tetap menggunakan sandi server.
+  var choicesReady=false, choicesLoading=false;
+  var roleLabels={kepala:"Kepala Madrasah",wakakur:"Waka Kurikulum",guru:"Guru",tendik:"Tenaga Kependidikan"};
+  function syncQuickAccount_(){
+    var select=el("quickAccount"), id=el("loginId").value.trim().toLowerCase(), found="";
+    for(var i=0;i<select.options.length;i++){
+      var v=select.options[i].value;
+      if(v&&v.toLowerCase()===id){found=v;break;}
+    }
+    select.value=found;
+  }
+  function accountChoiceOption_(value,label){
+    var opt=document.createElement("option");opt.value=value;opt.textContent=label;
+    el("quickAccount").appendChild(opt);
+  }
+  function showQuickAccounts_(res){
+    var select=el("quickAccount"), status=el("quickAccountStatus"), retry=el("quickAccountRetry");
+    select.textContent="";
+    choicesReady=false;choicesLoading=false;
+    accountChoiceOption_("","-- Pilih nama / ID PTK --");
+    var seen=Object.create(null);
+    (res&&res.ok&&Array.isArray(res.choices)?res.choices:[]).forEach(function(p){
+      if(!p||typeof p.ptkId!=="string"||!p.ptkId||typeof p.name!=="string"||!p.name||!Object.prototype.hasOwnProperty.call(roleLabels,p.role))return;
+      var key=p.ptkId.toLowerCase();
+      if(seen[key])return;seen[key]=true;
+      accountChoiceOption_(p.ptkId,"["+p.ptkId+"] "+p.name+" — "+roleLabels[p.role]);
+    });
+    choicesReady=select.options.length>1;
+    select.disabled=!choicesReady||busy;
+    status.textContent=choicesReady?"Pilih nama; ID PTK akan terisi otomatis.":"Daftar belum tersedia. Ketik ID PTK atau username secara manual.";
+    retry.classList.toggle("hidden",choicesReady);
+    syncQuickAccount_();
+  }
+  function loadQuickAccounts_(){
+    if(choicesLoading)return;
+    choicesLoading=true;choicesReady=false;
+    el("quickAccount").disabled=true;
+    el("quickAccountStatus").textContent="Memuat daftar GTK...";
+    el("quickAccountRetry").classList.add("hidden");
+    try{
+      // Jalur baca independen: jangan menghambat tombol login ketika jaringan lambat.
+      google.script.run.withSuccessHandler(showQuickAccounts_)
+        .withFailureHandler(function(){showQuickAccounts_(null);})
+        .portalAuthBridge("auth_login_choices",{});
+    }catch(err){showQuickAccounts_(null);}
+  }
+  el("quickAccount").addEventListener("change",function(){
+    if(!this.value||busy)return;
+    if(el("loginId").value.trim().toLowerCase()!==this.value.toLowerCase())el("loginPassword").value="";
+    el("loginId").value=this.value;
+    el("loginPassword").focus();
+  });
+  el("loginId").addEventListener("input",syncQuickAccount_);
+  el("quickAccountRetry").addEventListener("click",loadQuickAccounts_);
   function message(id,text,ok){var n=el(id);n.className="msg "+(ok?"ok":"error");n.textContent=text;}
   function show(panel){["loginPanel","changePanel"].forEach(function(id){el(id).classList.toggle("hidden",id!==panel);});}
   function setRunButtonsDisabled_(disabled){
     ["loginBtn","changeBtn"].forEach(function(id){if(el(id))el(id).disabled=disabled;});
+    el("quickAccount").disabled=disabled||!choicesReady;
   }
   function run(action,payload,done){
     runQueue.push({action:action,payload:payload||{},done:typeof done==="function"?done:function(){}});
@@ -202,7 +264,9 @@
     });
   }
   window.addEventListener("hashchange",handleAdminHashRequest_);
+  var isAdminHashRequest=String(window.location.hash||"").indexOf("#PORTAL_AUTH_ADMIN_REQUEST=")===0;
   handleAdminHashRequest_();
+  if(!isAdminHashRequest)loadQuickAccounts_();
   window.addEventListener("message",function(e){
     if(!e.data||typeof e.data!=="object")return;
     if(e.source!==parent&&e.source!==window.top)return;
@@ -225,6 +289,7 @@
           show("loginPanel");
           el("loginPassword").value="";
           el("loginId").value="";
+          syncQuickAccount_();
           message("loginMsg","Anda telah keluar. Silakan masuk dengan akun lain.",true);
         }else{
           window.top.postMessage({type:"PORTAL_AUTH_LOGOUT_RESULT",ok:false,error:res&&res.error||"Sesi gagal diakhiri."},"*");

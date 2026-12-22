@@ -1233,7 +1233,7 @@ var AUTH_LOCK_MINUTES = 15;
  */
 function portalAuthBridge(action, payload) {
   var startedAt = Date.now();
-  var allowed = ["auth_bootstrap", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_login_history", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle"];
+  var allowed = ["auth_bootstrap", "auth_login_choices", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_login_history", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle"];
   action = String(action || "").trim();
   if (allowed.indexOf(action) === -1) return { ok:false, error:"Aksi autentikasi tidak diizinkan." };
   payload = payload && typeof payload === "object" ? payload : {};
@@ -1249,6 +1249,7 @@ function portalAuthBridge(action, payload) {
 
 function handlePortalAuthAction_(action, p) {
   if (action === "auth_bootstrap") return bootstrapPortalAccounts_(p);
+  if (action === "auth_login_choices") return portalLoginChoices_();
   if (action === "auth_login") return loginPortalAccount_(p);
   var session = requirePortalSession_(p.token);
   if (!session) return { ok:false, error:"Sesi tidak valid atau sudah kedaluwarsa. Silakan login kembali." };
@@ -1261,6 +1262,39 @@ function handlePortalAuthAction_(action, p) {
   if (action === "auth_admin_reset") return resetPortalAccountPassword_(session, p);
   if (action === "auth_admin_toggle") return togglePortalAccount_(session, p);
   return { ok:false, error:"Aksi autentikasi tidak dikenal." };
+}
+
+// Daftar pilih akun menggunakan data GTK, bukan TB_AKUN.
+// Hanya nama, ID PTK dan peran institusional; tidak mengungkap status akun,
+// username khusus, NIP, email, hash, sandi, histori login, atau data siswa.
+function buildPortalLoginChoices_(st) {
+  st=st||{};
+  var seen=Object.create(null), duplicate=Object.create(null), rows=[];
+  function add(items,role){
+    (Array.isArray(items)?items:[]).forEach(function(p){
+      if(!p)return;
+      var id=String(p.id||"").trim(), name=String(p.nama||"").trim();
+      if(!/^(?:GR|TK|KM)-[A-Za-z0-9_-]{1,20}$/i.test(id)||!name)return;
+      var key=id.toLowerCase();
+      if(seen[key]){duplicate[key]=true;return;}
+      seen[key]=true;
+      var actualRole=key==="km-01"?"kepala":key==="gr-08"?"wakakur":role;
+      rows.push({ptkId:id,name:name.slice(0,160),role:actualRole});
+    });
+  }
+  add(st.guruList,"guru");add(st.tendikList,"tendik");
+  var order={kepala:0,wakakur:1,guru:2,tendik:3};
+  return rows.filter(function(r){return !duplicate[r.ptkId.toLowerCase()];}).sort(function(a,b){
+    return order[a.role]-order[b.role]||a.name.localeCompare(b.name,"id")||a.ptkId.localeCompare(b.ptkId);
+  });
+}
+function portalLoginChoices_() {
+  try{
+    return {ok:true,choices:buildPortalLoginChoices_(readFullPortalState_())};
+  }catch(err){
+    // Form login manual tetap tersedia bila data GTK atau cloud belum tersedia.
+    return {ok:false,error:"Daftar GTK belum tersedia. Masukkan ID PTK/username secara manual."};
+  }
 }
 
 function authAccountSheet_() {
