@@ -22451,7 +22451,7 @@ function openF4Preview(reportType) {
             var boundary="min4skp"+Date.now(),mime=file.type||"application/octet-stream";
             var meta={name:file.name,mimeType:mime,parents:[folder]};
             return file.arrayBuffer().then(function(buf){
-              var body=new Blob(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\\r\\n--"+boundary+"\r\nContent-Type: "+mime+"\r\n\r\n",buf,"\r\n--"+boundary+"--"],{type:"multipart/related; boundary="+boundary});
+              var body=new Blob(["--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify(meta)+"\r\n--"+boundary+"\r\nContent-Type: "+mime+"\r\n\r\n",buf,"\r\n--"+boundary+"--"],{type:"multipart/related; boundary="+boundary});
               return min4DriveApi_("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+boundary},body:body});
             });
           });
