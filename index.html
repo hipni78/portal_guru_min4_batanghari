@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.64-DEV • Rilis Stabil & Aman)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.75-DEV • Pengujian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -299,7 +299,7 @@
           <div class="text-[11px] sm:text-base lg:text-lg font-extrabold tracking-[0.08em] uppercase text-amber-300 leading-snug">Kementerian Agama Kabupaten<br class="hidden sm:block" /> Batang Hari</div>
           <h1 class="mt-1 text-[clamp(1.55rem,5.6vw,3.5rem)] font-black tracking-tight leading-[1.05] text-white">MIN 4 BATANG HARI</h1>
           <p class="mt-2 text-sm sm:text-xl lg:text-2xl font-light leading-snug text-emerald-100/90">Sistem Pembagian Tugas GTK, Ekuivalensi TPG &amp; Jadwal Pelajaran Full Day</p>
-          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.65-DEV</div>
+          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.75-DEV</div>
           <a id="portalAppSettingsLink" href="min4portal://app-settings" hidden class="ml-1 text-[10px] font-semibold text-amber-200 underline">⚙ Pengaturan aplikasi</a>
         </div>
       </div>
@@ -482,6 +482,13 @@
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
           </div>
           <span class="font-extrabold text-slate-800">Jurnal KBC</span>
+        </button>
+
+        <button type="button" data-open-modal="lckh" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-emerald-500 to-teal-800 text-white flex items-center justify-center">
+            <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H6a2 2 0 00-2 2v13h16V7a2 2 0 00-2-2h-3M9 5V3h6v2M8 12l2 2 5-5M8 17h8"/></svg>
+          </div>
+          <span class="font-extrabold text-slate-800">LCKH</span>
         </button>
 
         <button type="button" data-open-modal="dataMaster" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
@@ -10787,6 +10794,7 @@
         if (modalId === "jadwalKu" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
         if (modalId === "presensiGuru" && roleKey === "TENDIK" && !p.rangkapMengajar && !isMengajar) return false;
 
+        if (modalId === "lckh") return ["GURU","GURU_PENGAMPU","TENDIK","WAKAKUR","KEPALA"].indexOf(roleKey)!==-1;
         var list = ROLE_ALLOWED_MENUS[roleKey] || ROLE_ALLOWED_MENUS.GURU;
         return list.indexOf(modalId) !== -1;
       }
@@ -13062,7 +13070,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             }
           });
         }
-        var jurnalTerbaru = (state.jurnalKbc || []).filter(function(x){return x && x.guruId===ptk.id && x.tanggal===tglIso && x.kelas===j.kelas && x.mapel===j.mapel;});
+        var jurnalTerbaru = (state.jurnalKbc || []).filter(function(x){return x && x.guruId===ptk.id && x.sourceLinkKey===j.id+"_"+tglIso;});
         if (jurnalTerbaru.length) attendancePatch.jurnalKbc = [jurnalTerbaru[jurnalTerbaru.length - 1]];
         sendTeacherDataPatch(attendancePatch);
         enqueueSyncEvent("presensi_guru", {
@@ -13834,6 +13842,136 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         '</form>';
 
         openSubModal("Pembagian Tugas: " + ptkObj.nama, "Dasar Penyusunan Jadwal & Sinkronisasi Profil PTK", html);
+      }
+
+
+      // LCKH DEV: rekap diturunkan dari realisasi jurnal, tidak menggandakan state jurnal.
+      function lckhDateValid_(s) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(String(s || ""))) return false;
+        var d = new Date(s + "T00:00:00Z");
+        return !isNaN(d.getTime()) && d.toISOString().slice(0,10) === s;
+      }
+      function lckhJam_(value) {
+        var m = String(value || "").trim().match(/^(\d{1,2})(?:\s*[-–]\s*(\d{1,2}))?$/);
+        if (!m) return { label:String(value || "").trim(), jp:0 };
+        var a=Number(m[1]), b=Number(m[2]||m[1]);
+        if (a < 1 || b < a || b > 24) return {label:String(value || "").trim(),jp:0};
+        return {label:a===b?String(a):a+"-"+b,jp:b-a+1};
+      }
+      function lckhRows_(journal, attendance, owner, today) {
+        if (!owner) return [];
+        var rows=new Map(), blocked=new Set(), candidates=[];
+        var norm=function(x){return String(x||"").trim().replace(/\s+/g," ").toLowerCase();};
+        (Array.isArray(journal)?journal:[]).forEach(function(j){
+          if(!j || String(j.guruId||"")!==owner || !lckhDateValid_(j.tanggal) || j.tanggal>today ||
+              !norm(j.kelas)||!norm(j.mapel)||!norm(j.jamKe)||!norm(j.materi)||norm(j.materi)==="-") return;
+          var jam=lckhJam_(j.jamKe);
+          var key=JSON.stringify([owner,j.tanggal,norm(j.kelas),norm(j.mapel),norm(jam.label)]);
+          var linked=!!j.sourceLinkKey, verified=false;
+          if(linked){
+            var suffix="_"+j.tanggal, link=String(j.sourceLinkKey);
+            if(link.slice(-suffix.length)!==suffix) return;
+            var id=link.slice(0,-suffix.length);
+            var rec=(attendance||{})[j.tanggal+"_"+id];
+            if(!rec || String(rec.pengampuId||"")!==owner || rec.tanggal!==j.tanggal) return;
+            if(rec.status!=="Hadir"){blocked.add(key);return;}
+            verified=true;
+          }
+          candidates.push({key:key,tanggal:j.tanggal,kelas:j.kelas,mapel:j.mapel,jam:jam.label,jp:jam.jp,
+            uraian:String(j.materi).trim(),jenis:"Mengajar",sumber:verified?"Jurnal KBC / Presensi Hadir":"Jurnal KBC manual",verified:verified});
+        });
+        candidates.forEach(function(r){
+          if(blocked.has(r.key)) return;
+          var old=rows.get(r.key);
+          if(!old || (!old.verified && r.verified)) rows.set(r.key,r);
+        });
+        return Array.from(rows.values());
+      }
+      function lckhOwner_(){
+        var a=window.__portalAuthAccount, token="";
+        try{token=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(ignore){}
+        return a && a.active && !a.mustChangePassword && token && a.ptkId &&
+          String(a.ptkId)===String(state.activePtkId) ? String(a.ptkId) : "";
+      }
+      function lckhLocalKey_(owner){return "MIN4_LCKH_LOCAL_V1:"+encodeURIComponent(owner);}
+      function lckhRead_(owner){
+        var raw=localStorage.getItem(lckhLocalKey_(owner));
+        var rows=raw?JSON.parse(raw):[];
+        if(!Array.isArray(rows)) throw new Error("Format catatan lokal tidak valid.");
+        return rows.filter(function(r){return r&&r.owner===owner;});
+      }
+      function lckhPeriodMatch_(date, month, period){
+        if(!lckhDateValid_(date)||!/^\d{4}-\d{2}$/.test(month))return false;
+        if(period==="tahun")return date.slice(0,4)===month.slice(0,4);
+        if(period==="triwulan")return date.slice(0,4)===month.slice(0,4) &&
+          Math.floor((Number(date.slice(5,7))-1)/3)===Math.floor((Number(month.slice(5,7))-1)/3);
+        return date.slice(0,7)===month;
+      }
+      function renderLckh_(titleEl,subEl,bodyEl,activePtk){
+        titleEl.textContent="LCKH — Laporan Capaian Kinerja Harian";
+        subEl.textContent="Realisasi mengajar dari Jurnal KBC dan kegiatan nonmengajar";
+        var owner=lckhOwner_();
+        if(!owner){bodyEl.textContent="Silakan masuk menggunakan akun PTK sendiri untuk membuka LCKH.";return;}
+        var today=getTodayISO();
+        var filter=uiState.lckhFilter;
+        if(!filter||filter.owner!==owner)filter=uiState.lckhFilter={owner:owner,month:today.slice(0,7),period:"bulan"};
+        var manual=[], storageOk=true;
+        try{manual=lckhRead_(owner);}catch(err){storageOk=false;}
+        var teaching=lckhRows_(state.jurnalKbc,state.absensiGuruPertemuan,owner,today);
+        var rows=teaching.concat(manual.filter(function(r){return lckhDateValid_(r.tanggal)&&r.tanggal<=today;}).map(function(r){
+          return {key:r.key,tanggal:r.tanggal,jenis:r.jenis,uraian:r.uraian,jp:0,sumber:"Catatan lokal",manual:true};
+        })).filter(function(r){return lckhPeriodMatch_(r.tanggal,filter.month,filter.period);});
+        rows.sort(function(a,b){return b.tanggal.localeCompare(a.tanggal)||String(a.jam||"").localeCompare(String(b.jam||""),undefined,{numeric:true});});
+        var teachCount=rows.filter(function(r){return !r.manual;}).length;
+        var jp=rows.reduce(function(sum,r){return sum+r.jp;},0);
+        var field="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm";
+        var cards='<div class="grid grid-cols-3 gap-2 text-center">'+
+          [["Mengajar",teachCount],["JP tercatat",jp],["Nonmengajar",rows.length-teachCount]].map(function(c){
+            return '<div class="rounded-xl border border-emerald-200 bg-emerald-50 p-2"><p class="text-xs text-slate-600">'+c[0]+'</p><p class="text-xl font-black text-emerald-900">'+c[1]+'</p></div>';
+          }).join("")+'</div>';
+        bodyEl.innerHTML='<section class="space-y-3"><div class="flex flex-wrap justify-between gap-2 items-center"><b class="text-sm">'+esc(activePtk.nama||owner)+'</b><button type="button" id="lckhRefresh" class="px-3 py-2 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-bold">Muat ulang rekap</button></div>'+
+          '<div class="grid grid-cols-2 gap-2"><label class="text-xs font-bold">Periode<select id="lckhPeriod" class="'+field+'">'+
+          [["bulan","Bulanan"],["triwulan","Triwulan"],["tahun","Tahunan"]].map(function(x){return '<option value="'+x[0]+'"'+(x[0]===filter.period?' selected':'')+'>'+x[1]+'</option>';}).join("")+
+          '</select></label><label class="text-xs font-bold">Bulan acuan<input id="lckhMonth" type="month" max="'+esc(today.slice(0,7))+'" value="'+esc(filter.month)+'" class="'+field+'"></label></div>'+
+          cards+'<p class="text-xs text-slate-600">Mengajar dihitung dari jurnal tersimpan, bukan jadwal rencana. Jurnal manual ditampilkan sebagai laporan guru, jurnal dari presensi harus berstatus Hadir. Jam tidak valid tidak dihitung sebagai JP.</p>'+
+          '<details class="rounded-xl border border-slate-200 p-3"><summary class="cursor-pointer font-bold text-sm text-emerald-900">+ Tambah kegiatan nonmengajar</summary>'+
+          '<p class="text-xs text-slate-600 mt-2">Catatan tambahan tahap DEV hanya tersimpan pada akun ini di perangkat ini; belum disinkronkan ke cloud.</p>'+
+          (storageOk?'<form id="formLckhManual" class="space-y-2 mt-3"><label class="block text-xs font-bold">Tanggal<input name="tanggal" type="date" required max="'+esc(today)+'" value="'+esc(today)+'" class="'+field+'"></label>'+
+          '<label class="block text-xs font-bold">Jenis kegiatan<select name="jenis" required class="'+field+'"><option>Administrasi</option><option>Pembinaan / rapat</option><option>Piket</option><option>Pengembangan diri</option><option>Tugas tambahan</option><option>Lainnya</option></select></label>'+
+          '<label class="block text-xs font-bold">Uraian hasil kegiatan<textarea name="uraian" required maxlength="1000" rows="3" class="'+field+'"></textarea></label>'+
+          '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-800 text-white text-sm font-bold">Simpan kegiatan</button></form>':'<p class="text-xs text-rose-700 mt-2">Penyimpanan lokal tidak dapat dibaca. Tidak ada catatan yang diubah.</p>')+'</details>'+
+          '<div class="space-y-2">'+(rows.length?rows.map(function(r,i){
+            return '<article class="rounded-xl border border-slate-200 bg-white p-3 space-y-1"><div class="flex justify-between gap-2"><b class="text-xs text-emerald-900">'+esc(r.tanggal)+' • '+esc(r.jenis)+'</b>'+
+              (r.manual?'<button type="button" data-lckh-delete="'+i+'" class="text-rose-700 text-xs font-bold">Hapus</button>':'')+'</div>'+
+              (r.manual?'':'<p class="text-xs font-bold">'+esc(r.mapel)+' • Kelas '+esc(r.kelas)+' • Jam '+esc(r.jam)+' ('+r.jp+' JP)</p>')+
+              '<p class="text-sm break-words">'+esc(r.uraian)+'</p><p class="text-xs text-slate-500">'+esc(r.sumber)+'</p></article>';
+          }).join(""):'<p class="text-sm text-slate-500 p-4 text-center">Belum ada realisasi kegiatan pada periode ini.</p>')+'</div></section>';
+        function current(){return uiState.activeModal==="lckh"&&lckhOwner_()===owner;}
+        function refresh(){if(current())renderLckh_(titleEl,subEl,bodyEl,activePtk);}
+        bodyEl.querySelector("#lckhRefresh").addEventListener("click",refresh);
+        bodyEl.querySelector("#lckhPeriod").addEventListener("change",function(){if(!current())return;filter.period=this.value;refresh();});
+        bodyEl.querySelector("#lckhMonth").addEventListener("change",function(){if(!current())return;if(/^\d{4}-\d{2}$/.test(this.value)&&this.value<=today.slice(0,7))filter.month=this.value;refresh();});
+        var form=bodyEl.querySelector("#formLckhManual");
+        if(form)form.addEventListener("submit",function(e){
+          e.preventDefault();e.stopPropagation();
+          if(!current())return;
+          var fd=new FormData(form), tanggal=String(fd.get("tanggal")||""), jenis=String(fd.get("jenis")||""), uraian=String(fd.get("uraian")||"").trim();
+          if(!lckhDateValid_(tanggal)||tanggal>today||!jenis||!uraian||uraian.length>1000){showToast("Lengkapi tanggal dan uraian kegiatan yang sudah terlaksana.","warn");return;}
+          try{
+            var list=lckhRead_(owner), duplicate=list.some(function(r){return r.tanggal===tanggal&&r.jenis===jenis&&String(r.uraian).trim().toLowerCase()===uraian.toLowerCase();});
+            if(duplicate){showToast("Kegiatan ini sudah tercatat.","warn");return;}
+            list.push({owner:owner,key:Date.now().toString(36)+"-"+Math.random().toString(36).slice(2),tanggal:tanggal,jenis:jenis,uraian:uraian});
+            localStorage.setItem(lckhLocalKey_(owner),JSON.stringify(list));
+            filter.month=tanggal.slice(0,7);refresh();showToast("Kegiatan tersimpan di perangkat ini.","success");
+          }catch(err){showToast("Catatan tidak dapat disimpan. Penyimpanan lokal bermasalah.","error");}
+        });
+        bodyEl.querySelectorAll("[data-lckh-delete]").forEach(function(btn){btn.addEventListener("click",function(){
+          if(!current())return;
+          var row=rows[Number(btn.getAttribute("data-lckh-delete"))];
+          if(!row||!row.manual||!confirm("Hapus kegiatan lokal ini?"))return;
+          try{var list=lckhRead_(owner).filter(function(r){return r.key!==row.key;});localStorage.setItem(lckhLocalKey_(owner),JSON.stringify(list));refresh();}
+          catch(err){showToast("Catatan tidak dapat dihapus.","error");}
+        });});
       }
 
       function renderModalContent(modalId) {
@@ -16025,6 +16163,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           return;
         }
 
+        if (modalId === "lckh") {
+          renderLckh_(titleEl,subEl,bodyEl,activePtk);
+          return;
+        }
+
         if (modalId === "jurnalKbc") {
           var isGuruKelas = activePtk && activePtk.jenisGuru === "Guru Kelas";
           var defaultKelasJurnal = (isGuruKelas && activePtk.waliKelas) ? activePtk.waliKelas : "6A";
@@ -16035,7 +16178,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             : "Jurnal Harian Mengajar Guru Mata Pelajaran (KBC)";
           subEl.textContent = "Kurikulum Berbasis Cinta (KBC) Kemenag RI • Alur 4D & 5 Panca Cinta";
 
-          var kHtml = '<form id="formJurnalKbc" class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">' +
+          var kHtml = '<div class="flex justify-between items-center gap-2 rounded-xl bg-teal-50 border border-teal-200 p-3 text-xs"><span>Rekap kegiatan mengajar otomatis tersedia di LCKH.</span><button type="button" data-open-modal="lckh" class="font-bold text-teal-900 shrink-0">Buka LCKH</button></div>' + '<form id="formJurnalKbc" class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">' +
             '<div class="flex items-center justify-between gap-2 pb-1 border-b border-emerald-200/80">' +
               '<span class="text-[11px] font-extrabold text-emerald-950">Format Otomatis: ' + (isGuruKelas ? "Jurnal Guru Kelas (Fase A/B/C)" : "Jurnal Guru Mapel") + '</span>' +
               '<span class="text-[10px] font-bold text-emerald-800 bg-white px-2 py-0.5 rounded-lg border border-emerald-200">TP ' + esc(state.settings.tahunPelajaran) + ' • ' + esc(state.settings.semester) + '</span>' +
