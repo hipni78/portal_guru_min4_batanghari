@@ -1228,6 +1228,12 @@
               desc: "Istirahat kedua sekaligus ISOMA (" + ist2Mulai + " – " + ist2Selesai + " WIB)"
             },
             {
+              id: "SELESAI_ISOMA",
+              timeStr: ist2Selesai,
+              title: "Berakhir Istirahat Kedua / ISOMA",
+              desc: "Waktu istirahat kedua dan ISOMA berakhir (" + ist2Selesai + " WIB)"
+            },
+            {
               id: "PULANG",
               timeStr: pulangStr,
               title: "Waktu Pulang Sekolah",
@@ -1388,7 +1394,9 @@
 
         if (forceTestEvent) {
           var testTl = timeline.isKbm ? timeline : getDailyBellTimeline("Senin");
-          var sampleEv = (testTl.events && testTl.events[0]) || {
+          var selectedEv = typeof forceTestEvent === "string" && testTl.events
+            ? testTl.events.find(function(ev){return ev.id === forceTestEvent;}) : null;
+          var sampleEv = selectedEv || (testTl.events && testTl.events[0]) || {
             title: "Waktu Masuk Pelajaran",
             timeStr: (state.jamConfig && state.jamConfig.jamMulai) || "07:30",
             desc: "Pengingat waktu masuk pelajaran, istirahat, dan pulang MIN 4 Batang Hari"
@@ -1546,6 +1554,7 @@
                     '<div>' +
                       '<p class="text-xs font-black text-slate-900">' + (idx + 1) + '. ' + esc(ev.title) + '</p>' +
                       '<p class="text-[11px] font-semibold text-slate-600">' + esc(ev.desc) + '</p>' +
+                      (ev.id === 'SELESAI_ISOMA' ? '<button type="button" data-action="tes-bunyi-isoma-selesai" class="mt-2 px-2.5 py-1 rounded-lg bg-emerald-950 text-amber-300 text-xs font-extrabold">▶ Tes Bel Akhir ISOMA</button>' : '') +
                     '</div>' +
                     '<span class="px-2.5 py-1 rounded-xl bg-emerald-100 text-emerald-950 font-mono text-xs font-black shrink-0">' + esc(ev.timeStr) + ' WIB</span>' +
                   '</div>';
@@ -20124,6 +20133,8 @@ function openF4Preview(reportType) {
             openPengingatWaktuSubModal();
           } else if (act === "tes-bunyi-pengingat") {
             checkDailyBellReminders(true);
+          } else if (act === "tes-bunyi-isoma-selesai") {
+            checkDailyBellReminders("SELESAI_ISOMA");
           } else if (act === "toggle-pengingat-aktif") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.enabled = !(state.pengingatWaktu.enabled !== false);
