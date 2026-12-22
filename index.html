@@ -13165,13 +13165,14 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           bodyEl.innerHTML='<form id="guruMenuEntryForm" data-gurumenu-operation="'+cfgMenu.save+'" class="space-y-3">'+fieldHtml+'<button type="submit" class="w-full rounded-xl bg-emerald-800 text-white font-extrabold py-2.5">Simpan Data</button></form><div class="flex items-center justify-between pt-2"><b class="text-sm text-slate-800">Riwayat Data Saya</b><button type="button" data-gurumenu-load="'+cfgMenu.load+'" class="text-xs font-bold text-emerald-800">Muat Riwayat</button></div><div id="guruMenuRecords" class="space-y-2 text-xs text-slate-600">Tekan Muat Riwayat untuk melihat data tersimpan.</div>';
           var kelasField=bodyEl.querySelector('#guruMenuEntryForm [name="kelas"]');
           var siswaField=bodyEl.querySelector('#guruMenuEntryForm [name="namaSiswa"]');
+          function refreshMenuStudents_(){
+            if(!kelasField||!siswaField||siswaField.tagName!=="SELECT")return;
+            var selectedClass=String(kelasField.value||"").trim();
+            var names=siswaSemua.filter(function(st){return String(st.kelas||"").trim()===selectedClass;}).map(function(st){return String(st.nama||"").trim();}).filter(Boolean);
+            var previous=siswaField.value;
+            siswaField.innerHTML=menuOptions_(names,"Pilih nama siswa",previous);
+          }
           if(kelasField&&siswaField&&siswaField.tagName==="SELECT"){
-            function refreshMenuStudents_(){
-              var selectedClass=String(kelasField.value||"").trim();
-              var names=siswaSemua.filter(function(st){return String(st.kelas||"").trim()===selectedClass;}).map(function(st){return String(st.nama||"").trim();}).filter(Boolean);
-              var previous=siswaField.value;
-              siswaField.innerHTML=menuOptions_(names,"Pilih nama siswa",previous);
-            }
             kelasField.addEventListener("change",refreshMenuStudents_);
             refreshMenuStudents_();
           }
