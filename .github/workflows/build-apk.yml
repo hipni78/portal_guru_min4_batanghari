@@ -108,6 +108,12 @@ jobs:
           path: android-webview-app/app/build/outputs/apk/release/Portal-Guru-MIN4-Batang-Hari.apk
           if-no-files-found: error
 
+      - name: Set up Android tools for DEV metadata
+        if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;34.0.0"
+
       - name: Generate DEV update metadata
         if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
         shell: bash
@@ -115,8 +121,9 @@ jobs:
           MANDATORY: ${{ inputs.mandatory && 'true' || 'false' }}
           NOTES: ${{ inputs.notes || 'Pembaruan Portal Guru MIN4 DEV.' }}
         run: |
-          sdkmanager "build-tools;34.0.0"
-          TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0"
+          test -x "$TOOLS/aapt"
+          test -x "$TOOLS/apksigner"
           APK_DIR="app/build/outputs/apk/release"
           python3 -m unittest discover -s tools -v
           python3 tools/dev_update_metadata.py "$APK_DIR/Portal-Guru-MIN4-Batang-Hari.apk" "$APK_DIR/portal-min4-dev-update.json" --aapt "$TOOLS/aapt" --apksigner "$TOOLS/apksigner" --mandatory "$MANDATORY" --notes "$NOTES"
