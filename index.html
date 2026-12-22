@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.78-DEV • Pengujian)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.79-DEV • Pengujian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -299,7 +299,7 @@
           <div class="text-[11px] sm:text-base lg:text-lg font-extrabold tracking-[0.08em] uppercase text-amber-300 leading-snug">Kementerian Agama Kabupaten<br class="hidden sm:block" /> Batang Hari</div>
           <h1 class="mt-1 text-[clamp(1.55rem,5.6vw,3.5rem)] font-black tracking-tight leading-[1.05] text-white">MIN 4 BATANG HARI</h1>
           <p class="mt-2 text-sm sm:text-xl lg:text-2xl font-light leading-snug text-emerald-100/90">Sistem Pembagian Tugas GTK, Ekuivalensi TPG &amp; Jadwal Pelajaran Full Day</p>
-          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.78-DEV</div>
+          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.79-DEV</div>
           <a id="portalAppSettingsLink" href="min4portal://app-settings" hidden class="ml-1 text-[10px] font-semibold text-amber-200 underline">⚙ Pengaturan aplikasi</a>
         </div>
       </div>
@@ -564,7 +564,7 @@
     <section id="pengingatWaktuHomeCard" class="bg-gradient-to-r from-emerald-950 to-emerald-900 text-white rounded-3xl p-3.5 sm:p-4 shadow-sm border border-emerald-700/60 flex flex-wrap items-center justify-between gap-2.5">
       <div class="min-w-0 space-y-0.5">
         <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">🔔 Pengingat Waktu KBM Hari Ini</p>
-        <p id="homeBellSummaryText" class="text-xs font-bold text-emerald-50 truncate">Masuk: 07:00 • Keagamaan: 07:15–07:50 • KBM: 07:50 • Istirahat: 09:00–09:30 • Pulang: 11:00 WIB</p>
+        <p id="homeBellSummaryText" class="text-xs font-bold text-emerald-50 truncate">Masuk/Yasinan: 07:00–07:50 • KBM: 07:50 • Istirahat: 09:00–09:15 • Pulang: 11:00 WIB</p>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" data-action="buka-pengingat-waktu" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">
@@ -1115,14 +1115,14 @@
         var isJumat = (dName === "Jumat");
 
         if (isJumat) {
-          var jCfg = (cfg.jumatSchedule && typeof cfg.jumatSchedule === "object") ? cfg.jumatSchedule : {};
-          var masukJ = normalizeTimeDotColon(jCfg.jamMasuk, "07:00");
-          var keagMulai = normalizeTimeDotColon(jCfg.kegiatanKeagamaanMulai, "07:15");
-          var keagSelesai = normalizeTimeDotColon(jCfg.kegiatanKeagamaanSelesai, "07:50");
-          var mulaiKbmJ = normalizeTimeDotColon(jCfg.jamMulai, "07:50");
-          var istJMulai = normalizeTimeDotColon(jCfg.istirahat1Mulai, "09:00");
-          var istJSelesai = normalizeTimeDotColon(jCfg.istirahat1Selesai, "09:30");
-          var pulangJ = normalizeTimeDotColon(jCfg.jamPulang, "11:00");
+          // Acuan langsung dari slot jadwal pelajaran, bukan konfigurasi lama.
+          var masukJ = "07:00";
+          var keagMulai = masukJ;
+          var mulaiKbmJ = computeJamStrByDay("Jumat", 1, 1).split(" - ")[0];
+          var keagSelesai = mulaiKbmJ;
+          var istJMulai = computeJamStrByDay("Jumat", 2, 1).split(" - ")[1];
+          var istJSelesai = computeJamStrByDay("Jumat", 3, 1).split(" - ")[0];
+          var pulangJ = computeJamStrByDay("Jumat", 5, 1).split(" - ")[1];
 
           var keagStr = keagMulai + " - " + keagSelesai;
           var istJStr = istJMulai + " - " + istJSelesai;
@@ -1140,23 +1140,19 @@
             pulangStr: pulangJ,
             events: [
               {
-                id: "MASUK",
+                id: "YASINAN_BERSAMA",
                 timeStr: masukJ,
-                title: "Waktu Masuk Sekolah",
-                desc: "Bel masuk sekolah hari Jumat (" + masukJ + " WIB)"
-              },
-              {
-                id: "KEGIATAN_KEAGAMAAN",
-                timeStr: keagMulai,
                 endStr: keagSelesai,
-                title: "Kegiatan Keagamaan",
-                desc: "Kegiatan Keagamaan hari Jumat (" + keagMulai + " – " + keagSelesai + " WIB)"
+                title: "Masuk Madrasah / Yasinan Bersama",
+                desc: "Pukul " + masukJ + " WIB — masuk madrasah langsung kegiatan Yasinan bersama.",
+                narration: "Perhatian, perhatian. Pukul tujuh pagi. Waktu masuk madrasah hari Jumat telah tiba. Kegiatan Yasinan bersama segera dimulai. Bapak dan Ibu guru, tenaga kependidikan, serta seluruh peserta didik Madrasah Ibtidaiyah Negeri 4 Batang Hari dimohon segera mengambil tempat dan mengikuti pembacaan Surah Yasin bersama dengan tertib, khusyuk, dan penuh kekhidmatan."
               },
               {
-                id: "MULAI_KBM",
+                id: "MULAI_KBM_JUMAT",
                 timeStr: mulaiKbmJ,
-                title: "Waktu Mulai KBM",
-                desc: "Kegiatan Belajar Mengajar hari Jumat dimulai (" + mulaiKbmJ + " WIB)"
+                title: "Mulai KBM Hari Jumat",
+                desc: "Pukul " + mulaiKbmJ + " WIB — Yasinan selesai, kegiatan belajar mengajar dimulai.",
+                narration: "Perhatian, perhatian. Pukul tujuh lewat lima puluh menit. Kegiatan Yasinan bersama telah selesai dan kegiatan belajar mengajar hari Jumat dimulai. Seluruh peserta didik dipersilakan menuju ruang kelas masing-masing dengan tertib. Bapak dan Ibu guru dimohon menuju kelas sesuai jadwal dan memulai pembelajaran. Mari kita belajar dengan sungguh-sungguh dan penuh semangat."
               },
               {
                 id: "ISTIRAHAT_1",
@@ -1184,13 +1180,15 @@
         // Senin: satu bel masuk/upacara pada 07.00 dan satu bel KBM pada 07.50.
         // Jangan memakai jam mulai KBM reguler Selasa–Kamis untuk hari Senin.
         var isSenin = dName === "Senin";
-        var masukStr = isSenin ? "07:00" : normalizeTimeDotColon(cfg.jamMasuk, "07:00");
-        var mulaiKbmStr = isSenin ? "07:50" : normalizeTimeDotColon(cfg.jamMulaiReguler, "07:15");
-        var ist1Mulai = normalizeTimeDotColon(cfg.istirahat1Mulai, "09:00");
-        var ist1Selesai = normalizeTimeDotColon(cfg.istirahat1Selesai, "09:30");
-        var ist2Mulai = normalizeTimeDotColon(cfg.istirahat2Mulai, "11:50");
-        var ist2Selesai = normalizeTimeDotColon(cfg.istirahat2Selesai, "12:40");
-        var pulangStr = normalizeTimeDotColon(cfg.jamPulangReguler, "13:40");
+        var masukStr = "07:00";
+        var mulaiKbmStr = computeJamStrByDay(dName, 1, 1).split(" - ")[0];
+        var firstBreakAfter = isSenin ? 2 : 3;
+        var lastSlot = getMaxJamForDay(dName);
+        var ist1Mulai = computeJamStrByDay(dName, firstBreakAfter, 1).split(" - ")[1];
+        var ist1Selesai = computeJamStrByDay(dName, firstBreakAfter + 1, 1).split(" - ")[0];
+        var ist2Mulai = computeJamStrByDay(dName, lastSlot - 2, 1).split(" - ")[1];
+        var ist2Selesai = computeJamStrByDay(dName, lastSlot - 1, 1).split(" - ")[0];
+        var pulangStr = computeJamStrByDay(dName, lastSlot, 1).split(" - ")[1];
 
         var istirahat1Str = ist1Mulai + " - " + ist1Selesai;
         var istirahat2Str = ist2Mulai + " - " + ist2Selesai;
@@ -1410,7 +1408,11 @@
 
         if (forceTestEvent) {
           var testTl = (forceTestEvent === "UPACARA_SENIN" || forceTestEvent === "MULAI_KBM_SENIN")
-            ? getDailyBellTimeline("Senin") : (timeline.isKbm ? timeline : getDailyBellTimeline("Senin"));
+            ? getDailyBellTimeline("Senin")
+            : (forceTestEvent === "YASINAN_BERSAMA" || forceTestEvent === "MULAI_KBM_JUMAT")
+              ? getDailyBellTimeline("Jumat")
+              : (forceTestEvent === "SELESAI_ISOMA" ? getDailyBellTimeline("Senin")
+                : (timeline.isKbm ? timeline : getDailyBellTimeline("Senin")));
           var selectedEv = typeof forceTestEvent === "string" && testTl.events
             ? testTl.events.find(function(ev){return ev.id === forceTestEvent;}) : null;
           var sampleEv = selectedEv || (testTl.events && testTl.events[0]) || {
@@ -1435,7 +1437,7 @@
           return;
         }
 
-        if (!timeline.isKbm) return;
+        if (!timeline.isKbm || !isKaldikKbmActiveForDate(todayIso)) return;
         var evList = timeline.events || [];
         if (!evList.length) return;
 
@@ -1461,26 +1463,28 @@
 
 
       // Sinkronkan jadwal bel yang sudah ada ke AlarmManager Android.
-      // Waktu diambil langsung dari getDailyBellTimeline(); jadwal sekolah tidak diubah.
+      // Waktu diambil langsung dari getDailyBellTimeline() dan kalender pendidikan.
+      // Native menyimpan 180 hari dan mengisi ulang jendela alarm saat satu bel berbunyi.
       var __min4NativeBellLastSync = "";
       function syncNativeBellSchedule() {
         try {
           if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return;
           if (!state || !state.pengingatWaktu || state.pengingatWaktu.enabled === false) {
             if (window.AndroidBell.cancelSchedule) window.AndroidBell.cancelSchedule();
+            __min4NativeBellLastSync = "";
             return;
           }
-          var now = new Date(), items = [];
+          var now = new Date(Date.now() + 7 * 3600000), items = [];
           var hari = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
-          for (var offset = 0; offset < 7; offset++) {
-            var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 0, 0, 0, 0);
-            var timeline = getDailyBellTimeline(hari[d.getDay()]);
+          for (var offset = 0; offset < 180; offset++) {
+            var d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset));
+            var timeline = getDailyBellTimeline(hari[d.getUTCDay()]);
             if (!timeline || !timeline.isKbm || !Array.isArray(timeline.events)) continue;
-            var iso = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+            var iso = d.toISOString().slice(0,10);
+            if (!isKaldikKbmActiveForDate(iso)) continue;
             timeline.events.forEach(function(ev) {
               if (!ev || !/^\d{2}:\d{2}$/.test(String(ev.timeStr || ""))) return;
-              var p = ev.timeStr.split(":");
-              var at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), Number(p[0]), Number(p[1]), 0, 0).getTime();
+              var at = Date.parse(iso + "T" + ev.timeStr + ":00+07:00");
               if (at <= Date.now()) return;
               items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
                 title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
@@ -1489,9 +1493,9 @@
                 voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
             });
           }
-          var signature = items.map(function(x){return x.id+"@"+x.at;}).join("|");
+          var signature = JSON.stringify(items);
           if (signature !== __min4NativeBellLastSync) {
-            window.AndroidBell.replaceSchedule(JSON.stringify(items));
+            window.AndroidBell.replaceSchedule(signature);
             __min4NativeBellLastSync = signature;
           }
         } catch (err) { console.warn("MIN4 native bell sync:", err); }
@@ -1535,7 +1539,7 @@
               '<p class="text-xs font-black text-emerald-950 mt-0.5">' + esc(tl.masukStr) + ' / ' + esc(tl.mulaiKbmStr) + ' WIB</p>' +
             '</div>' +
             '<div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">' +
-              '<p class="text-[10px] font-extrabold uppercase text-amber-900">' + (tl.isJumat ? 'Keagamaan' : 'Istirahat 1') + '</p>' +
+              '<p class="text-[10px] font-extrabold uppercase text-amber-900">' + (tl.isJumat ? 'Yasinan Bersama' : 'Istirahat 1') + '</p>' +
               '<p class="text-xs font-black text-amber-950 mt-1">' + esc(tl.isJumat ? tl.kegiatanKeagamaanStr : tl.istirahat1Str) + '</p>' +
             '</div>' +
             '<div class="p-2.5 rounded-2xl bg-sky-50 border border-sky-200">' +
@@ -1570,6 +1574,13 @@
               '<button type="button" data-action="tes-bunyi-kbm-senin" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-white text-xs font-extrabold">▶ Tes KBM 07:50</button>' +
             '</div>' +
           '</div>' +
+          '<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">' +
+            '<p class="text-xs font-black text-emerald-950">Bel khusus hari Jumat</p>' +
+            '<div class="flex flex-wrap gap-2">' +
+              '<button type="button" data-action="tes-bunyi-yasinan-jumat" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-white text-xs font-extrabold">▶ Tes Yasinan 07:00</button>' +
+              '<button type="button" data-action="tes-bunyi-kbm-jumat" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-white text-xs font-extrabold">▶ Tes KBM 07:50</button>' +
+            '</div>' +
+          '</div>' +
           '<div class="space-y-2">' +
             '<p class="text-xs font-black text-slate-800 uppercase">Daftar Waktu Penting (' + esc(dayName) + ')</p>' +
             (tl.events && tl.events.length
@@ -1588,7 +1599,7 @@
           (!tl.isJumat
             ? ('<div class="p-3 rounded-2xl bg-emerald-50/80 border border-emerald-200 space-y-1.5">' +
                 '<p class="text-[11px] font-black text-emerald-950 uppercase">🕌 Jadwal Khusus Hari Jumat</p>' +
-                '<p class="text-[11px] font-semibold text-emerald-900">Masuk: <b>07:00</b> • Kegiatan Keagamaan: <b>07:15–07:50</b> • Mulai KBM: <b>07:50</b> • Istirahat: <b>09:00–09:30</b> • Pulang: <b>11:00 WIB</b></p>' +
+                '<p class="text-[11px] font-semibold text-emerald-900">Masuk/Yasinan: <b>' + esc(tlJumat.kegiatanKeagamaanStr) + '</b> • Mulai KBM: <b>' + esc(tlJumat.mulaiKbmStr) + '</b> • Istirahat: <b>' + esc(tlJumat.istirahat1Str) + '</b> • Pulang: <b>' + esc(tlJumat.pulangStr) + ' WIB</b></p>' +
               '</div>')
             : '');
 
@@ -5349,11 +5360,11 @@
             jamPulangReguler: "13:40",
             jumatSchedule: {
               jamMasuk: "07:00",
-              kegiatanKeagamaanMulai: "07:15",
+              kegiatanKeagamaanMulai: "07:00",
               kegiatanKeagamaanSelesai: "07:50",
               jamMulai: "07:50",
               istirahat1Mulai: "09:00",
-              istirahat1Selesai: "09:30",
+              istirahat1Selesai: "09:15",
               jamPulang: "11:00"
             },
             durasiMenit: 35,
@@ -6162,7 +6173,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3A",
                         "mapel": "SKI",
                         "pengampuType": "guru",
@@ -6222,7 +6233,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
@@ -6270,7 +6281,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3C",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
@@ -6318,7 +6329,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4A",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
@@ -6366,7 +6377,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
@@ -6414,7 +6425,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4C",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
@@ -6462,7 +6473,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
@@ -6510,7 +6521,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5B",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
@@ -6558,7 +6569,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5C",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
@@ -6594,7 +6605,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6A",
                         "mapel": "Fiqih",
                         "pengampuType": "guru",
@@ -6642,7 +6653,7 @@
                         "hari": "Senin",
                         "jamKeMulai": 7,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6B",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
@@ -6930,7 +6941,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3A",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
@@ -6990,7 +7001,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
@@ -7038,7 +7049,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -7086,7 +7097,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -7146,7 +7157,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -7206,7 +7217,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4C",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
@@ -7266,7 +7277,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5A",
                         "mapel": "Bahasa Indonesia",
                         "pengampuType": "guru",
@@ -7314,7 +7325,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5B",
                         "mapel": "SKI",
                         "pengampuType": "guru",
@@ -7362,7 +7373,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -7410,7 +7421,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6A",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
@@ -7458,7 +7469,7 @@
                         "hari": "Selasa",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
@@ -7818,7 +7829,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
@@ -7878,7 +7889,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
@@ -7938,7 +7949,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3C",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
@@ -7986,7 +7997,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4A",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
@@ -8034,7 +8045,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4B",
                         "mapel": "Al-Qur'an Hadis",
                         "pengampuType": "guru",
@@ -8094,7 +8105,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -8154,7 +8165,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5A",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
@@ -8202,7 +8213,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
@@ -8262,7 +8273,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5C",
                         "mapel": "SKI",
                         "pengampuType": "guru",
@@ -8310,7 +8321,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
@@ -8358,7 +8369,7 @@
                         "hari": "Rabu",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -8610,7 +8621,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3A",
                         "mapel": "Bahasa Inggris",
                         "pengampuType": "guru",
@@ -8658,7 +8669,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -8706,7 +8717,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "3C",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -8754,7 +8765,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4A",
                         "mapel": "Bahasa Arab",
                         "pengampuType": "guru",
@@ -8826,7 +8837,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4B",
                         "mapel": "Seni Budaya",
                         "pengampuType": "guru",
@@ -8898,7 +8909,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "4C",
                         "mapel": "Matematika",
                         "pengampuType": "guru",
@@ -8958,7 +8969,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5A",
                         "mapel": "SKI",
                         "pengampuType": "guru",
@@ -9018,7 +9029,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 1,
-                        "jamStr": "12:30 - 13:05",
+                        "jamStr": "12:40 - 13:10",
                         "kelas": "5B",
                         "mapel": "IPAS",
                         "pengampuType": "guru",
@@ -9030,7 +9041,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 9,
                         "jtm": 1,
-                        "jamStr": "13:05 - 13:40",
+                        "jamStr": "13:10 - 13:40",
                         "kelas": "5B",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -9066,7 +9077,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "5C",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
@@ -9126,7 +9137,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6A",
                         "mapel": "Pendidikan Pancasila",
                         "pengampuType": "guru",
@@ -9174,7 +9185,7 @@
                         "hari": "Kamis",
                         "jamKeMulai": 8,
                         "jtm": 2,
-                        "jamStr": "12:30 - 13:40",
+                        "jamStr": "12:40 - 13:40",
                         "kelas": "6B",
                         "mapel": "BTQ",
                         "pengampuType": "guru",
@@ -10051,6 +10062,7 @@
       }
 
       var state = loadState();
+      alignScheduleClockFields_(state);
       ensureKamadInState();
       if (state && Array.isArray(state.guruList)) {
         state.guruList = state.guruList.filter(function (g) {
@@ -10125,6 +10137,7 @@
             }
             if (!base.settings.waWaka) base.settings.waWaka = "6282227097005";
             base.jamConfig = Object.assign({}, base.jamConfig, parsed.jamConfig || {});
+            base.pengingatWaktu = Object.assign({}, base.pengingatWaktu, parsed.pengingatWaktu || {});
             var guruJtmByKelas = {};
             base.jadwalList.forEach(function (sj) {
               if (sj.pengampuType === "guru" && sj.kelas && sj.pengampuId) {
@@ -10310,6 +10323,7 @@
       }
 
       function saveState() {
+        alignScheduleClockFields_(state);
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
@@ -12558,7 +12572,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           } else {
             if (tlNow.isJumat) {
               bellSumEl.textContent = "Jumat • Masuk: " + tlNow.masukStr +
-                " • Keagamaan: " + tlNow.kegiatanKeagamaanStr +
+                " • Yasinan: " + tlNow.kegiatanKeagamaanStr +
                 " • KBM: " + tlNow.mulaiKbmStr +
                 " • Istirahat: " + tlNow.istirahat1Str +
                 " • Pulang: " + tlNow.pulangStr + " WIB";
@@ -18154,34 +18168,17 @@ function buildJadwalKeseluruhanMatrixHtml(options) {
           }
         });
 
-        var slotTimesReguler = {
-          1: "07.15 - 07.50",
-          2: "07.50 - 08.25",
-          3: "08.25 - 09.00",
-          4: "09.30 - 10.05",
-          5: "10.05 - 10.40",
-          6: "10.40 - 11.15",
-          7: "11.15 - 11.50",
-          8: "12.30 - 13.05",
-          9: "13.05 - 13.40"
-        };
-        var slotTimesSenin = {
-          1: "07.50 - 08.25",
-          2: "08.25 - 09.00",
-          3: "09.30 - 10.05",
-          4: "10.05 - 10.40",
-          5: "10.40 - 11.15",
-          6: "11.15 - 11.50",
-          7: "12.30 - 13.05",
-          8: "13.05 - 13.40"
-        };
-        var slotTimesJumat = {
-          1: "07.50 - 08.25",
-          2: "08.25 - 09.00",
-          3: "09.30 - 10.05",
-          4: "10.05 - 10.40",
-          5: "10.40 - 11.15"
-        };
+        // Matriks cetak dan daftar menggunakan sumber jam pelajaran yang sama.
+        function slotTimesForDay(day) {
+          var slots = {};
+          for (var i = 1; i <= getMaxJamForDay(day); i++) {
+            slots[i] = computeJamStrByDay(day, i, 1).replace(/:/g, ".");
+          }
+          return slots;
+        }
+        var slotTimesReguler = slotTimesForDay("Selasa");
+        var slotTimesSenin = slotTimesForDay("Senin");
+        var slotTimesJumat = slotTimesForDay("Jumat");
 
         var st = state.settings || {};
         var smtUpper = String(st.semester || "Ganjil").toUpperCase();
@@ -18333,7 +18330,7 @@ function buildJadwalKeseluruhanMatrixHtml(options) {
             [3, 4, 5, 6].forEach(function (sl) {
               daySubRows.push({ jam: String(sl), pukul: slotTimesSenin[sl], slotNum: sl });
             });
-            daySubRows.push({ jam: "*", pukul: "11.50 - 12.30", isBanner: true, bannerText: "ISHOMA" });
+            daySubRows.push({ jam: "*", pukul: "11.50 - 12.40", isBanner: true, bannerText: "ISHOMA" });
             [7, 8].forEach(function (sl) {
               daySubRows.push({ jam: String(sl), pukul: slotTimesSenin[sl], slotNum: sl });
             });
@@ -18343,12 +18340,12 @@ function buildJadwalKeseluruhanMatrixHtml(options) {
               jam: "*",
               pukul: "07.00 - 07.50",
               isBanner: true,
-              bannerText: "Kegiatan Pembinaan IMTAQ dan Penumbuhan Karakter"
+              bannerText: "YASINAN BERSAMA / Pembinaan IMTAQ"
             });
             [1, 2].forEach(function (sl) {
               daySubRows.push({ jam: String(sl), pukul: slotTimesJumat[sl], slotNum: sl });
             });
-            daySubRows.push({ jam: "*", pukul: "09.00 - 09.30", isBanner: true, bannerText: "ISTIRAHAT" });
+            daySubRows.push({ jam: "*", pukul: "09.00 - 09.15", isBanner: true, bannerText: "ISTIRAHAT" });
             [3, 4, 5].forEach(function (sl) {
               daySubRows.push({ jam: String(sl), pukul: slotTimesJumat[sl], slotNum: sl });
             });
@@ -18366,7 +18363,7 @@ function buildJadwalKeseluruhanMatrixHtml(options) {
             [4, 5, 6, 7].forEach(function (sl) {
               daySubRows.push({ jam: String(sl), pukul: slotTimesReguler[sl], slotNum: sl });
             });
-            daySubRows.push({ jam: "*", pukul: "11.50 - 12.30", isBanner: true, bannerText: "ISHOMA" });
+            daySubRows.push({ jam: "*", pukul: "11.50 - 12.40", isBanner: true, bannerText: "ISHOMA" });
             [8, 9].forEach(function (sl) {
               daySubRows.push({ jam: String(sl), pukul: slotTimesReguler[sl], slotNum: sl });
             });
@@ -20365,12 +20362,17 @@ function openF4Preview(reportType) {
             checkDailyBellReminders("UPACARA_SENIN");
           } else if (act === "tes-bunyi-kbm-senin") {
             checkDailyBellReminders("MULAI_KBM_SENIN");
+          } else if (act === "tes-bunyi-yasinan-jumat") {
+            checkDailyBellReminders("YASINAN_BERSAMA");
+          } else if (act === "tes-bunyi-kbm-jumat") {
+            checkDailyBellReminders("MULAI_KBM_JUMAT");
           } else if (act === "tes-bunyi-isoma-selesai") {
             checkDailyBellReminders("SELESAI_ISOMA");
           } else if (act === "toggle-pengingat-aktif") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.enabled = !(state.pengingatWaktu.enabled !== false);
             saveState();
+            syncNativeBellSchedule();
             renderDashboard();
             openPengingatWaktuSubModal();
             showToast("Pengingat waktu otomatis: " + (state.pengingatWaktu.enabled ? "AKTIF" : "NONAKTIF"), "info");
@@ -20378,12 +20380,14 @@ function openF4Preview(reportType) {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.soundEnabled = !(state.pengingatWaktu.soundEnabled !== false);
             saveState();
+            syncNativeBellSchedule();
             openPengingatWaktuSubModal();
             showToast("Nada bel pengingat: " + (state.pengingatWaktu.soundEnabled ? "AKTIF" : "NONAKTIF"), "info");
           } else if (act === "toggle-suara-tts-pengingat") {
             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
             state.pengingatWaktu.voiceEnabled = !(state.pengingatWaktu.voiceEnabled !== false);
             saveState();
+            syncNativeBellSchedule();
             openPengingatWaktuSubModal();
             showToast("Suara pengumuman waktu: " + (state.pengingatWaktu.voiceEnabled ? "AKTIF" : "NONAKTIF"), "info");
 } else if (act === "bersihkan-absen-hantu") {
@@ -22089,22 +22093,22 @@ function openF4Preview(reportType) {
             1: ["07:50", "08:25"], 2: ["08:25", "09:00"],
             3: ["09:30", "10:05"], 4: ["10:05", "10:40"],
             5: ["10:40", "11:15"], 6: ["11:15", "11:50"],
-            7: ["12:30", "13:05"], 8: ["13:05", "13:40"]
+            7: ["12:40", "13:10"], 8: ["13:10", "13:40"]
           },
           "Selasa": {
             1: ["07:15", "07:50"], 2: ["07:50", "08:25"], 3: ["08:25", "09:00"],
             4: ["09:30", "10:05"], 5: ["10:05", "10:40"], 6: ["10:40", "11:15"], 7: ["11:15", "11:50"],
-            8: ["12:30", "13:05"], 9: ["13:05", "13:40"]
+            8: ["12:40", "13:10"], 9: ["13:10", "13:40"]
           },
           "Rabu": {
             1: ["07:15", "07:50"], 2: ["07:50", "08:25"], 3: ["08:25", "09:00"],
             4: ["09:30", "10:05"], 5: ["10:05", "10:40"], 6: ["10:40", "11:15"], 7: ["11:15", "11:50"],
-            8: ["12:30", "13:05"], 9: ["13:05", "13:40"]
+            8: ["12:40", "13:10"], 9: ["13:10", "13:40"]
           },
           "Kamis": {
             1: ["07:15", "07:50"], 2: ["07:50", "08:25"], 3: ["08:25", "09:00"],
             4: ["09:30", "10:05"], 5: ["10:05", "10:40"], 6: ["10:40", "11:15"], 7: ["11:15", "11:50"],
-            8: ["12:30", "13:05"], 9: ["13:05", "13:40"]
+            8: ["12:40", "13:10"], 9: ["13:10", "13:40"]
           },
           "Jumat": {
             1: ["07:50", "08:25"], 2: ["08:25", "09:00"],
@@ -22115,6 +22119,19 @@ function openF4Preview(reportType) {
         var sPair = dMap[startJam] || ["07:30", "08:05"];
         var ePair = dMap[endJam] || [sPair[0], "09:00"];
         return sPair[0] + " - " + ePair[1];
+      }
+
+      // Selaraskan jamStr saja pada data lokal/cloud/impor; jangan ubah pengampu,
+      // rombel, mapel, jumlah JTM, ID atau data realisasi historis.
+      function alignScheduleClockFields_(targetState) {
+        if (!targetState || !Array.isArray(targetState.jadwalList)) return;
+        targetState.jadwalList.forEach(function (row) {
+          if (!row || HARI_LIST.indexOf(row.hari) === -1) return;
+          var slot = Number(row.jamKeMulai), count = Number(row.jtm);
+          if (!Number.isInteger(slot) || !Number.isInteger(count)
+              || slot < 1 || count < 1 || slot + count - 1 > getMaxJamForDay(row.hari)) return;
+          row.jamStr = computeJamStrByDay(row.hari, slot, count);
+        });
       }
 
       function findJadwalClash(candidate, ignoreId) {

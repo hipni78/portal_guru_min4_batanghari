@@ -51,6 +51,8 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         } catch (RuntimeException ex) {
             android.util.Log.e("MIN4Bell", "Tidak dapat memulai layanan audio", ex);
         }
+        // Isi ulang jendela alarm setelah bel jadwal (bukan pengujian manual).
+        if (id.startsWith("school-")) NativeBellScheduler.restore(context);
     }
 
     private static String valueOr(String value, String fallback) {
@@ -150,6 +152,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         if (id.contains("SELESAI_ISTIRAHAT")) return "SELESAI_ISTIRAHAT_1";
         if (id.contains("ISTIRAHAT_1")) return "ISTIRAHAT_1";
         if (id.contains("MULAI_KBM_SENIN")) return "MULAI_KBM_SENIN";
+        if (id.contains("MULAI_KBM_JUMAT")) return "MULAI_KBM_JUMAT";
         if (id.contains("MULAI_KBM")) return "MULAI_KBM";
         if (id.contains("BERAKHIR")) return "BERAKHIR";
         if (id.contains("PULANG")) return "PULANG";
@@ -164,10 +167,13 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 script = "Perhatian, perhatian. Kegiatan keagamaan hari Jumat dimulai. Seluruh peserta didik dipersilakan mengikuti kegiatan dengan tertib dan khusyuk. Bapak dan Ibu guru dimohon mendampingi peserta didik sesuai tugas masing-masing.";
                 break;
             case "YASINAN_BERSAMA":
-                script = "Perhatian, perhatian. Kegiatan Yasinan bersama keluarga besar Madrasah Ibtidaiyah Negeri 4 Batang Hari akan segera dimulai. Bapak dan Ibu guru, tenaga kependidikan, serta seluruh peserta didik dipersilakan mengambil tempat dan mengikuti pembacaan Surah Yasin bersama dengan tertib, khusyuk, dan penuh kekhidmatan.";
+                script = "Perhatian, perhatian. Pukul tujuh pagi. Waktu masuk madrasah hari Jumat telah tiba. Kegiatan Yasinan bersama segera dimulai. Bapak dan Ibu guru, tenaga kependidikan, serta seluruh peserta didik Madrasah Ibtidaiyah Negeri 4 Batang Hari dimohon segera mengambil tempat dan mengikuti pembacaan Surah Yasin bersama dengan tertib, khusyuk, dan penuh kekhidmatan.";
                 break;
             case "MULAI_KBM_SENIN":
                 script = "Perhatian, perhatian. Pukul tujuh lewat lima puluh menit. Kegiatan belajar mengajar hari Senin dimulai. Seluruh peserta didik dipersilakan menuju ruang kelas masing-masing dengan tertib. Bapak dan Ibu guru dimohon menuju kelas sesuai jadwal dan memulai pembelajaran. Mari kita belajar dengan sungguh-sungguh, disiplin, dan penuh semangat.";
+                break;
+            case "MULAI_KBM_JUMAT":
+                script = "Perhatian, perhatian. Pukul tujuh lewat lima puluh menit. Kegiatan Yasinan bersama telah selesai dan kegiatan belajar mengajar hari Jumat dimulai. Seluruh peserta didik dipersilakan menuju ruang kelas masing-masing dengan tertib. Bapak dan Ibu guru dimohon menuju kelas sesuai jadwal dan memulai pembelajaran. Mari kita belajar dengan sungguh-sungguh dan penuh semangat.";
                 break;
             case "MULAI_KBM":
                 script = "Perhatian, perhatian. Kegiatan belajar mengajar dimulai. Bapak dan Ibu guru serta seluruh peserta didik dipersilakan melaksanakan pembelajaran dengan tertib. Mari mengikuti kegiatan pembelajaran dengan sungguh-sungguh dan penuh semangat.";
@@ -200,8 +206,9 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 script = "Perhatian, perhatian. Waktu masuk sekolah telah tiba. Kepada seluruh guru, tenaga kependidikan, dan peserta didik Madrasah Ibtidaiyah Negeri 4 Batang Hari, silakan bersiap mengikuti kegiatan madrasah dengan tertib. Bapak dan Ibu guru dimohon memastikan peserta didik berada di kelas masing-masing.";
                 break;
         }
-        // Dua narasi Senin sudah memuat pukul dan kegiatan; jangan mengulang teks notifikasi.
+        // Narasi khusus Senin/Jumat sudah memuat pukul dan kegiatan.
         if (!"UPACARA_SENIN".equals(key) && !"MULAI_KBM_SENIN".equals(key)
+            && !"YASINAN_BERSAMA".equals(key) && !"MULAI_KBM_JUMAT".equals(key)
             && message != null && !message.trim().isEmpty()) script += " " + message.trim();
         return "Assalamualaikum warahmatullahi wabarakatuh. " + script + " Waalaikumsalam warahmatullahi wabarakatuh.";
     }

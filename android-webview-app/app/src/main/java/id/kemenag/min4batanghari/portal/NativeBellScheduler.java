@@ -16,6 +16,8 @@ public final class NativeBellScheduler {
     private static final String TAG = "MIN4Bell";
     private static final String PREFS = "min4_bell";
     private static final String ACTION = "id.kemenag.min4batanghari.portal.BELL";
+    // Batas konservatif agar perangkat tidak kelebihan alarm terdaftar.
+    private static final int MAX_ARMED = 35;
     private NativeBellScheduler() {}
 
     public static synchronized void replaceSchedule(Context context, String payload) {
@@ -34,6 +36,7 @@ public final class NativeBellScheduler {
                 String id = item.optString("id", "bell-" + i);
                 long at = item.optLong("at", 0L);
                 if (id.trim().isEmpty() || at <= now) continue;
+                if (ids.size() >= MAX_ARMED) break;
                 Intent intent = new Intent(app, BellAlarmReceiver.class);
                 intent.setAction(ACTION);
                 intent.putExtra("id", id);
@@ -84,7 +87,7 @@ public final class NativeBellScheduler {
                 pi.cancel();
             }
         }
-        prefs.edit().remove("ids").apply();
+        prefs.edit().remove("ids").remove("schedule_json").apply();
     }
 
     public static void restore(Context context) {
