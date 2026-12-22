@@ -197,7 +197,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
                 break;
         }
         if (message != null && !message.trim().isEmpty()) script += " " + message.trim();
-        return script;
+        return "Assalamualaikum warahmatullahi wabarakatuh. " + script + " Waalaikumsalam warahmatullahi wabarakatuh.";
     }
 
     private void speakNarration(Context context, String title, String message, String id,
