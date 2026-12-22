@@ -34,6 +34,16 @@ final class ApkUpdater {
     private static final String APK = "Portal-Guru-MIN4-Batang-Hari.apk";
     private static final String META = "portal-min4-dev-update.json";
     private static final long MAX_APK = 150L * 1024 * 1024;
+    private static final long CHECK_INTERVAL_MS = 30 * 60 * 1000L;
+    private final android.os.Handler autoHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable autoCheck = new Runnable() {
+        @Override public void run() {
+            if (!resumed || destroyed) return;
+            if (ready == null && !busy && !installing && !waitingPermission
+                && System.currentTimeMillis() - lastCheck >= CHECK_INTERVAL_MS) check(false);
+            autoHandler.postDelayed(this, CHECK_INTERVAL_MS);
+        }
+    };
     private final Activity activity;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private volatile boolean destroyed;
@@ -70,15 +80,20 @@ final class ApkUpdater {
 
     void resume() {
         resumed = true;
+        autoHandler.removeCallbacks(autoCheck);
+        if (!destroyed) autoHandler.postDelayed(autoCheck, CHECK_INTERVAL_MS);
         if (destroyed || busy || installing || waitingPermission) return;
         if (ready != null) {
             if (!readyPrompted || (available != null && available.mandatory)) offerInstall();
             return;
         }
         if (available != null && (!prompted || available.mandatory)) { offer(); return; }
-        if (System.currentTimeMillis() - lastCheck > 30 * 60 * 1000L) check(false);
+        if (System.currentTimeMillis() - lastCheck >= CHECK_INTERVAL_MS) check(false);
     }
-    void pause() { resumed = false; }
+    void pause() {
+        resumed = false;
+        autoHandler.removeCallbacks(autoCheck);
+    }
     void manualCheck() {
         if (ready != null) { offerInstall(); return; }
         check(true);
@@ -110,10 +125,12 @@ final class ApkUpdater {
                 long current = installedVersion();
                 Release release = findRelease(current);
                 ui(() -> {
-                    busy = false; available = release; prompted = false;
+                    boolean alreadyPrompted = prompted && available != null && release != null
+                        && available.code == release.code && available.mandatory == release.mandatory;
+                    busy = false; available = release; prompted = !manual && alreadyPrompted;
                     if (release == null) {
-                        if (manual) toast("Belum ada pembaruan APK DEV yang dipublikasikan.");
-                    } else if (resumed) offer();
+                        if (manual) toast("APK sudah versi terbaru; tidak ada pembaruan DEV.");
+                    } else if (resumed && (!prompted || release.mandatory)) offer();
                 });
             } catch (Exception e) {
                 ui(() -> { busy = false; if (manual) toast("Tidak dapat memeriksa pembaruan. Coba lagi nanti."); });
@@ -198,7 +215,7 @@ final class ApkUpdater {
             .setMessage("Versi DEV " + r.name + "\n\n" + r.notes +
                 "\n\nData lokal tetap dipertahankan oleh pembaruan normal. Android akan meminta persetujuan instalasi.")
             .setCancelable(!r.mandatory)
-            .setPositiveButton("Unduh pembaruan", (d,w) -> download(r))
+            .setPositiveButton("Perbarui", (d,w) -> download(r))
             .setNegativeButton(r.mandatory ? "Keluar" : "Nanti", (d,w) -> {
                 if (r.mandatory) activity.finish();
             }).create();
@@ -334,7 +351,7 @@ final class ApkUpdater {
         }
     }
     void destroy() {
-        destroyed = true; cancelDownload = true; worker.shutdownNow();
+        destroyed = true; cancelDownload = true; autoHandler.removeCallbacks(autoCheck); worker.shutdownNow();
         if (dialog != null) dialog.dismiss();
         if (progress != null) progress.dismiss();
         // Installer may still be reading the granted URI; cache is private and OS may clean it.

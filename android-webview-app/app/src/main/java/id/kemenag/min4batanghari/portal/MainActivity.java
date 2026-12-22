@@ -49,7 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
     private static final String KEY_CACHED_HTML = "cached_server_html";
     private static final String KEY_CACHED_VER = "cached_server_version";
-    private static final String CURRENT_VERSION = "14.9.72-DEV";
+    private static final String CURRENT_VERSION = "14.9.73-DEV";
 
     private PermissionRequest pendingWebPermissionRequest;
 
@@ -78,19 +78,9 @@ public class MainActivity extends AppCompatActivity {
 
         // Jangan meminta izin kamera/mikrofon sebelum Activity dan WebView siap.
         webView = new WebView(this);
-        // Native update action; keep the WebView and its existing origin intact.
-        android.widget.LinearLayout root = new android.widget.LinearLayout(this);
-        root.setOrientation(android.widget.LinearLayout.VERTICAL);
-        android.widget.Button checkApk = new android.widget.Button(this);
-        checkApk.setText("Cek pembaruan APK");
-        checkApk.setAllCaps(false);
-        root.addView(checkApk, new android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(webView, new android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-        setContentView(root);
+        // The WebView fills the available content area; update prompts are native dialogs.
+        setContentView(webView);
         apkUpdater = new ApkUpdater(this);
-        checkApk.setOnClickListener(v -> apkUpdater.manualCheck());
         webView.addJavascriptInterface(new NativeBellBridge(this), "AndroidBell");
         // Restrict the new Drive flow to the DEV bundled portal. Existing WebView state stays intact.
         skpDrive = new SkpDriveAndroid(this, webView);
@@ -116,6 +106,30 @@ public class MainActivity extends AppCompatActivity {
         }
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (isBundledPortal(url) && isBundledPortal(view.getUrl())) {
+                    view.evaluateJavascript(
+                        "(function(){var a=document.getElementById('portalAppSettingsLink');if(a)a.removeAttribute('hidden');})()", null);
+                }
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request != null && "min4portal".equals(request.getUrl().getScheme())) {
+                    // Consume the internal URL, but only open settings for a real
+                    // user tap in the bundled portal's main frame.
+                    if (request.isForMainFrame() && request.hasGesture()
+                        && isBundledPortal(view.getUrl())
+                        && "min4portal://app-settings".equals(request.getUrl().toString())) {
+                        showAppSettings();
+                    }
+                    return true;
+                }
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+
             @Override
             public void onReceivedError(
                 WebView view,
@@ -187,6 +201,23 @@ public class MainActivity extends AppCompatActivity {
 
         // Pemeriksaan jaringan berjalan setelah tampilan siap.
         checkServerUpdateInBackground();
+    }
+
+    private static boolean isBundledPortal(String url) {
+        return "file:///android_asset/index.html".equals(url);
+    }
+
+    private void showAppSettings() {
+        if (isFinishing() || isDestroyed() || apkUpdater == null) return;
+        new AlertDialog.Builder(this)
+            .setTitle("Pengaturan aplikasi")
+            .setMessage("Portal Guru MIN 4 Batang Hari\nVersi terpasang: " + CURRENT_VERSION
+                + "\n\nPembaruan diperiksa otomatis ketika aplikasi dibuka dan secara berkala saat digunakan.")
+            .setPositiveButton("Cek pembaruan APK", (d, which) -> {
+                if (apkUpdater != null) apkUpdater.manualCheck();
+            })
+            .setNegativeButton("Tutup", null)
+            .show();
     }
 
     private void requestExactAlarmAccessIfNeeded() {
