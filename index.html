@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.77-DEV • Pengujian)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.78-DEV • Pengujian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -299,7 +299,7 @@
           <div class="text-[11px] sm:text-base lg:text-lg font-extrabold tracking-[0.08em] uppercase text-amber-300 leading-snug">Kementerian Agama Kabupaten<br class="hidden sm:block" /> Batang Hari</div>
           <h1 class="mt-1 text-[clamp(1.55rem,5.6vw,3.5rem)] font-black tracking-tight leading-[1.05] text-white">MIN 4 BATANG HARI</h1>
           <p class="mt-2 text-sm sm:text-xl lg:text-2xl font-light leading-snug text-emerald-100/90">Sistem Pembagian Tugas GTK, Ekuivalensi TPG &amp; Jadwal Pelajaran Full Day</p>
-          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.77-DEV</div>
+          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.78-DEV</div>
           <a id="portalAppSettingsLink" href="min4portal://app-settings" hidden class="ml-1 text-[10px] font-semibold text-amber-200 underline">⚙ Pengaturan aplikasi</a>
         </div>
       </div>
@@ -1181,8 +1181,11 @@
           };
         }
 
-        var masukStr = normalizeTimeDotColon(cfg.jamMasuk, "07:00");
-        var mulaiKbmStr = normalizeTimeDotColon(cfg.jamMulaiReguler, "07:15");
+        // Senin: satu bel masuk/upacara pada 07.00 dan satu bel KBM pada 07.50.
+        // Jangan memakai jam mulai KBM reguler Selasa–Kamis untuk hari Senin.
+        var isSenin = dName === "Senin";
+        var masukStr = isSenin ? "07:00" : normalizeTimeDotColon(cfg.jamMasuk, "07:00");
+        var mulaiKbmStr = isSenin ? "07:50" : normalizeTimeDotColon(cfg.jamMulaiReguler, "07:15");
         var ist1Mulai = normalizeTimeDotColon(cfg.istirahat1Mulai, "09:00");
         var ist1Selesai = normalizeTimeDotColon(cfg.istirahat1Selesai, "09:30");
         var ist2Mulai = normalizeTimeDotColon(cfg.istirahat2Mulai, "11:50");
@@ -1196,7 +1199,9 @@
           isKbm: true,
           isJumat: false,
           dayName: dName,
+          isSenin: isSenin,
           masukStr: masukStr,
+          upacaraStr: isSenin ? masukStr + " - " + mulaiKbmStr : "-",
           kegiatanKeagamaanStr: "-",
           mulaiKbmStr: mulaiKbmStr,
           istirahat1Str: istirahat1Str,
@@ -1205,16 +1210,18 @@
           pulangStr: pulangStr,
           events: [
             {
-              id: "MASUK",
+              id: isSenin ? "UPACARA_SENIN" : "MASUK",
               timeStr: masukStr,
-              title: "Waktu Masuk Sekolah",
-              desc: "Bel masuk sekolah hari " + dName + " (" + masukStr + " WIB)"
+              title: isSenin ? "Masuk Madrasah / Persiapan Upacara Bendera" : "Waktu Masuk Sekolah",
+              desc: isSenin ? "Pukul 07:00 WIB — bersiap mengikuti upacara bendera hari Senin." : "Bel masuk sekolah hari " + dName + " (" + masukStr + " WIB)",
+              narration: isSenin ? "Perhatian, perhatian. Pukul tujuh pagi. Waktu masuk madrasah hari Senin telah tiba. Bapak dan Ibu guru, tenaga kependidikan, serta seluruh peserta didik Madrasah Ibtidaiyah Negeri 4 Batang Hari dimohon segera menuju lapangan upacara dan menempati barisan masing-masing. Petugas upacara dimohon mempersiapkan diri. Mari kita ikuti upacara bendera dengan tertib, disiplin, dan khidmat." : ""
             },
             {
-              id: "MULAI_KBM",
+              id: isSenin ? "MULAI_KBM_SENIN" : "MULAI_KBM",
               timeStr: mulaiKbmStr,
-              title: "Waktu Mulai KBM",
-              desc: "Kegiatan Belajar Mengajar dimulai (" + mulaiKbmStr + " WIB)"
+              title: isSenin ? "Mulai KBM Hari Senin" : "Waktu Mulai KBM",
+              desc: isSenin ? "Pukul 07:50 WIB — kegiatan belajar mengajar hari Senin dimulai." : "Kegiatan Belajar Mengajar dimulai (" + mulaiKbmStr + " WIB)",
+              narration: isSenin ? "Perhatian, perhatian. Pukul tujuh lewat lima puluh menit. Kegiatan belajar mengajar hari Senin dimulai. Seluruh peserta didik dipersilakan menuju ruang kelas masing-masing dengan tertib. Bapak dan Ibu guru dimohon menuju kelas sesuai jadwal dan memulai pembelajaran. Mari kita belajar dengan sungguh-sungguh, disiplin, dan penuh semangat." : ""
             },
             {
               id: "ISTIRAHAT_1",
@@ -1402,7 +1409,8 @@
         var timeline = getDailyBellTimeline(dayName);
 
         if (forceTestEvent) {
-          var testTl = timeline.isKbm ? timeline : getDailyBellTimeline("Senin");
+          var testTl = (forceTestEvent === "UPACARA_SENIN" || forceTestEvent === "MULAI_KBM_SENIN")
+            ? getDailyBellTimeline("Senin") : (timeline.isKbm ? timeline : getDailyBellTimeline("Senin"));
           var selectedEv = typeof forceTestEvent === "string" && testTl.events
             ? testTl.events.find(function(ev){return ev.id === forceTestEvent;}) : null;
           var sampleEv = selectedEv || (testTl.events && testTl.events[0]) || {
@@ -1415,13 +1423,13 @@
             window.AndroidBell.testEvent(
               sampleEv.id || "MASUK",
               sampleEv.title || "Tes Pengingat MIN4",
-              (sampleEv.desc || "Uji nada bel dan narasi") + " Pukul " + sampleEv.timeStr + " WIB."
+              sampleEv.narration ? sampleEv.desc : (sampleEv.desc || "Uji nada bel dan narasi") + " Pukul " + sampleEv.timeStr + " WIB."
             );
           } else {
             if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
               window.AndroidBell.testNow();
             } else {
-              playReminderChimeAndVoice(sampleEv.title + " pukul " + sampleEv.timeStr + " WIB.");
+              playReminderChimeAndVoice(sampleEv.narration || (sampleEv.title + " pukul " + sampleEv.timeStr + " WIB."));
             }
           }
           return;
@@ -1445,7 +1453,7 @@
               state.pengingatWaktu.lastTriggeredKey = trigKey;
               saveState();
               showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
-              playReminderChimeAndVoice(ev.title + " pukul " + ev.timeStr + " WIB.");
+              playReminderChimeAndVoice(ev.narration || (ev.title + " pukul " + ev.timeStr + " WIB."));
             }
           }
         }
@@ -1476,7 +1484,7 @@
               if (at <= Date.now()) return;
               items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
                 title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
-                message:(ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)",
+                message:ev.narration ? ev.desc : (ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)",
                 soundEnabled:state.pengingatWaktu.soundEnabled !== false,
                 voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
             });
@@ -1554,6 +1562,13 @@
             '<button type="button" data-action="tes-bunyi-pengingat" class="px-3 py-1.5 rounded-xl bg-emerald-950 hover:bg-emerald-900 text-amber-300 text-xs font-extrabold">' +
               '▶ Tes Pengingat' +
             '</button>' +
+          '</div>' +
+          '<div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-2">' +
+            '<p class="text-xs font-black text-emerald-950">Bel khusus hari Senin</p>' +
+            '<div class="flex flex-wrap gap-2">' +
+              '<button type="button" data-action="tes-bunyi-upacara-senin" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-white text-xs font-extrabold">▶ Tes Upacara 07:00</button>' +
+              '<button type="button" data-action="tes-bunyi-kbm-senin" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-white text-xs font-extrabold">▶ Tes KBM 07:50</button>' +
+            '</div>' +
           '</div>' +
           '<div class="space-y-2">' +
             '<p class="text-xs font-black text-slate-800 uppercase">Daftar Waktu Penting (' + esc(dayName) + ')</p>' +
@@ -12549,6 +12564,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
                 " • Pulang: " + tlNow.pulangStr + " WIB";
             } else {
               bellSumEl.textContent = tlNow.dayName + " • Masuk: " + tlNow.masukStr +
+                (tlNow.isSenin ? " • Upacara: " + tlNow.upacaraStr : "") +
                 " • KBM: " + tlNow.mulaiKbmStr +
                 " • Istirahat 1: " + tlNow.istirahat1Str +
                 " • ISOMA: " + tlNow.istirahat2Str +
@@ -20345,6 +20361,10 @@ function openF4Preview(reportType) {
             openPengingatWaktuSubModal();
           } else if (act === "tes-bunyi-pengingat") {
             checkDailyBellReminders(true);
+          } else if (act === "tes-bunyi-upacara-senin") {
+            checkDailyBellReminders("UPACARA_SENIN");
+          } else if (act === "tes-bunyi-kbm-senin") {
+            checkDailyBellReminders("MULAI_KBM_SENIN");
           } else if (act === "tes-bunyi-isoma-selesai") {
             checkDailyBellReminders("SELESAI_ISOMA");
           } else if (act === "toggle-pengingat-aktif") {
