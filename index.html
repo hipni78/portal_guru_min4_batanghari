@@ -1546,14 +1546,15 @@
       function openSpecialBell_(){
         if(!canSendSpecialBell_()){showToast("Bel khusus hanya untuk akun Wakakur terverifikasi.","error");return;}
         var templates={
-          PULANG:{title:"Pulang lebih awal",message:"Assalamualaikum warahmatullahi wabarakatuh. Diberitahukan kepada seluruh guru dan tenaga kependidikan bahwa hari ini peserta didik dipulangkan lebih awal. Terima kasih. Wassalamualaikum warahmatullahi wabarakatuh."},
-          RAPAT:{title:"Panggilan rapat",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Bapak dan Ibu guru serta tenaga kependidikan dimohon hadir mengikuti rapat madrasah sesuai arahan Wakakur. Waalaikumsalam warahmatullahi wabarakatuh."},
-          PENTING:{title:"Pengumuman penting",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Mohon menyimak pengumuman dari madrasah. Waalaikumsalam warahmatullahi wabarakatuh."},
-          KHUSUS:{title:"Kegiatan khusus",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Waalaikumsalam warahmatullahi wabarakatuh."}
+          PULANG:{tone:"PULANG",title:"Pulang lebih awal",message:"Assalamualaikum warahmatullahi wabarakatuh. Diberitahukan kepada seluruh guru dan tenaga kependidikan bahwa hari ini peserta didik dipulangkan lebih awal. Terima kasih. Wassalamualaikum warahmatullahi wabarakatuh."},
+          RAPAT:{tone:"RAPAT",title:"Panggilan rapat",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Bapak dan Ibu guru serta tenaga kependidikan dimohon hadir mengikuti rapat madrasah sesuai arahan Wakakur. Waalaikumsalam warahmatullahi wabarakatuh."},
+          PENTING:{tone:"PENTING",title:"Pengumuman penting",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Mohon menyimak pengumuman dari madrasah. Waalaikumsalam warahmatullahi wabarakatuh."},
+          KHUSUS:{tone:"KHUSUS",title:"Kegiatan khusus",message:"Assalamualaikum warahmatullahi wabarakatuh. Diberitahukan kepada seluruh guru dan tenaga kependidikan untuk mempersiapkan dan mendampingi kegiatan khusus madrasah sesuai arahan Wakakur. Terima kasih. Wassalamualaikum warahmatullahi wabarakatuh."}
         };
         var html='<div class="space-y-3">'+
           '<div id="sBellStatus" role="status" class="rounded-xl bg-slate-100 p-3 text-xs font-semibold">Memeriksa kesiapan server...</div>'+
-          '<label class="block text-xs font-bold">Jenis nada<select id="sBellTone" class="w-full p-2.5 border rounded-xl bg-white"><option value="PULANG">Pulang sekolah</option><option value="RAPAT">Panggilan rapat</option><option value="PENTING">Pengumuman penting</option><option value="KHUSUS" selected>Bel khusus</option></select></label>'+
+          '<label class="block text-xs font-bold">Jenis pengumuman<select id="sBellType" class="w-full p-2.5 border rounded-xl bg-white"><option value="PULANG" selected>Pulang lebih awal</option><option value="RAPAT">Panggilan rapat</option><option value="PENTING">Pengumuman penting</option><option value="KHUSUS">Kegiatan khusus</option></select></label>'+
+          '<label class="block text-xs font-bold">Nada bel<select id="sBellTone" class="w-full p-2.5 border rounded-xl bg-white"><option value="PULANG" selected>Bel pulang</option><option value="RAPAT">Bel panggilan rapat</option><option value="PENTING">Bel pengumuman penting</option><option value="KHUSUS">Bel khusus</option></select></label>'+
           '<label class="block text-xs font-bold">Judul<input maxlength="80" id="sBellTitle" value="'+esc(templates.PULANG.title)+'" class="w-full p-2.5 border rounded-xl"></label>'+
           '<label class="block text-xs font-bold">Narasi<textarea maxlength="600" rows="5" id="sBellText" class="w-full p-2.5 border rounded-xl">'+esc(templates.PULANG.message)+'</textarea></label>'+
           '<label class="block text-xs font-bold">Tujuan<select id="sBellAudience" class="w-full p-2.5 border rounded-xl bg-white"><option value="self" selected>Tes ke HP saya</option><option value="all" disabled>Semua guru dan tendik</option><option value="guru" disabled>Seluruh guru</option><option value="tendik" disabled>Tenaga kependidikan</option></select></label>'+
@@ -1561,9 +1562,15 @@
           '<p class="text-xs text-slate-500">Bel khusus tidak mengubah jadwal reguler. HP penerima harus terdaftar dan terhubung internet. Untuk pulang lebih awal, pengaturan pembatalan bel reguler belum diaktifkan pada tahap pengujian.</p>'+
           '<div class="border-t pt-3"><p class="text-sm font-bold">Riwayat pengiriman</p><button id="sBellRefresh" type="button" class="text-xs font-bold text-emerald-800 underline">Perbarui riwayat</button><div id="sBellHistory" class="space-y-1 text-xs">Belum dimuat.</div></div></div>';
         openSubModal("Bel Khusus Madrasah","Khusus Wakakur • Push notification DEV",html);
-        var el=function(id){return document.getElementById(id);},tone=el("sBellTone"),title=el("sBellTitle"),body=el("sBellText"),aud=el("sBellAudience"),send=el("sBellSend"),status=el("sBellStatus"),history=el("sBellHistory");
-        if(!tone||!title||!body||!aud||!send||!status||!history)return;
-        // Nada dapat dipilih tanpa menghapus judul dan narasi yang sudah diedit.
+        var el=function(id){return document.getElementById(id);},kind=el("sBellType"),tone=el("sBellTone"),title=el("sBellTitle"),body=el("sBellText"),aud=el("sBellAudience"),send=el("sBellSend"),status=el("sBellStatus"),history=el("sBellHistory");
+        if(!kind||!tone||!title||!body||!aud||!send||!status||!history)return;
+        function applySpecialBellTemplate_(){
+          var template=templates[kind.value];if(!template)return;
+          title.value=template.title;body.value=template.message;tone.value=template.tone;
+        }
+        kind.addEventListener("change",applySpecialBellTemplate_);
+        applySpecialBellTemplate_();
+        // Jenis pengumuman memuat narasi dan nada yang sesuai; pilihan nada sendiri tidak menghapus edit narasi.
         var enabled=false, pendingId=null, pendingFingerprint="";
         function loadHistory(){
           window.portalAuthAdminCall("auth_special_bell_history",{},function(r){
