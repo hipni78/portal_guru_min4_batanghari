@@ -47,12 +47,18 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         audio.putExtra("id", id);
         audio.putExtra("soundEnabled", soundEnabled);
         audio.putExtra("voiceEnabled", voiceEnabled);
+        final String runToken = simulation ? intent.getStringExtra("simulationToken") : null;
+        if (runToken != null) audio.putExtra("simulationToken", runToken);
+        // AlarmManager's wake lock ends when onReceive returns; bridge that gap
+        // until the foreground audio service acquires its own bounded CPU lock.
+        BellAudioService.acquireLaunchWakeLock(context);
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(audio);
             else context.startService(audio);
         } catch (RuntimeException ex) {
             android.util.Log.e("MIN4Bell", "Tidak dapat memulai layanan audio", ex);
-            if (simulation) BellSimulation.audioFailed(context);
+            BellAudioService.releaseLaunchWakeLock();
+            if (simulation) BellSimulation.reportAudio(context, runToken, "FAILED", "Android menolak memulai layanan audio", null, null, null);
         }
         // Isi ulang jendela alarm setelah bel jadwal (bukan pengujian manual).
         if (id.startsWith("school-")) NativeBellScheduler.restore(context);

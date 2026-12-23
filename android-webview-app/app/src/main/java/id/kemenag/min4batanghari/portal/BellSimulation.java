@@ -113,15 +113,30 @@ final class BellSimulation {
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         SharedPreferences.Editor editor = sp.edit().putString("status", "RECEIVED")
                 .putLong("receivedWall", System.currentTimeMillis()).putLong("delayMs", now - due)
+                .putString("audioRunToken", token).putString("audioStage", "WAITING_SERVICE")
                 .remove("token");
         if (pm != null) editor.putBoolean("screenOff", !pm.isInteractive());
         return editor.commit();
     }
 
-    static synchronized void audioFailed(Context context) {
+    // Audio callbacks are associated with the exact one-shot test. A previous
+    // playback cannot update the result of a newer scheduled simulation.
+    static synchronized void reportAudio(Context context, String runToken, String stage,
+            String detail, Boolean toneAccepted, Integer alarmVolume, Integer alarmMax) {
+        if (runToken == null) return;
         SharedPreferences sp = prefs(context);
-        if ("RECEIVED".equals(sp.getString("status", "")))
-            sp.edit().putString("status", "AUDIO_FAILED").apply();
+        if (!runToken.equals(sp.getString("audioRunToken", ""))
+                || !"RECEIVED".equals(sp.getString("status", ""))) return;
+        SharedPreferences.Editor edit = sp.edit().putString("audioStage", stage)
+                .putLong("audioUpdatedWall", System.currentTimeMillis());
+        if (detail != null) edit.putString("audioDetail", detail);
+        if (toneAccepted != null) edit.putBoolean("toneAccepted", toneAccepted);
+        if (alarmVolume != null) edit.putInt("alarmVolume", alarmVolume);
+        if (alarmMax != null) edit.putInt("alarmMax", alarmMax);
+        if ("TTS_STARTED".equals(stage)) edit.putBoolean("ttsStarted", true);
+        if ("COMPLETE".equals(stage)) edit.putBoolean("ttsCompleted", true);
+        if ("FAILED".equals(stage)) edit.putString("status", "AUDIO_FAILED");
+        edit.apply();
     }
 
     static synchronized String status(Context context) {
@@ -133,6 +148,15 @@ final class BellSimulation {
             state = "EXPIRED";
             sp.edit().putString("status", state).remove("token").commit();
         }
+        // If Android kills the process without a callback, do not leave a
+        // successful-looking RECEIVED status indefinitely. No test is retried.
+        String stage = sp.getString("audioStage", "");
+        long receivedElapsed = due + sp.getLong("delayMs", 0L);
+        if ("RECEIVED".equals(state) && !stage.isEmpty() && !"COMPLETE".equals(stage)
+                && due > 0L && (now < receivedElapsed || now > receivedElapsed + 120000L)) {
+            state = "AUDIO_FAILED";
+            sp.edit().putString("status", state).putString("audioDetail", "Layanan audio tidak selesai; tahap terakhir: " + stage).apply();
+        }
         try {
             JSONObject obj = new JSONObject();
             obj.put("status", state);
@@ -142,6 +166,14 @@ final class BellSimulation {
             obj.put("remainingMs", "PENDING".equals(state) ? Math.max(0L, due - now) : 0L);
             if (sp.contains("delayMs")) obj.put("delayMs", sp.getLong("delayMs", 0L));
             if (sp.contains("screenOff")) obj.put("screenOff", sp.getBoolean("screenOff", false));
+            if (sp.contains("audioStage")) obj.put("audioStage", sp.getString("audioStage", ""));
+            if (sp.contains("audioDetail")) obj.put("audioDetail", sp.getString("audioDetail", ""));
+            if (sp.contains("audioUpdatedWall")) obj.put("audioUpdatedWall", sp.getLong("audioUpdatedWall", 0L));
+            if (sp.contains("toneAccepted")) obj.put("toneAccepted", sp.getBoolean("toneAccepted", false));
+            if (sp.contains("ttsStarted")) obj.put("ttsStarted", sp.getBoolean("ttsStarted", false));
+            if (sp.contains("ttsCompleted")) obj.put("ttsCompleted", sp.getBoolean("ttsCompleted", false));
+            if (sp.contains("alarmVolume")) obj.put("alarmVolume", sp.getInt("alarmVolume", 0));
+            if (sp.contains("alarmMax")) obj.put("alarmMax", sp.getInt("alarmMax", 0));
             AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
             obj.put("exactAllowed", am != null && (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()));
             return obj.toString();

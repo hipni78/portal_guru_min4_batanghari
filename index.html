@@ -1834,7 +1834,14 @@
             line = "Target: " + bellSimulationClock_(info.dueWall) + " · Diterima: " + bellSimulationClock_(info.receivedWall);
             if (Number.isFinite(lag)) line += " · Selisih: " + lag + " detik";
             if (typeof info.screenOff === "boolean") line += " · Layar: " + (info.screenOff ? "mati" : "menyala");
-            line += info.status === "AUDIO_FAILED" ? " · Layanan audio gagal dimulai." : " · Alarm diterima; pastikan nada dan narasi terdengar.";
+            var audioStages = {WAITING_SERVICE: "Menunggu layanan audio", SERVICE_STARTED: "Layanan audio mulai", FOREGROUND_READY: "Layanan audio siap", TONE_PLAYING: "Meminta nada", TONE_DONE: "Pola nada selesai diproses", TONE_REJECTED: "Nada tidak diterima", TTS_INITIALIZING: "Menyiapkan TTS", TTS_STARTED: "Narasi mulai diproses", COMPLETE: "Narasi selesai diproses Android", FAILED: "Audio gagal"};
+            line += info.status === "AUDIO_FAILED" ? " · Layanan audio gagal." : " · Alarm diterima; pastikan nada dan narasi terdengar.";
+            if (typeof info.audioStage === "string" && audioStages[info.audioStage]) line += " · " + audioStages[info.audioStage];
+            if (typeof info.toneAccepted === "boolean") line += " · Nada: " + (info.toneAccepted ? "diterima Android" : "tidak diterima");
+            if (info.ttsCompleted === true) line += " · TTS: selesai";
+            else if (info.ttsStarted === true) line += " · TTS: mulai";
+            if (typeof info.alarmVolume === "number" && typeof info.alarmMax === "number") line += " · Volume alarm: " + info.alarmVolume + "/" + info.alarmMax + (info.alarmVolume === 0 ? " (senyap)" : "");
+            if (info.audioDetail) line += " · " + String(info.audioDetail).slice(0, 200);
           } else if (info.status === "CANCELED") line = "Simulasi dibatalkan.";
           else if (info.status === "EXPIRED") line = "Simulasi kedaluwarsa/tidak diterima. Silakan tes ulang.";
           else if (info.status === "FAILED") line = "Simulasi gagal dijadwalkan.";
