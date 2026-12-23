@@ -29,7 +29,9 @@ public class SpecialBellMessagingService extends FirebaseMessagingService {
                 while(keys.hasNext()){String k=keys.next();if(seen.optLong(k)<now-86400000L)old.add(k);}
                 for(String k:old)seen.remove(k);
                 seen.put(id,now);
-                if(!p.edit().putString("seen",seen.toString()).commit())return;
+                if(!p.edit().putString("seen",seen.toString())
+                    .putLong("lastReceivedAt", now)
+                    .putLong("lastDeliveryDelayMs", now - (expires - 300000L)).commit())return;
             }
             Intent i=new Intent(this,BellAlarmReceiver.class);
             i.putExtra("id","SPECIAL_"+tone+"_"+id);

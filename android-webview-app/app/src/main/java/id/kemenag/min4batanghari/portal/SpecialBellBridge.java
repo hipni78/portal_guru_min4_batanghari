@@ -50,6 +50,7 @@ final class SpecialBellBridge {
                     if (!ptk.matches("(?:GR|TK|KM)-[A-Za-z0-9_-]{1,20}") || !gas.matches("https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]+/exec") || expiry<=System.currentTimeMillis() || expiry>System.currentTimeMillis()+8L*86400000) throw new IllegalArgumentException();
                     p.edit().putString("ptk",ptk).putLong("expiresAt",expiry).putString("gasUrl",gas).apply();
                     res.put("ok",true);
+                    if (c instanceof MainActivity) ((MainActivity)c).onSpecialBellBound();
                 } else if ("token".equals(op)) {
                     if(FirebaseApp.getApps(app).isEmpty()){res.put("ok",false);res.put("error","Firebase belum dikonfigurasi.");reply.postMessage(res.toString());return;}
                     FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task->{

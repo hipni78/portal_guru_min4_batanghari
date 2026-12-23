@@ -118,3 +118,22 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
   try{cp.execFileSync('javac',['-d',out,path.resolve(__dirname,'../android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/SpecialBellNarration.java'),path.resolve(__dirname,'LongNarrationCheck.java')],{stdio:'inherit'});cp.execFileSync('java',['-cp',out,'id.kemenag.min4batanghari.portal.LongNarrationCheck'],{stdio:'inherit'});}finally{fs.rmSync(out,{recursive:true,force:true});}
  }
 }
+
+// Readiness is a user-consented Android-only flow; no server send or broadcast change.
+{
+  const path=require('path'),root=path.resolve(__dirname,'../android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal');
+  const main=fs.readFileSync(path.join(root,'MainActivity.java'),'utf8');
+  const bridge=fs.readFileSync(path.join(root,'SpecialBellBridge.java'),'utf8');
+  const receiver=fs.readFileSync(path.join(root,'SpecialBellMessagingService.java'),'utf8');
+  const manifest=fs.readFileSync(path.resolve(__dirname,'../android-webview-app/app/src/main/AndroidManifest.xml'),'utf8');
+  assert(main.includes('isIgnoringBatteryOptimizations(getPackageName())'));
+  assert(main.includes('ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));
+  assert(main.includes('setNeutralButton("Kesiapan notifikasi"'));
+  assert(main.includes('getBoolean(KEY_READINESS_PROMPT, false)'));
+  assert(main.includes('setNegativeButton(automatic ? "Nanti" : "Tutup"'));
+  assert(bridge.includes('((MainActivity)c).onSpecialBellBound()'));
+  assert(receiver.includes('now - (expires - 300000L)'));
+  assert(receiver.includes('expires<=now'));
+  assert(manifest.includes('android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));
+  console.log('PASS: readiness checks, user-initiated settings, one-time prompt and local timing, expiry preserved');
+}
