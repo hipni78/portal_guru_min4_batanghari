@@ -101,6 +101,7 @@ jobs:
           node ../tools/test_bell_simulation_dev.cjs
           node ../tools/test_presensi_libur_dev.cjs
           node ../tools/test_pantau_libur_dev.cjs
+          node ../tools/test_guru_exports_dev.cjs
 
       - name: Build signed DEV APK
         env:

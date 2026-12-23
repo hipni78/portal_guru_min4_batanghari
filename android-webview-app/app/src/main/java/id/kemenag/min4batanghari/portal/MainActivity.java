@@ -44,6 +44,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private SkpDriveAndroid skpDrive;
+    private GuruDocumentExportBridge guruDocumentExport;
     private ApkUpdater apkUpdater;
     private static final int PERM_REQUEST_CODE = 101;
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
@@ -84,6 +85,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(webView);
         apkUpdater = new ApkUpdater(this);
         webView.addJavascriptInterface(new NativeBellBridge(this), "AndroidBell");
+        guruDocumentExport = new GuruDocumentExportBridge(this, webView);
         // Restrict the new Drive flow to the DEV bundled portal. Existing WebView state stays intact.
         skpDrive = new SkpDriveAndroid(this, webView);
         new RememberedPortalSession(this, webView);
@@ -660,6 +662,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (guruDocumentExport != null && guruDocumentExport.handleResult(requestCode, resultCode, data)) return;
         if (apkUpdater != null) apkUpdater.result(requestCode, resultCode);
     }
 
@@ -676,6 +679,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         if (apkUpdater != null) { apkUpdater.destroy(); apkUpdater = null; }
         if (skpDrive != null) { skpDrive.destroy(); skpDrive = null; }
+        if (guruDocumentExport != null) { guruDocumentExport.destroy(); guruDocumentExport = null; }
         if (pendingWebPermissionRequest != null) {
             pendingWebPermissionRequest.deny();
             pendingWebPermissionRequest = null;
