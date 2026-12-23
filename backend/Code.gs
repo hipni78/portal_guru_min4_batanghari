@@ -184,7 +184,7 @@ function doPost(e) {
     }
     // PORTAL_AUTH_ADMIN_BRIDGE — jembatan POST + JSONP untuk UI lintas-origin.
     // Kunci hasil acak hanya dipakai sekali; token dan payload tetap di badan POST.
-    if ((/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action) || /^auth_special_bell_(register|unregister|status|send|history)$/.test(action)) && payload.bridgeRequestId) {
+    if ((/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action) || /^auth_special_bell_(register|unregister|status|send|history|delete_history)$/.test(action)) && payload.bridgeRequestId) {
       var bridgeId = String(payload.bridgeRequestId);
       if (!/^[A-Za-z0-9_-]{24,80}$/.test(bridgeId)) {
         return jsonResponse_({ ok:false, error:"ID permintaan admin tidak valid." });
@@ -1281,7 +1281,7 @@ function handlePortalAuthAction_(action, p) {
   if (action === "auth_me") return { ok:true, account:publicPortalAccount_(session.account), expiresAt:session.expiresAt, rememberDevice:session.rememberDevice };
   if (action === "auth_logout") return revokePortalSession_(session.tokenHash);
   if (action === "auth_change_password") return changePortalPassword_(session, p);
-  if (/^auth_special_bell_(register|unregister|status|send|history)$/.test(action)) return handleSpecialBell_(action, session, p);
+  if (/^auth_special_bell_(register|unregister|status|send|history|delete_history)$/.test(action)) return handleSpecialBell_(action, session, p);
   if (action === "auth_admin_list") return listPortalAccounts_(session);
   if (action === "auth_admin_login_history") return getPortalLoginHistory_(session, p);
   if (action === "auth_admin_create") return createPortalAccount_(session, p);
@@ -2057,11 +2057,30 @@ function handleSpecialBell_(action,session,p){
   }
   if(action==="auth_special_bell_history"){
     var all=props.getProperties(), rows=Object.keys(all).filter(function(k){return k.indexOf(SPECIAL_BELL_EVENT_PREFIX_)===0;})
-      .map(function(k){return specialBellJson_(all[k]);}).filter(Boolean).sort(function(x,y){return y.at-x.at;}).slice(0,20);
+      .map(function(k){return specialBellJson_(all[k]);}).filter(function(e){return e&&!e.hiddenAt;}).sort(function(x,y){return y.at-x.at;}).slice(0,20);
     return {ok:true,events:rows.map(function(e){return {id:e.id,at:e.at,title:e.title,message:e.message||"",tone:e.tone||"",audience:e.audience,status:e.status,total:e.total,accepted:e.accepted,received:Object.keys(e.received||{}).length,failed:e.failed};})};
   }
+  if(action==="auth_special_bell_delete_history")return specialBellDeleteHistory_(p);
   if(action==="auth_special_bell_send")return specialBellSend_(session,p);
   return {ok:false,error:"Aksi tidak dikenal."};
+}
+function specialBellDeleteHistory_(p){
+  var scope=String(p.scope||""), id=String(p.eventId||"");
+  if(p.confirm!==true||["one","self","all"].indexOf(scope)===-1||(scope==="one"&&!specialBellId_(id)))return {ok:false,error:"Pilih riwayat dan konfirmasi penghapusan."};
+  var props=specialBellProps_(),lock=LockService.getScriptLock();lock.waitLock(15000);
+  var removed=0,skipped=0;
+  try{
+    var all=props.getProperties();
+    Object.keys(all).filter(function(k){return k.indexOf(SPECIAL_BELL_EVENT_PREFIX_)===0;}).forEach(function(k){
+      var e=specialBellJson_(all[k]);
+      if(!e||e.hiddenAt||(scope==="one"&&k!==SPECIAL_BELL_EVENT_PREFIX_+id)||(scope==="self"&&e.audience!=="self"))return;
+      if(e.status==="PROCESSING"){skipped++;return;}
+      // Keep the idempotency and receipt metadata until normal event retention expires.
+      e.hiddenAt=Date.now();delete e.title;delete e.message;delete e.tone;
+      props.setProperty(k,JSON.stringify(e));removed++;
+    });
+  }finally{lock.releaseLock();}
+  return {ok:true,removed:removed,skipped:skipped};
 }
 function specialBellSend_(session,p){
   if(!specialBellAdmin_(session))return {ok:false,error:"Akses ditolak."};

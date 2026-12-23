@@ -31,6 +31,43 @@ assert.equal(ctx.handleSpecialBell_('auth_special_bell_history',sessions[0],{}).
 delete db.MIN4_BELL_LAST_SEND;revoked.push(2);db.PORTAL_BEL_FCM_BROADCAST_ENABLED='true';
 let all=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('all',id(8)));assert.equal(all.accepted,2);assert.equal(sent.length,3);assert(!sent.some(x=>x.message.data.recipientPtk==='TK-01'));
 assert.equal(ctx.handleSpecialBell_('auth_special_bell_history',sessions[1],{}).ok,false);
+
+// Delete is role-gated, confirmed and never sends; remove message data while preserving idempotency.
+const deleteHistory=(session,scope,eventId,confirm=true)=>ctx.handleSpecialBell_('auth_special_bell_delete_history',session,{scope,eventId,confirm});
+const history=()=>ctx.handleSpecialBell_('auth_special_bell_history',sessions[0],{}).events;
+const prop=id=>ctx.SPECIAL_BELL_EVENT_PREFIX_+id;
+const devicesBefore=Object.fromEntries(Object.entries(db).filter(([k])=>k.startsWith(ctx.SPECIAL_BELL_DEVICE_PREFIX_)));
+assert.equal(deleteHistory(sessions[1],'all').ok,false);
+assert.equal(deleteHistory(sessions[0],'all','',false).ok,false);
+assert.equal(deleteHistory(sessions[0],'invalid').ok,false);
+assert.equal(deleteHistory(sessions[0],'one','invalid').ok,false);
+assert.equal(history().length,2);
+assert.equal(deleteHistory(sessions[0],'self').removed,1);
+assert.equal(history().length,1);assert.equal(history()[0].audience,'all');
+assert.equal(JSON.parse(db[prop(id(9))]).message,undefined);
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('self')).duplicate,true);
+assert.equal(ctx.specialBellAck_({eventId:id(9),deviceId:id(1),proof:proof(1)}).ok,true);
+assert.equal(deleteHistory(sessions[0],'one',id(8)).removed,1);
+assert.equal(history().length,0);
+db[prop(id(7))]=JSON.stringify({id:id(7),at:now,title:'active',message:'pending',audience:'all',status:'PROCESSING',targets:[]});
+assert.equal(deleteHistory(sessions[0],'all').skipped,1);
+assert.equal(history().length,1);
+const completed=JSON.parse(db[prop(id(7))]);completed.status='COMPLETE';db[prop(id(7))]=JSON.stringify(completed);
+assert.equal(deleteHistory(sessions[0],'all').removed,1);
+assert.equal(history().length,0);
+assert.deepEqual(Object.fromEntries(Object.entries(db).filter(([k])=>k.startsWith(ctx.SPECIAL_BELL_DEVICE_PREFIX_))),devicesBefore);
+assert.equal(db.PORTAL_BEL_FCM_ENABLED,'true');assert.equal(db.PORTAL_BEL_FCM_BROADCAST_ENABLED,'true');
+assert.equal(sent.length,3);
+console.log('PASS: confirmed Wakakur-only selected/test/all history deletion, processing protection, receipt and idempotency retained, no real send');
+// Simulate actual audience routing exclusively with the mocked FCM transport.
+revoked.pop();
+for(const [aud,expected,ev] of [['guru',['GR-08','GR-01'],id(6)],['tendik',['TK-01'],id(5)],['all',['GR-08','GR-01','TK-01'],id(4)]]){
+  delete db.MIN4_BELL_LAST_SEND;
+  const before=sent.length,r=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event(aud,ev));
+  assert.equal(r.ok,true);assert.equal(r.accepted,expected.length);
+  assert.deepEqual(sent.slice(before).map(x=>x.message.data.recipientPtk).sort(),expected.slice().sort());
+}
+console.log('PASS: guru, tendik and all audience routing using mock FCM');
 console.log('PASS: server role gate, disabled-by-default, self only, duplicate guard, authenticated receipt, revoked session exclusion, confirmation');
 
 
@@ -40,13 +77,19 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
   const start = index.indexOf('      function openSpecialBell_(){');
   const end = index.indexOf('      function formatRecTimeSuffix',start);
   assert(start>=0 && end>start);
-  const elements=Object.fromEntries(['sBellType','sBellTone','sBellToneHint','sBellCount','sBellTitle','sBellText','sBellAudience','sBellSend','sBellStatus','sBellHistory','sBellPreview','sBellRefresh'].map(id=>[id,{value:'',disabled:false,isConnected:true,options:[],listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(){}}]));
+  const elements=Object.fromEntries(['sBellType','sBellTone','sBellToneHint','sBellCount','sBellTitle','sBellText','sBellAudience','sBellSend','sBellStatus','sBellHistory','sBellPreview','sBellRefresh','sBellDeleteTest','sBellDeleteAll'].map(id=>[id,{value:'',disabled:false,isConnected:true,options:[],listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(){}}]));
   const type=elements.sBellType, tone=elements.sBellTone, title=elements.sBellTitle, body=elements.sBellText, aud=elements.sBellAudience;
   type.value='PULANG';aud.options=[{value:'self',text:'Tes ke HP saya'},{value:'all',text:'Semua guru dan tendik'}];aud.value='self';
-  let markup='', lastPreview=null;
-  const sandbox={canSendSpecialBell_:()=>true,showToast:()=>{},esc:s=>s,openSubModal:(_title,_sub,html)=>{markup=html;},document:{getElementById:id=>elements[id],createElement:()=>({})},window:{Min4SpecialBellNative:{},portalAuthAdminCall:(action,p,done)=>done(action.endsWith('status')?{ok:true,enabled:false,registered:0,self:0}:{ok:true,events:[]})},specialBellNative_:(op,data,done)=>{assert.equal(op,'preview');lastPreview=data;done({ok:true});}};
+  let markup='', lastPreview=null, confirmed=false, deleted=[], rendered=[]; elements.sBellHistory.appendChild=node=>rendered.push(node);
+  const sandbox={canSendSpecialBell_:()=>true,showToast:()=>{},esc:s=>s,openSubModal:(_title,_sub,html)=>{markup=html;},document:{getElementById:id=>elements[id],createElement:()=>({})},window:{Min4SpecialBellNative:{},confirm:()=>confirmed,portalAuthAdminCall:(action,p,done)=>{if(action.endsWith('delete_history')){deleted.push(p);return done({ok:true,removed:1,skipped:0});}done(action.endsWith('status')?{ok:true,enabled:false,registered:0,self:0}:{ok:true,events:[{id:'abc',at:now,title:'test',status:'COMPLETE',audience:'self',accepted:1,total:1,received:1,message:'text'}]});}},specialBellNative_:(op,data,done)=>{assert.equal(op,'preview');lastPreview=data;done({ok:true});}};
   vm.createContext(sandbox);vm.runInContext(index.slice(start,end),sandbox);sandbox.openSpecialBell_();
   assert(markup.includes('Jenis pengumuman') && markup.includes('id="sBellType"') && markup.includes('id="sBellTone"'));
+  assert(markup.includes('Hapus riwayat tes')&&markup.includes('Hapus semua riwayat'));
+  elements.sBellDeleteTest.onclick();assert.equal(deleted.length,0);
+  confirmed=true;elements.sBellDeleteTest.onclick();assert.equal(deleted[0].scope,'self');assert.equal(deleted[0].confirm,true);
+  elements.sBellDeleteAll.onclick();assert.equal(deleted[1].scope,'all');
+  rendered.find(node=>node.textContent==='Hapus riwayat ini').onclick();
+  assert.equal(deleted[2].scope,'one');assert.equal(deleted[2].eventId,'abc');
   const expected={PULANG:['Pulang lebih awal','dipulangkan lebih awal'],RAPAT:['Panggilan rapat','rapat madrasah'],PENTING:['Pengumuman penting','pengumuman dari madrasah'],KHUSUS:['Kegiatan khusus','kegiatan khusus madrasah']};
   const unique=new Set();
   for(const [key,[heading,phrase]] of Object.entries(expected)){

@@ -1572,7 +1572,7 @@
           '<label class="block text-xs font-bold">Tujuan<select id="sBellAudience" class="w-full p-2.5 border rounded-xl bg-white"><option value="self" selected>Tes ke HP saya</option><option value="all" disabled>Semua guru dan tendik</option><option value="guru" disabled>Seluruh guru</option><option value="tendik" disabled>Tenaga kependidikan</option></select></label>'+
           '<div class="flex flex-wrap gap-2"><button id="sBellPreview" type="button" class="px-3 py-2 rounded-xl border text-emerald-950 font-bold">Tes suara lokal</button><button id="sBellSend" type="button" disabled class="px-3 py-2 rounded-xl bg-emerald-900 disabled:opacity-50 text-white font-bold">Kirim bel khusus</button></div>'+
           '<p class="text-xs text-slate-500">Bel khusus tidak mengubah jadwal reguler. HP penerima harus terdaftar dan terhubung internet. Untuk pulang lebih awal, pengaturan pembatalan bel reguler belum diaktifkan pada tahap pengujian.</p>'+
-          '<div class="border-t pt-3"><p class="text-sm font-bold">Riwayat pengiriman</p><button id="sBellRefresh" type="button" class="text-xs font-bold text-emerald-800 underline">Perbarui riwayat</button><div id="sBellHistory" class="space-y-1 text-xs">Belum dimuat.</div></div></div>';
+          '<div class="border-t pt-3"><p class="text-sm font-bold">Riwayat pengiriman</p><div class="flex flex-wrap gap-2 py-2"><button id="sBellRefresh" type="button" class="px-2 py-1 border rounded-lg text-xs font-bold text-emerald-800">Perbarui</button><button id="sBellDeleteTest" type="button" class="px-2 py-1 border rounded-lg text-xs font-bold text-red-700">Hapus riwayat tes</button><button id="sBellDeleteAll" type="button" class="px-2 py-1 border rounded-lg text-xs font-bold text-red-700">Hapus semua riwayat</button></div><div id="sBellHistory" class="space-y-1 text-xs">Belum dimuat.</div></div></div>';
         openSubModal("Bel Khusus Madrasah","Khusus Wakakur • Push notification DEV",html);
         var el=function(id){return document.getElementById(id);},kind=el("sBellType"),tone=el("sBellTone"),hint=el("sBellToneHint"),count=el("sBellCount"),title=el("sBellTitle"),body=el("sBellText"),aud=el("sBellAudience"),send=el("sBellSend"),status=el("sBellStatus"),history=el("sBellHistory");
         if(!kind||!tone||!hint||!count||!title||!body||!aud||!send||!status||!history)return;
@@ -1599,12 +1599,29 @@
         applySpecialBellTemplate_();
         // Edit isi narasi mengubah nada otomatis; mode manual selalu dipertahankan sampai dipilih ulang.
         var enabled=false, pendingId=null, pendingFingerprint="";
+        var deletingHistory=false;
+        function deleteHistory(scope,eventId){
+          if(deletingHistory||!canSendSpecialBell_())return;
+          var label=scope==="one"?"riwayat pengiriman ini":scope==="self"?"seluruh riwayat tes ke HP saya":"seluruh riwayat pengiriman Bel Khusus";
+          if(!window.confirm("Hapus "+label+"? Riwayat yang sudah dihapus tidak dapat ditampilkan kembali dan tidak membatalkan bel yang sudah dikirim."))return;
+          deletingHistory=true;
+          el("sBellDeleteTest").disabled=el("sBellDeleteAll").disabled=true;
+          window.portalAuthAdminCall("auth_special_bell_delete_history",{scope:scope,eventId:eventId||"",confirm:true},function(r){
+            deletingHistory=false;
+            if(!history.isConnected)return;
+            el("sBellDeleteTest").disabled=el("sBellDeleteAll").disabled=false;
+            if(!r||!r.ok)return showToast((r&&r.error)||"Riwayat belum dapat dihapus.","error");
+            showToast(r.removed+" riwayat dihapus."+(r.skipped?" "+r.skipped+" masih diproses; coba kembali nanti.":""),"success");loadHistory();
+          });
+        }
+        el("sBellDeleteTest").onclick=function(){deleteHistory("self");};
+        el("sBellDeleteAll").onclick=function(){deleteHistory("all");};
         function loadHistory(){
           window.portalAuthAdminCall("auth_special_bell_history",{},function(r){
             if(!history.isConnected)return;history.textContent="";
             if(!r||!r.ok){history.textContent="Riwayat belum tersedia.";return;}
             if(!r.events||!r.events.length){history.textContent="Belum ada pengiriman.";return;}
-            r.events.forEach(function(e){var line=document.createElement("p");line.className="border-b py-1";line.textContent=new Date(e.at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" • "+e.title+" • "+e.audience+" • "+e.status+" • FCM "+e.accepted+"/"+e.total+" • diterima "+e.received;history.appendChild(line);if(e.message){var detail=document.createElement("p");detail.className="text-slate-600 pb-1";detail.textContent=(e.tone?"Nada "+e.tone+" • ":"")+e.message;history.appendChild(detail);}});
+            r.events.forEach(function(e){var line=document.createElement("p");line.className="border-b py-1";line.textContent=new Date(e.at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" • "+e.title+" • "+e.audience+" • "+e.status+" • FCM "+e.accepted+"/"+e.total+" • diterima "+e.received;history.appendChild(line);if(e.message){var detail=document.createElement("p");detail.className="text-slate-600 pb-1";detail.textContent=(e.tone?"Nada "+e.tone+" • ":"")+e.message;history.appendChild(detail);}if(e.status!=="PROCESSING"){var del=document.createElement("button");del.type="button";del.className="text-xs font-bold text-red-700 underline mb-2";del.textContent="Hapus riwayat ini";del.onclick=function(){deleteHistory("one",e.id);};history.appendChild(del);}});
           });
         }
         window.portalAuthAdminCall("auth_special_bell_status",{},function(r){
