@@ -23988,11 +23988,20 @@ function openF4Preview(reportType) {
           var text=clean(txt).split(/\r?\n/).map(function(v,i){return (i?'<w:br/>':'')+'<w:t xml:space="preserve">'+xml(v)+'</w:t>';}).join("");
           return '<w:p><w:pPr>'+(keep?'<w:keepNext/>':'')+'<w:spacing w:before="0" w:after="'+(after||0)+'" w:line="240" w:lineRule="auto"/><w:jc w:val="'+(align||"left")+'"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>'+(bold?'<w:b/>':'')+'<w:sz w:val="'+size+'"/><w:szCs w:val="'+size+'"/></w:rPr>'+text+'</w:r></w:p>';
         }
+        // A shared visual boundary, applied only to the Wakakur schedule reports.
+        function scheduleRowMark(p,index){
+          if(!Number.isInteger(p.dayColumn)||!p.rows[index])return null;
+          var day=p.rows[index][p.dayColumn];
+          return {dayColumn:p.dayColumn,start:index===0||p.rows[index-1][p.dayColumn]!==day,activity:p.dayColumn===0&&p.rows[index][1]==="*"};
+        }
+        function scheduleCellFill(mark,i){
+          return !mark?"":mark.start?"D5E5DB":mark.activity?"F0F2F3":i===mark.dayColumn?"F1F6F2":"";
+        }
         function wTable(widths,rows,border,compact){
           var total=widths.reduce(function(a,b){return a+b;},0);
           var bs=['top','left','bottom','right','insideH','insideV'].map(function(tag){return '<w:'+tag+' w:val="'+(border?'single':'nil')+'" w:sz="5" w:color="253B36"/>';}).join("");
           return '<w:tbl><w:tblPr><w:tblW w:w="'+total+'" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>'+bs+'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="'+(compact?0:55)+'" w:type="dxa"/><w:left w:w="'+(compact?0:85)+'" w:type="dxa"/><w:bottom w:w="'+(compact?0:55)+'" w:type="dxa"/><w:right w:w="'+(compact?0:85)+'" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+widths.map(function(w){return '<w:gridCol w:w="'+w+'"/>';}).join("")+'</w:tblGrid>'+rows.map(function(row){
-            return '<w:tr><w:trPr>'+(row.header?'<w:tblHeader/>':'')+(row.split?'':'<w:cantSplit/>')+'</w:trPr>'+row.cells.map(function(c,i){return '<w:tc><w:tcPr><w:tcW w:w="'+(row.merge?total:widths[i])+'" w:type="dxa"/>'+(row.merge?'<w:gridSpan w:val="'+widths.length+'"/>':'')+(row.header?'<w:shd w:fill="E2EDE7"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+c+'</w:tc>';}).join("")+'</w:tr>';
+            return '<w:tr><w:trPr>'+(row.header?'<w:tblHeader/>':'')+(row.split?'':'<w:cantSplit/>')+'</w:trPr>'+row.cells.map(function(c,i){return '<w:tc><w:tcPr><w:tcW w:w="'+(row.merge?total:widths[i])+'" w:type="dxa"/>'+(row.merge?'<w:gridSpan w:val="'+widths.length+'"/>':'')+(row.mark&&row.mark.start?'<w:tcBorders><w:top w:val="single" w:sz="14" w:color="253B36"/></w:tcBorders>':'')+(row.header?'<w:shd w:fill="E2EDE7"/>':scheduleCellFill(row.mark,i)?'<w:shd w:fill="'+scheduleCellFill(row.mark,i)+'"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+c+'</w:tc>';}).join("")+'</w:tr>';
           }).join("")+'</w:tbl>';
         }
         function wLogo(){
@@ -24005,7 +24014,7 @@ function openF4Preview(reportType) {
           var header=wTable([1500,usable-3000,1500],[{cells:[p.logo?wLogo():wPara("",20),kop,wPara("",20)]}],false,true);
           var line='<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="14" w:space="1" w:color="000000"/></w:pBdr><w:spacing w:before="0" w:after="70" w:line="40" w:lineRule="exact"/><w:keepNext/></w:pPr></w:p>';
           var rows=[{header:true,cells:p.headers.map(function(h){return wPara(h,tableSize,"center",true);})}];
-          p.rows.forEach(function(r){rows.push({split:r.some(function(c){return clean(c).length>700;}),cells:r.map(function(c,i){return wPara(c,tableSize,p.left.indexOf(i)!==-1?"left":"center",false);})});});
+          p.rows.forEach(function(r,index){var mark=scheduleRowMark(p,index);rows.push({mark:mark,split:r.some(function(c){return clean(c).length>700;}),cells:r.map(function(c,i){return wPara(c,tableSize,p.left.indexOf(i)!==-1?"left":"center",!!(mark&&i===mark.dayColumn));})});});
           if(!p.rows.length)rows.push({merge:true,cells:[wPara("Belum ada data sesuai akun atau filter.",20,"center",false)]});
           // Fixed three-column identity table: labels, colon, and value share exact tab stops.
           var meta=wTable([1860,220,usable-2080],p.meta.map(function(m){return {cells:[wPara(m[0],21,"left",false,12,true),wPara(":",21,"center",false,12,true),wPara(m[1],21,"left",false,12,true)]};}),false,true);
@@ -24038,7 +24047,11 @@ function openF4Preview(reportType) {
           });
           merged("",4,8);
           headerRow=add(p.headers,2,28);
-          p.rows.forEach(function(r){var max=1;r.forEach(function(v,i){var w=Math.max(6,Math.floor(p.widths[i]*(colScale-0.05)));max=Math.max(max,clean(v).split(/\r?\n/).reduce(function(s,line){return s+Math.max(1,Math.ceil(line.length/w));},0));});add(r,function(i){return p.left.indexOf(i)!==-1?3:5;},Math.min(409,Math.max(21,max*13+8)));});
+          p.rows.forEach(function(r,index){var mark=scheduleRowMark(p,index),max=1;r.forEach(function(v,i){var w=Math.max(6,Math.floor(p.widths[i]*(colScale-0.05)));max=Math.max(max,clean(v).split(/\r?\n/).reduce(function(s,line){return s+Math.max(1,Math.ceil(line.length/w));},0));});add(r,function(i){
+              var left=p.left.indexOf(i)!==-1;
+              if(mark){if(mark.start)return i===mark.dayColumn?11:left?10:9;if(mark.activity)return i===mark.dayColumn?15:left?14:13;if(i===mark.dayColumn)return 12;}
+              return left?3:5;
+            },Math.min(409,Math.max(21,max*13+8)));});
           if(!p.rows.length)merged("Belum ada data sesuai akun atau filter.",4,22);
           merged(p.summary,4,p.admin?Math.min(409,Math.max(35,Math.ceil(clean(p.summary).length/(p.landscape?145:95))*14+12)):35);
           var mid=Math.floor(n/2),signatures=Array(n).fill(null);
@@ -24046,8 +24059,8 @@ function openF4Preview(reportType) {
           signatures[mid]=documentSigningPlace(p)+"\n"+(p.signerRole||"Guru Penyusun")+"\n\n\n"+p.guru+"\nNIP. "+p.nip;
           var sr=add(signatures,7,108);merge(sr,0,mid-1);merge(sr,mid,n-1);
           var fitHeight=p.rows.length<=30&&totalHeight<=(p.landscape?780:1250)?1:0;
-          var styles=XML_DECL+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EDE7"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="thin"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF000000"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
-            [[1,0,0,"center"],[1,2,1,"center"],[0,0,1,"left"],[0,0,0,"left"],[0,0,1,"center"],[2,0,0,"center"],[0,0,0,"center"],[0,0,2,"center"]].map(function(x){return '<xf numFmtId="0" fontId="'+x[0]+'" fillId="'+x[1]+'" borderId="'+x[2]+'" xfId="0" applyAlignment="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="'+x[3]+'" vertical="center" wrapText="1"/></xf>';}).join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+          var styles=XML_DECL+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EDE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD5E5DB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F6F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F2F3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="thin"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF000000"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="medium"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="16"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+            [[1,0,0,"center"],[1,2,1,"center"],[0,0,1,"left"],[0,0,0,"left"],[0,0,1,"center"],[2,0,0,"center"],[0,0,0,"center"],[0,0,2,"center"],[0,3,3,"center"],[0,3,3,"left"],[1,3,3,"center"],[1,4,1,"center"],[0,5,1,"center"],[0,5,1,"left"],[1,5,1,"center"]].map(function(x){return '<xf numFmtId="0" fontId="'+x[0]+'" fillId="'+x[1]+'" borderId="'+x[2]+'" xfId="0" applyAlignment="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="'+x[3]+'" vertical="center" wrapText="1"/></xf>';}).join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
           var sheet=XML_DECL+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+NS_DOCREL+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+last+rows.length+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0" topLeftCell="A1"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols>'+p.widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.max(8,w*colScale)+'" customWidth="1"/>';}).join("")+'</cols><sheetData>'+rows.join("")+'</sheetData>'+(p.rows.length?'<autoFilter ref="A'+headerRow+':'+last+(headerRow+p.rows.length)+'"/>':'')+'<mergeCells count="'+merges.length+'">'+merges.map(function(x){return '<mergeCell ref="'+x+'"/>';}).join("")+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.59" right="0.59" top="0.59" bottom="0.59" header="0.2" footer="0.2"/><pageSetup paperSize="'+(p.paper==="A4"?9:14)+'" orientation="'+(p.landscape?"landscape":"portrait")+'" fitToWidth="1" fitToHeight="'+fitHeight+'"/>'+(p.logo?'<drawing r:id="rIdLogoDrawing"/>':'')+'</worksheet>';
           var sheetName=p.admin?"Laporan F4":"Dokumen Guru";
           var wb=XML_DECL+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+NS_DOCREL+'"><sheets><sheet name="'+sheetName+'" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\''+sheetName+'\'!$'+headerRow+':$'+headerRow+'</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">\''+sheetName+'\'!$A$1:$'+last+'$'+rows.length+'</definedName></definedNames></workbook>';
@@ -24067,7 +24080,7 @@ function openF4Preview(reportType) {
           var meta='<div class="ug-meta" style="display:grid;grid-template-columns:33mm 4mm minmax(0,1fr);row-gap:1px;">'+p.meta.map(function(m){return '<span>'+xml(m[0])+'</span><span style="text-align:center;">:</span><span style="overflow-wrap:anywhere;">'+xml(m[1])+'</span>';}).join("")+'</div>';
           var tableFont=p.compact?"7.5pt":"10pt",tablePad=p.compact?"2px 2px":"5px 4px",cellPad=p.compact?"2px 2px":"4px 5px";
           var h=p.headers.map(function(v){return '<th style="padding:'+tablePad+';font-size:'+tableFont+';text-align:center;background:#e2ede7;">'+xml(v)+'</th>';}).join("");
-          var rows=p.rows.map(function(r){return '<tr>'+r.map(function(v,i){return '<td style="padding:'+cellPad+';font-size:'+tableFont+';vertical-align:middle;text-align:'+(p.left.indexOf(i)!==-1?"left":"center")+';overflow-wrap:anywhere;white-space:pre-wrap;">'+xml(v)+'</td>';}).join("")+'</tr>';}).join("")||'<tr><td colspan="'+p.headers.length+'" style="padding:12px;text-align:center;">Belum ada data sesuai akun atau filter.</td></tr>';
+          var rows=p.rows.map(function(r,index){var mark=scheduleRowMark(p,index);return '<tr'+(mark&&mark.start?' data-day-start="true"':'')+'>'+r.map(function(v,i){var fill=scheduleCellFill(mark,i);return '<td style="'+(mark&&mark.start?'border-top:2px solid #253b36!important;':'')+(fill?'background:#'+fill+';':'')+(mark&&i===mark.dayColumn?'font-weight:bold;':'')+'padding:'+cellPad+';font-size:'+tableFont+';vertical-align:middle;text-align:'+(p.left.indexOf(i)!==-1?"left":"center")+';overflow-wrap:anywhere;white-space:pre-wrap;">'+xml(v)+'</td>';}).join("")+'</tr>';}).join("")||'<tr><td colspan="'+p.headers.length+'" style="padding:12px;text-align:center;">Belum ada data sesuai akun atau filter.</td></tr>';
           return '<div style="font-family:Times New Roman,serif;color:#000;font-size:10.5pt;line-height:1.25;"><div style="position:relative;text-align:center;padding:0 27mm 9px;border-bottom:2px solid #000;margin-bottom:12px;min-height:24mm;">'+(p.logo?'<img src="'+p.logo.uri+'" alt="Logo Kementerian Agama" style="position:absolute;left:2px;top:5px;width:22mm;height:auto;">':'')+'<div style="font-size:12pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div><div style="font-size:10.5pt;font-weight:bold;">KANTOR KEMENTERIAN AGAMA KABUPATEN BATANG HARI</div><div style="font-size:15pt;font-weight:bold;">'+xml(p.school.toUpperCase())+'</div>'+addressLines(p.address).map(function(a){return '<div style="font-size:9pt;">'+xml(a)+'</div>';}).join("")+'</div><div style="font-size:14pt;font-weight:bold;text-align:center;margin-bottom:10px;">'+xml(p.title)+'</div><div style="margin-bottom:10px;">'+meta+'</div><table style="width:100%;table-layout:fixed;border-collapse:collapse;"><colgroup>'+p.widths.map(function(w){return '<col style="width:'+w+'%;">';}).join("")+'</colgroup><thead><tr>'+h+'</tr></thead><tbody>'+rows+'</tbody></table><div style="font-weight:bold;font-size:10pt;margin:9px 0 12px;break-inside:avoid;">'+xml(p.summary)+'</div><div style="display:flex;justify-content:space-around;gap:10px;text-align:center;break-inside:avoid;page-break-inside:avoid;"><div style="width:48%;">Mengetahui,<br>Kepala Madrasah<div style="height:42px;"></div><b>'+xml(p.kepala)+'</b><br>NIP. '+xml(p.nipKepala)+'</div><div style="width:48%;">'+xml(documentSigningPlace(p))+'<br>'+xml(p.signerRole||'Guru Penyusun')+'<div style="height:42px;"></div><b>'+xml(p.guru)+'</b><br>NIP. '+xml(p.nip)+'</div></div></div>';
         }
         // Fixed-size vector PDF. Times Roman AFM/WinAnsi metrics (standard PDF fonts).
@@ -24114,7 +24127,7 @@ function openF4Preview(reportType) {
           function unicodeHex(v){var r="FEFF";for(var i=0;i<v.length;i++)r+=v.charCodeAt(i).toString(16).padStart(4,"0");return r;}
           function command(s){current.commands.push(s+"\n");}
           function line(x,y,x2,y2,width){command("0 0 0 RG "+f(width||0.5)+" w "+f(x)+" "+f(H-y)+" m "+f(x2)+" "+f(H-y2)+" l S");}
-          function rect(x,y,w,h,fill){command("0 0 0 RG 0.5 w "+(fill?"0.886 0.929 0.906 rg ":"")+f(x)+" "+f(H-y-h)+" "+f(w)+" "+f(h)+" re "+(fill?"B":"S"));}
+          function rect(x,y,w,h,fill){command("0 0 0 RG 0.5 w "+(fill?(fill===true?"0.886 0.929 0.906":fill)+" rg ":"")+f(x)+" "+f(H-y-h)+" "+f(w)+" "+f(h)+" re "+(fill?"B":"S"));}
           var imageCount=0;
           function placeImage(id,x,y,w,h){
             var name="Im"+(++imageCount);current.images[name]=id;
@@ -24168,14 +24181,18 @@ function openF4Preview(reportType) {
           });
           y+=8;
           var fs=p.compact?7.5:10,lhText=p.rows.some(function(r){return r.some(function(v){return !isVector(clean(v));});})?fs*1.5:fs*1.23,pad=p.compact?2:4;
-          function rowLines(row,strong){return row.map(function(v,i){return splitText(v,fs,strong,widths[i]-pad*2);});}
-          function tableChunk(lines,from,count,strong){
+          function rowLines(row,strong,mark){return row.map(function(v,i){return splitText(v,fs,strong||!!(mark&&i===mark.dayColumn),widths[i]-pad*2);});}
+          function tableChunk(lines,from,count,strong,mark){
             var hh=Math.max(19,count*lhText+pad*2),x=M;
             lines.forEach(function(vals,i){
-              rect(x,y,widths[i],hh,strong);
+              var fill=scheduleCellFill(mark,i);
+               var tint=fill?fill.match(/../g).map(function(v){return f(parseInt(v,16)/255);}).join(" "):false;
+               rect(x,y,widths[i],hh,strong||tint);
               var use=vals.slice(from,from+count),first=y+pad+(hh-pad*2-use.length*lhText)/2;
-              use.forEach(function(v,j){txt(v,x+pad,first+j*lhText,fs,strong,strong||p.left.indexOf(i)===-1?"center":"left",widths[i]-pad*2);});x+=widths[i];
-            });y+=hh;
+              use.forEach(function(v,j){txt(v,x+pad,first+j*lhText,fs,strong||!!(mark&&i===mark.dayColumn),strong||p.left.indexOf(i)===-1?"center":"left",widths[i]-pad*2);});x+=widths[i];
+            });
+            if(mark&&mark.start&&from===0)line(M,y,M+CW,y,1.7);
+            y+=hh;
           }
           function tableHeader(){var h=rowLines(p.headers,true),n=Math.max.apply(null,h.map(function(l){return l.length;}));tableChunk(h,0,n,true);}
           function continuation(){
@@ -24183,13 +24200,13 @@ function openF4Preview(reportType) {
           }
           tableHeader();
           if(!p.rows.length){rect(M,y,CW,26,false);txt("Belum ada data sesuai akun atau filter.",M,y+7,10,false,"center",CW);y+=26;}
-          p.rows.forEach(function(row){
-            var lines=rowLines(row,false),total=Math.max.apply(null,lines.map(function(l){return l.length;})),from=0,full=Math.max(19,total*lhText+pad*2);
+          p.rows.forEach(function(row,index){
+            var mark=scheduleRowMark(p,index),lines=rowLines(row,false,mark),total=Math.max.apply(null,lines.map(function(l){return l.length;})),from=0,full=Math.max(19,total*lhText+pad*2);
             if(y+full>limit&&full<limit-M-70)continuation();
             while(from<total){
               var cap=Math.floor((limit-y-pad*2)/lhText);
               if(cap<1||limit-y<19){continuation();continue;}
-              var count=Math.min(total-from,cap);tableChunk(lines,from,count,false);from+=count;
+              var count=Math.min(total-from,cap);tableChunk(lines,from,count,false,mark);from+=count;
               if(from<total)continuation();
             }
           });
@@ -24380,6 +24397,7 @@ function openF4Preview(reportType) {
               if(selected&&t!=="jadwalPerKelas")signer(selected,isClassGuru(selected)?"Guru Kelas":"Guru Mata Pelajaran");
             }
           }
+          if(isSchedule)p.dayColumn=t==="jadwalKeseluruhan"?0:1;
           p.meta.push(["Penandatangan",p.guru],["NIP",p.nip]);
           // Defensive validation before any document can be produced.
           if(p.headers.length!==p.widths.length||p.rows.some(function(r){return r.length!==p.headers.length;}))throw Error("Struktur tabel laporan tidak sesuai.");

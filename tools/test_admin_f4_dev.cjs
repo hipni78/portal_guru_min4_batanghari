@@ -37,7 +37,14 @@ const types=['presensiGuru','presensiSiswa','nilaiRdm','jurnalKbc','jadwalGuruMa
 for(const type of types){
  p=report(type);assert(p.rows.length);assert(Math.abs(p.widths.reduce((a,b)=>a+b,0)-100)<1e-6);
  const pdf=api.makePdf(p),doc=api.makeDocx(p),xls=api.makeXlsx(p),print=api.renderPrint(p);
- assert(Buffer.from(pdf).subarray(0,8).toString()==='%PDF-1.4');assert(Buffer.from(doc).subarray(0,2).toString()==='PK');assert(Buffer.from(xls).subarray(0,2).toString()==='PK');assert(print.includes('KEMENTERIAN AGAMA REPUBLIK INDONESIA'));assert(print.includes(p.signerRole));
+ const dayCol=type==="jadwalKeseluruhan"?0:type.startsWith("jadwal")?1:-1;
+ const starts=dayCol<0?[]:p.rows.map((row,i)=>i===0||row[dayCol]!==p.rows[i-1][dayCol]?i:-1).filter(i=>i>=0);
+ assert.equal((print.match(/data-day-start="true"/g)||[]).length,starts.length);
+ assert.equal((Buffer.from(pdf).toString('latin1').match(/0 0 0 RG 1\.7 w /g)||[]).length,starts.length);
+ assert.equal((Buffer.from(doc).toString('utf8').match(/<w:top w:val="single" w:sz="14" w:color="253B36"\/>/g)||[]).length,starts.length*p.headers.length);
+ const rawSheet=Buffer.from(xls).toString('utf8'),firstDayCells=(rawSheet.match(/<c r="[A-Z]+[0-9]+" s="(?:9|10|11)"/g)||[]).length;
+ assert.equal(firstDayCells,starts.length*p.headers.length);
+  assert(Buffer.from(pdf).subarray(0,8).toString()==='%PDF-1.4');assert(Buffer.from(doc).subarray(0,2).toString()==='PK');assert(Buffer.from(xls).subarray(0,2).toString()==='PK');assert(print.includes('KEMENTERIAN AGAMA REPUBLIK INDONESIA'));assert(print.includes(p.signerRole));
  const dir=process.argv[2];if(dir){fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,type+'.pdf'),pdf);fs.writeFileSync(path.join(dir,type+'.docx'),doc);fs.writeFileSync(path.join(dir,type+'.xlsx'),xls);}
 }
 p=report('jadwalPerKelas',{paper:'A4'});assert(Buffer.from(api.makePdf(p)).includes(Buffer.from('/MediaBox [0 0 595.28 841.89]')));
