@@ -11987,6 +11987,33 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         '<button type="button" data-print-f4="presensiGuru" class="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">🖨 Cetak Daftar Hadir F4</button>';
       }
 
+      function blockStudentAttendanceOnHoliday(dateIso) {
+        if (!isTeachingAttendanceHolidayDate(dateIso)) return false;
+        showToast("Presensi siswa dinonaktifkan pada tanggal libur " + (dateIso || getTodayISO()) + ".", "warn");
+        return true;
+      }
+
+      function renderStudentAttendanceHolidayHtml(dateIso, monitoring) {
+        var inputId = monitoring ? "inputPantauDate" : "inputSiswaDate";
+        return '<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-950 space-y-2">' +
+          '<p class="text-sm font-black">🗓️ LIBUR — Tidak ada kewajiban presensi guru dan siswa</p>' +
+          '<p class="text-xs font-semibold">KBM tidak berlangsung pada tanggal ini. Tidak ada siswa yang wajib diabsen dan tidak ada status keterlambatan.</p>' +
+          '<div class="grid grid-cols-2 gap-2 text-center">' +
+            '<div class="p-2 rounded-xl bg-white border border-rose-200"><p class="text-lg font-black">0 Sesi</p><p class="text-[10px] font-bold">Tatap muka</p></div>' +
+            '<div class="p-2 rounded-xl bg-white border border-rose-200"><p class="text-lg font-black">0 JTM</p><p class="text-[10px] font-bold">KBM aktif</p></div>' +
+          '</div>' +
+          '<p class="text-xs">Pilih tanggal KBM lain untuk memantau atau mengisi riwayat presensi. Catatan yang sudah tersimpan tidak dihapus.</p>' +
+        '</div>' +
+        '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">' +
+          '<label for="' + inputId + '" class="block text-[10px] font-extrabold uppercase text-slate-600">Tanggal</label>' +
+          '<input type="date" id="' + inputId + '" value="' + esc(dateIso) + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+          '<div class="flex flex-wrap gap-2">' +
+            (monitoring ? '<button type="button" data-action="sync-cloud" class="flex-1 py-2 px-3 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">☁ Sync</button>' : '') +
+            '<button type="button" data-open-modal="cetakF4" class="flex-1 py-2 px-3 rounded-xl bg-amber-400 text-emerald-950 text-xs font-extrabold">🖨 Cetak Riwayat F4</button>' +
+          '</div>' +
+        '</div>';
+      }
+
       function renderKaldikNoticeHtml(compact) {
         var st = (state && state.settings) || {};
         // Pengumuman beranda selalu mengikuti status kalender yang berlaku pada tanggal hari ini.
@@ -13593,7 +13620,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       }
 
       window.openModal = openModal;
-      function openModal(modalId) {
+      function openModal(modalId, selectedAttendanceDate) {
         if (modalId && !isMenuAllowedForRole(modalId, findPtkById(state.activePtkId))) {
           showToast('Menu "' + modalId + '" dibatasi untuk peran akun aktif Anda.', 'warn');
           modalId = 'presensiGuru';
@@ -13707,10 +13734,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           uiState.presensiDate = getTodayISO();
           uiState.presensiDayFilter = "TODAY";
         }
-        // Setiap membuka Presensi Siswa, mulai dari tanggal kalender HP saat ini.
-        // Pilihan tanggal manual hanya berlaku selama modal sedang dibuka.
+        // Menu langsung mulai hari ini; pintasan Pantau/Presensi Guru mempertahankan tanggal pilihan.
         if (modalId === "presensiSiswa") {
-          uiState.siswaDate = getTodayISO();
+          uiState.siswaDate = selectedAttendanceDate || getTodayISO();
         }
         // Pantauan dibuka selalu pada tanggal kalender HP saat ini.
         // Tanggal manual tetap dapat dipilih selama modal terbuka.
@@ -15595,6 +15621,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             : ("Presensi Siswa (17 Rombel • " + state.siswaList.length + " Siswa)");
           subEl.textContent = "Kelas " + sKelas + " • " + activeTeacherScope.label;
 
+          if (isTeachingAttendanceHolidayDate(sDate)) {
+            bodyEl.innerHTML = renderStudentAttendanceHolidayHtml(sDate, false);
+            return;
+          }
+
           var students = state.siswaList.filter(function (s) { return s.kelas === sKelas; });
           var dayMap = state.absensiSiswa[sDate] || {};
 
@@ -15751,6 +15782,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         if (modalId === "pantauAbsen") {
           var pDate = uiState.pantauDate || getTodayISO();
           var pDay = getDayNameIndo(pDate);
+          var kaldikPantauAktif = isKaldikKbmActiveForDate(pDate);
           var pScope = getTeacherRombelScope(findPtkById(state.activePtkId), pDate);
           if (pScope.isRestricted) {
             uiState.pantauTab = "siswa";
@@ -15764,8 +15796,13 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                 ? ("Monitoring Real-Time KBM • Toleransi Terlambat " + state.settings.toleransiMenit + " Menit")
                 : ("Kalender Pendidikan: " + getKaldikStatusForDate(pDate).label + " • Perhitungan keterlambatan dinonaktifkan"));
 
-          var kaldikPantauAktif = isKaldikKbmActiveForDate(pDate);
-          // Pada hari KBM aktif, tampilkan seluruh jadwal. Pada hari libur,
+          if (isTeachingAttendanceHolidayDate(pDate)) {
+            subEl.textContent = "Kalender Pendidikan • Libur • 0 Sesi KBM";
+            bodyEl.innerHTML = renderStudentAttendanceHolidayHtml(pDate, true);
+            return;
+          }
+
+          // Pada hari KBM aktif, tampilkan seluruh jadwal. Pada periode non-KBM lain,
           // tampilkan hanya sesi yang benar-benar memiliki catatan presensi.
           var daySchedules = (kaldikPantauAktif
             ? state.jadwalList.filter(function (j) { return j.hari === pDay; })
@@ -19858,9 +19895,9 @@ function openF4Preview(reportType) {
         if (openSiswaKelasBtn) {
           var targetKls = openSiswaKelasBtn.getAttribute("data-open-siswa-kelas") || uiState.siswaKelas || "6A";
           var targetTgl = openSiswaKelasBtn.getAttribute("data-siswa-tgl") || uiState.siswaDate || getTodayISO();
+          if (blockStudentAttendanceOnHoliday(targetTgl)) return;
           uiState.siswaKelas = targetKls;
-          uiState.siswaDate = targetTgl;
-          openModal("presensiSiswa");
+          openModal("presensiSiswa", targetTgl);
           return;
         }
 
@@ -20159,6 +20196,7 @@ function openF4Preview(reportType) {
           var sid = setSiswaAttBtn.getAttribute("data-set-siswa-att");
           var val = setSiswaAttBtn.getAttribute("data-att-val");
           var dt = uiState.siswaDate || getTodayISO();
+          if (blockStudentAttendanceOnHoliday(dt)) return;
           if (!state.absensiSiswa[dt]) state.absensiSiswa[dt] = {};
           state.absensiSiswa[dt][sid] = val;
           var sObj = state.siswaList.find(function (x) { return x.id === sid; });
@@ -20195,9 +20233,10 @@ function openF4Preview(reportType) {
 
         var jumpPresSiswaBtn = target.closest("[data-jump-presensi-siswa]");
         if (jumpPresSiswaBtn) {
-          uiState.siswaDate = uiState.pantauDate || getTodayISO();
+          var jumpSiswaDate = uiState.pantauDate || getTodayISO();
+          if (blockStudentAttendanceOnHoliday(jumpSiswaDate)) return;
           uiState.siswaKelas = jumpPresSiswaBtn.getAttribute("data-jump-presensi-siswa") || "6A";
-          openModal("presensiSiswa");
+          openModal("presensiSiswa", jumpSiswaDate);
           return;
         }
 
@@ -21114,6 +21153,7 @@ function openF4Preview(reportType) {
             }
           } else if (act === "verify-siswa-kelas") {
             var vDt = uiState.siswaDate || getTodayISO();
+            if (blockStudentAttendanceOnHoliday(vDt)) return;
             var vKls = uiState.siswaKelas || "6A";
             if (!state.absensiSiswa[vDt]) state.absensiSiswa[vDt] = {};
             state.siswaList.forEach(function (s) {
@@ -21128,6 +21168,7 @@ function openF4Preview(reportType) {
             showToast("Absensi siswa Kelas " + vKls + " (" + vDt + ") dikonfirmasi sudah diperiksa.", "success");
           } else if (act === "siswa-semua-hadir") {
             var sDt = uiState.siswaDate || getTodayISO();
+            if (blockStudentAttendanceOnHoliday(sDt)) return;
             if (!state.absensiSiswa[sDt]) state.absensiSiswa[sDt] = {};
             markSiswaKelasVerified(sDt, uiState.siswaKelas || "6A", "semua_hadir");
             var hadirCount = 0;
