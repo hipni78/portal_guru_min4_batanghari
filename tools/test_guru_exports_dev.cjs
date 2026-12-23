@@ -20,7 +20,8 @@ const state={activePtkId:g.id,guruList:[g,other],tendikList:[],settings:{namaMad
   absensiGuruPertemuan:{r:{pengampuId:g.id,tanggal:'2026-12-16',kelas:'4A',mapel:'Matematika',jamStr:'07:15–09:00',status:'Hadir',materi:'Materi uji: '+('Pembelajaran berbasis penalaran dan diskusi. '.repeat(9)),waktu:'07:15'},other:{pengampuId:other.id,tanggal:'2026-12-16',status:'Hadir',waktu:'07:15'}},
   jurnalKbc:[{guruId:g.id,tanggal:'2026-12-16',kelas:'4A',mapel:'Matematika',materi:'Materi panjang. '.repeat(25),pilar:['Cinta ilmu','Cinta diri dan sesama'],refleksi:'Refleksi untuk pengujian.'},{guruId:other.id,kelas:'4A',materi:'TIDAK BOLEH MASUK'}]};
 const mockDoc={addEventListener(){},getElementById(){return null;}};
-const ctx=vm.createContext({state,uiState:{},window:{},document:mockDoc,TextEncoder,Uint8Array,Uint32Array,DataView,atob,console,LOGO_KEMENAG_URI:logo,getTodayISO:()=> '2026-12-24',
+class FixedDate extends Date {static now(){return Date.parse("2026-12-23T17:15:00Z");}}
+const ctx=vm.createContext({Date:FixedDate,state,uiState:{},window:{},document:mockDoc,TextEncoder,Uint8Array,Uint32Array,DataView,atob,console,LOGO_KEMENAG_URI:logo,getTodayISO:()=> '2026-12-24',
 findPtkById:id=>({data:state.guruList.find(x=>x.id===id)}),isMenuAllowedForRole:()=>true,getTeacherRombelScope:()=>({isRestricted:true,rombels:['4A','6B'],waliKelas:'4A',allSessions:state.jadwalList.filter(x=>x.pengampuId===g.id)}),
 isValidGuruAbsRecord:r=>!!r.waktu,isTeachingAttendanceHolidayDate:date=>date>='2026-12-21'&&date<='2027-01-02',showToast(){}});
 vm.runInContext(src,ctx);const api=ctx.window.__test;
@@ -38,7 +39,7 @@ assert(api.buildGuruDocument('jadwalKelas','6B').title.endsWith('4A'),'unassigne
 const ids=['jadwalGuru','jadwalKelas','absensiGuru','absensiKelas','jurnalKbc'];
 for(const id of ids){
  const p=api.buildGuruDocument(id,'4A','2026-12-23');
- assert(p.meta.some(m=>m[0]==='Semester'&&m[1]==='Genap'));assert.equal(p.nip,g.nip);
+ assert(p.meta.some(m=>m[0]==='Semester'&&m[1]==='Genap'));assert.equal(p.nip,g.nip);assert.equal(p.signingDate,'24 Desember 2026');
  assert.equal(p.rows.length,id==='jadwalGuru'?23:id==='jadwalKelas'?24:id==='absensiGuru'?1:id==='absensiKelas'?2:1);
  assert.equal(p.widths.reduce((a,b)=>a+b,0),100);
  if(id==='jadwalGuru'){assert.equal(p.rows[0][1],'Senin');assert.equal(p.rows.at(-1)[1],'Jumat');assert(p.summary.includes('42 JTM'));}
@@ -51,6 +52,17 @@ for(const id of ids){
  assert(zd['word/document.xml'].toString().includes('<w:gridCol w:w="1860"/>'));
  assert(zx['xl/drawings/drawing1.xml']&&zx['xl/media/logo.png']&&zx['xl/drawings/_rels/drawing1.xml.rels']);
  assert(zx['xl/worksheets/sheet1.xml'].toString().includes('rIdLogoDrawing'));
+ const signature="Muara Bulian, 24 Desember 2026";
+ assert(zd['word/document.xml'].toString().includes(signature));
+ const sheet=zx['xl/worksheets/sheet1.xml'].toString(),last=String.fromCharCode(64+p.headers.length);
+ assert(sheet.includes(signature)&&print.includes(signature));
+ assert(sheet.includes('mergeCell ref="A1:'+last+'1"'),'Excel kop centered across full table');
+ for(let r=1;r<=5;r++)assert(sheet.includes('mergeCell ref="A'+r+':'+last+r+'"'));
+ let line=sheet.match(/<row r="6"[^>]*>(.*?)<\/row>/)[1];
+ for(let c=0;c<p.headers.length;c++)assert(line.includes('<c r="'+String.fromCharCode(65+c)+'6" s="8"'),"Full-width border in Excel");
+ assert(!sheet.includes('mergeCell ref="A6:'+last+'6"'),'border cells are explicitly separate');
+ assert(Buffer.from(pdf).includes(Buffer.from('<'+Buffer.from(signature).toString('hex')+'>')));
+
  assert(Buffer.from(pdf).subarray(0,8).toString()==='%PDF-1.4');
  assert(Buffer.from(pdf).includes(Buffer.from('/MediaBox [0 0 '+(p.landscape?'935.43 609.45':'609.45 935.43')+']')));
  assert(Buffer.from(pdf).includes(Buffer.from('/PrintScaling /None')));

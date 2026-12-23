@@ -23885,12 +23885,19 @@ function openF4Preview(reportType) {
           if(!/^data:image\/png;base64,/.test(uri))return null;
           try{var raw=atob(uri.split(",")[1]), b=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)b[i]=raw.charCodeAt(i);return {uri:uri,bytes:b};}catch(e){return null;}
         }
+        function documentSigningDateWib(){
+          // Timestamp at document creation, independent of the device's timezone.
+          var d=new Date(Date.now()+7*60*60*1000);
+          var months=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+          return d.getUTCDate()+" "+months[d.getUTCMonth()]+" "+d.getUTCFullYear();
+        }
+        function documentSigningPlace(p){return "Muara Bulian, "+p.signingDate;}
         function buildGuruDocument(docKey,kelasPilihan,datePilihan){
           var g=activeGuru(), st=state.settings||{};
           if(!g || !isMenuAllowedForRole("unduhanGuru",findPtkById(g.id)))throw Error("Akun aktif tidak tersedia atau tidak memiliki akses unduhan.");
           var cls=classesFor(g), kls=cls.indexOf(kelasPilihan)!==-1?kelasPilihan:cls[0]||"";
           var tgl=/^\d{4}-\d{2}-\d{2}$/.test(datePilihan||"")?datePilihan:getTodayISO();
-          var p={accountId:g.id,key:docKey,title:"",fileBase:"",headers:[],rows:[],widths:[],left:[],landscape:false,
+          var p={accountId:g.id,signingDate:documentSigningDateWib(),key:docKey,title:"",fileBase:"",headers:[],rows:[],widths:[],left:[],landscape:false,
             school:shown(st.namaMadrasah),address:clean(st.alamatMadrasah),logo:logoData(),
             guru:shown(g.nama),nip:shown(g.nip),kepala:shown(st.namaKepala),nipKepala:shown(st.nipKepala),
             meta:[["Nama Guru",shown(g.nama)],["NIP",shown(g.nip)],["Tahun Pelajaran",shown(st.tahunPelajaran)],["Semester",shown(st.semester)]],summary:""};
@@ -23986,7 +23993,7 @@ function openF4Preview(reportType) {
           // Fixed three-column identity table: labels, colon, and value share exact tab stops.
           var meta=wTable([1860,220,usable-2080],p.meta.map(function(m){return {cells:[wPara(m[0],21,"left",false,12,true),wPara(":",21,"center",false,12,true),wPara(m[1],21,"left",false,12,true)]};}),false,true);
           var signature=function(label,name,nip){return wPara(label,21,"center",false,0)+wPara("",21,"center",false,650)+wPara(name,21,"center",true,0)+wPara("NIP. "+nip,20,"center",false);};
-          var body=header+line+wPara(p.title,27,"center",true,100,true)+meta+wPara("",8,"left",false)+wTable(widths,rows,true)+wPara(p.summary,20,"left",true,110)+wTable([Math.floor(usable/2),Math.ceil(usable/2)],[{cells:[signature("Mengetahui,\nKepala Madrasah",p.kepala,p.nipKepala),signature("Muara Bulian\nGuru Penyusun",p.guru,p.nip)]}],false);
+          var body=header+line+wPara(p.title,27,"center",true,100,true)+meta+wPara("",8,"left",false)+wTable(widths,rows,true)+wPara(p.summary,20,"left",true,110)+wTable([Math.floor(usable/2),Math.ceil(usable/2)],[{cells:[signature("Mengetahui,\nKepala Madrasah",p.kepala,p.nipKepala),signature(documentSigningPlace(p)+"\nGuru Penyusun",p.guru,p.nip)]}],false);
           var doc=XML_DECL+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="'+NS_DOCREL+'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'+body+'<w:sectPr><w:pgSz w:w="'+pageW+'" w:h="'+pageH+'"'+(p.landscape?' w:orient="landscape"':'')+'/><w:pgMar w:top="'+margin+'" w:right="'+margin+'" w:bottom="'+margin+'" w:left="'+margin+'" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>';
           var parts={"[Content_Types].xml":contentTypes([["word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"]],!!p.logo),"_rels/.rels":relations([["rId1","officeDocument","word/document.xml"]]),"word/document.xml":doc};
           if(p.logo){parts["word/_rels/document.xml.rels"]=relations([["rIdLogo","image","media/logo.png"]]);parts["word/media/logo.png"]=p.logo.bytes;}
@@ -23999,9 +24006,10 @@ function openF4Preview(reportType) {
           function add(vals,sty,height){totalHeight+=height;var row=rows.length+1;rows.push('<row r="'+row+'" ht="'+height+'" customHeight="1">'+vals.map(function(v,i){return v===null?"":cell(v,i,row,typeof sty==="function"?sty(i):sty);}).join("")+'</row>');return row;}
           function merge(r,a,b){if(b>a)merges.push(excelCol(a)+r+":"+excelCol(b)+r);}
           function merged(v,sty,height){var r=add([v],sty,height);merge(r,0,n-1);return r;}
-          // Reserve A:B for the image; center the actual letterhead in C:last.
-          kopLines(p).forEach(function(v,i){var r=add([null,null,v],i===2?6:i>2?7:1,i===2?26:i>2?20:24);merge(r,2,n-1);});
-          merged("",8,5);
+          // Full-width centered kop, with the existing image floating at the left.
+          kopLines(p).forEach(function(v,i){merged(v,i===2?6:i>2?7:1,i===2?26:i>2?20:24);});
+          // Apply the same bottom border to EVERY cell; do not rely on merged-cell border propagation in Excel.
+          add(Array(n).fill(""),8,5);
           merged(p.title,6,26);
           p.meta.forEach(function(m){
             var r=add([m[0],null,":  "+m[1]],4,21);merge(r,0,1);merge(r,2,n-1);
@@ -24013,7 +24021,7 @@ function openF4Preview(reportType) {
           merged(p.summary,4,35);
           var mid=Math.floor(n/2),signatures=Array(n).fill(null);
           signatures[0]="Mengetahui,\nKepala Madrasah\n\n\n"+p.kepala+"\nNIP. "+p.nipKepala;
-          signatures[mid]="Muara Bulian\nGuru Penyusun\n\n\n"+p.guru+"\nNIP. "+p.nip;
+          signatures[mid]=documentSigningPlace(p)+"\nGuru Penyusun\n\n\n"+p.guru+"\nNIP. "+p.nip;
           var sr=add(signatures,7,108);merge(sr,0,mid-1);merge(sr,mid,n-1);
           var fitHeight=p.rows.length<=30&&totalHeight<=(p.landscape?780:1250)?1:0;
           var styles=XML_DECL+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EDE7"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="thin"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF000000"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
@@ -24036,7 +24044,7 @@ function openF4Preview(reportType) {
           var meta='<div class="ug-meta" style="display:grid;grid-template-columns:33mm 4mm minmax(0,1fr);row-gap:1px;">'+p.meta.map(function(m){return '<span>'+xml(m[0])+'</span><span style="text-align:center;">:</span><span style="overflow-wrap:anywhere;">'+xml(m[1])+'</span>';}).join("")+'</div>';
           var h=p.headers.map(function(v){return '<th style="padding:5px 4px;font-size:10pt;text-align:center;background:#e2ede7;">'+xml(v)+'</th>';}).join("");
           var rows=p.rows.map(function(r){return '<tr>'+r.map(function(v,i){return '<td style="padding:4px 5px;font-size:10pt;vertical-align:middle;text-align:'+(p.left.indexOf(i)!==-1?"left":"center")+';overflow-wrap:anywhere;white-space:pre-wrap;">'+xml(v)+'</td>';}).join("")+'</tr>';}).join("")||'<tr><td colspan="'+p.headers.length+'" style="padding:12px;text-align:center;">Belum ada data sesuai akun atau filter.</td></tr>';
-          return '<div style="font-family:Times New Roman,serif;color:#000;font-size:10.5pt;line-height:1.25;"><div style="position:relative;text-align:center;padding:0 27mm 9px;border-bottom:2px solid #000;margin-bottom:12px;min-height:24mm;">'+(p.logo?'<img src="'+p.logo.uri+'" alt="Logo Kementerian Agama" style="position:absolute;left:2px;top:5px;width:22mm;height:auto;">':'')+'<div style="font-size:12pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div><div style="font-size:10.5pt;font-weight:bold;">KANTOR KEMENTERIAN AGAMA KABUPATEN BATANG HARI</div><div style="font-size:15pt;font-weight:bold;">'+xml(p.school.toUpperCase())+'</div>'+addressLines(p.address).map(function(a){return '<div style="font-size:9pt;">'+xml(a)+'</div>';}).join("")+'</div><div style="font-size:14pt;font-weight:bold;text-align:center;margin-bottom:10px;">'+xml(p.title)+'</div><div style="margin-bottom:10px;">'+meta+'</div><table style="width:100%;table-layout:fixed;border-collapse:collapse;"><colgroup>'+p.widths.map(function(w){return '<col style="width:'+w+'%;">';}).join("")+'</colgroup><thead><tr>'+h+'</tr></thead><tbody>'+rows+'</tbody></table><div style="font-weight:bold;font-size:10pt;margin:9px 0 12px;break-inside:avoid;">'+xml(p.summary)+'</div><div style="display:flex;justify-content:space-around;gap:10px;text-align:center;break-inside:avoid;page-break-inside:avoid;"><div style="width:48%;">Mengetahui,<br>Kepala Madrasah<div style="height:42px;"></div><b>'+xml(p.kepala)+'</b><br>NIP. '+xml(p.nipKepala)+'</div><div style="width:48%;">Muara Bulian<br>Guru Penyusun<div style="height:42px;"></div><b>'+xml(p.guru)+'</b><br>NIP. '+xml(p.nip)+'</div></div></div>';
+          return '<div style="font-family:Times New Roman,serif;color:#000;font-size:10.5pt;line-height:1.25;"><div style="position:relative;text-align:center;padding:0 27mm 9px;border-bottom:2px solid #000;margin-bottom:12px;min-height:24mm;">'+(p.logo?'<img src="'+p.logo.uri+'" alt="Logo Kementerian Agama" style="position:absolute;left:2px;top:5px;width:22mm;height:auto;">':'')+'<div style="font-size:12pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div><div style="font-size:10.5pt;font-weight:bold;">KANTOR KEMENTERIAN AGAMA KABUPATEN BATANG HARI</div><div style="font-size:15pt;font-weight:bold;">'+xml(p.school.toUpperCase())+'</div>'+addressLines(p.address).map(function(a){return '<div style="font-size:9pt;">'+xml(a)+'</div>';}).join("")+'</div><div style="font-size:14pt;font-weight:bold;text-align:center;margin-bottom:10px;">'+xml(p.title)+'</div><div style="margin-bottom:10px;">'+meta+'</div><table style="width:100%;table-layout:fixed;border-collapse:collapse;"><colgroup>'+p.widths.map(function(w){return '<col style="width:'+w+'%;">';}).join("")+'</colgroup><thead><tr>'+h+'</tr></thead><tbody>'+rows+'</tbody></table><div style="font-weight:bold;font-size:10pt;margin:9px 0 12px;break-inside:avoid;">'+xml(p.summary)+'</div><div style="display:flex;justify-content:space-around;gap:10px;text-align:center;break-inside:avoid;page-break-inside:avoid;"><div style="width:48%;">Mengetahui,<br>Kepala Madrasah<div style="height:42px;"></div><b>'+xml(p.kepala)+'</b><br>NIP. '+xml(p.nipKepala)+'</div><div style="width:48%;">'+xml(documentSigningPlace(p))+'<br>Guru Penyusun<div style="height:42px;"></div><b>'+xml(p.guru)+'</b><br>NIP. '+xml(p.nip)+'</div></div></div>';
         }
         // Fixed-size vector PDF. Times Roman AFM/WinAnsi metrics (standard PDF fonts).
         // Text outside WinAnsi is rendered locally as a glyph run, with ActualText retained.
@@ -24166,7 +24174,7 @@ function openF4Preview(reportType) {
           summaries.forEach(function(v){if(y+14>limit){newPage();}txt(v,M,y,10,true,"left",CW);y+=13;});
           if(y+sigH>limit)newPage();y+=10;
           var half=CW/2, sy=y;
-          [[M,"Mengetahui,","Kepala Madrasah",p.kepala,p.nipKepala],[M+half,"Muara Bulian","Guru Penyusun",p.guru,p.nip]].forEach(function(a){
+          [[M,"Mengetahui,","Kepala Madrasah",p.kepala,p.nipKepala],[M+half,documentSigningPlace(p),"Guru Penyusun",p.guru,p.nip]].forEach(function(a){
             txt(a[1],a[0],sy,10.5,false,"center",half);txt(a[2],a[0],sy+14,10.5,false,"center",half);
             var ns=splitText(a[3],10.5,true,half-10);ns.forEach(function(v,i){txt(v,a[0]+5,sy+58+i*12,10.5,true,"center",half-10);});txt("NIP. "+a[4],a[0],sy+58+ns.length*12,10,false,"center",half);
           });
