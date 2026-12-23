@@ -103,6 +103,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         String id = rawId == null ? "" : rawId.toUpperCase(Locale.ROOT);
         if (id.startsWith("SPECIAL_RAPAT_")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,450},{ToneGenerator.TONE_PROP_ACK,450},{ToneGenerator.TONE_PROP_PROMPT,600}};
         if (id.startsWith("SPECIAL_PENTING_")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP2,450},{ToneGenerator.TONE_PROP_ACK,200},{ToneGenerator.TONE_PROP_BEEP2,650}};
+        if (id.startsWith("SPECIAL_UMUM_")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,340},{ToneGenerator.TONE_PROP_ACK,520}};
         if (id.startsWith("SPECIAL_KHUSUS_")) return new int[][]{{ToneGenerator.TONE_PROP_PROMPT,300},{ToneGenerator.TONE_PROP_BEEP,400},{ToneGenerator.TONE_PROP_ACK,650}};
         if (id.contains("YASIN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,380},{ToneGenerator.TONE_PROP_ACK,420},{ToneGenerator.TONE_PROP_BEEP2,620}};
         if (id.contains("UPACARA")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_PROMPT,650}};

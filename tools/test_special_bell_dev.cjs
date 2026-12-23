@@ -19,7 +19,7 @@ assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('
 assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('tendik')).ok,false,'tendik blocked in test mode');
 assert.equal(sent.length,0);
 assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('all'),confirm:false}).ok,false,'confirmation required');
-let test=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('self'));assert.equal(test.accepted,1);assert.equal(sent.length,1);assert.equal(sent[0].message.data.recipientPtk,'GR-08');
+let test=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('self'),tone:'UMUM'});assert.equal(test.accepted,1);assert.equal(sent.length,1);assert.equal(sent[0].message.data.recipientPtk,'GR-08');assert.equal(sent[0].message.data.tone,'UMUM');
 let dupe=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('self'));assert.equal(dupe.duplicate,true);assert.equal(sent.length,1);
 assert.equal(ctx.specialBellAck_({eventId:id(9),deviceId:id(1),proof:proof(3)}).ok,false);
 assert.equal(ctx.specialBellAck_({eventId:id(9),deviceId:id(1),proof:proof(1)}).ok,true);
@@ -36,7 +36,7 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
   const start = index.indexOf('      function openSpecialBell_(){');
   const end = index.indexOf('      function formatRecTimeSuffix',start);
   assert(start>=0 && end>start);
-  const elements=Object.fromEntries(['sBellType','sBellTone','sBellTitle','sBellText','sBellAudience','sBellSend','sBellStatus','sBellHistory','sBellPreview','sBellRefresh'].map(id=>[id,{value:'',disabled:false,isConnected:true,options:[],listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(){}}]));
+  const elements=Object.fromEntries(['sBellType','sBellTone','sBellToneHint','sBellTitle','sBellText','sBellAudience','sBellSend','sBellStatus','sBellHistory','sBellPreview','sBellRefresh'].map(id=>[id,{value:'',disabled:false,isConnected:true,options:[],listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(){}}]));
   const type=elements.sBellType, tone=elements.sBellTone, title=elements.sBellTitle, body=elements.sBellText, aud=elements.sBellAudience;
   type.value='PULANG';aud.options=[{value:'self',text:'Tes ke HP saya'},{value:'all',text:'Semua guru dan tendik'}];aud.value='self';
   let markup='', lastPreview=null;
@@ -47,11 +47,47 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
   const unique=new Set();
   for(const [key,[heading,phrase]] of Object.entries(expected)){
     type.value=key;type.listeners.change();
-    assert.equal(title.value,heading);assert(body.value.includes(phrase));assert.equal(tone.value,key);unique.add(body.value);
+    assert.equal(title.value,heading);assert(body.value.includes(phrase));assert.equal(tone.value,'AUTO');assert(elements.sBellToneHint.textContent.includes('(otomatis)'));unique.add(body.value);
     elements.sBellPreview.onclick();assert.equal(lastPreview.title,heading);assert.equal(lastPreview.message,body.value);assert.equal(lastPreview.tone,key);
   }
   assert.equal(unique.size,4);assert.equal(elements.sBellSend.disabled,true);assert.equal(aud.options[1].disabled,true);
-  title.value='Judul bebas';body.value='Narasi bebas';tone.value='RAPAT';if(tone.listeners.change)tone.listeners.change();
-  elements.sBellPreview.onclick();assert.equal(lastPreview.title,'Judul bebas');assert.equal(lastPreview.message,'Narasi bebas');assert.equal(lastPreview.tone,'RAPAT');
-  console.log('PASS: four announcement presets, independent tone/text editing, native local preview, broadcast lock');
+  type.value='BEBAS';type.listeners.change();assert.equal(body.value,'');assert.equal(title.value,'Pengumuman umum');
+  const sentences=[
+    ['Mohon Bapak Ibu guru hadir rapat setelah pulang sekolah.','RAPAT'],
+    ['Hari ini siswa dipulangkan lebih cepat.','PULANG'],
+    ['Besok seluruh kelas mengikuti upacara dan senam.','KHUSUS'],
+    ['Darurat, segera lakukan evakuasi.','PENTING'],
+    ['Mohon membawa dokumen masing-masing besok.','UMUM'],
+    ['Panggilan rapat!','RAPAT'],
+    ['Mohon bersiap untuk kegiatan gotong royong.','KHUSUS']
+  ];
+  for(const [message,expectedTone] of sentences){
+    title.value='Judul bebas';body.value=message;body.listeners.input();
+    assert.equal(tone.value,'AUTO');assert(elements.sBellToneHint.textContent.includes('(otomatis)'));
+    elements.sBellPreview.onclick();assert.equal(lastPreview.title,'Judul bebas');assert.equal(lastPreview.message,message);assert.equal(lastPreview.tone,expectedTone);
+  }
+  tone.value='RAPAT';tone.listeners.change();body.value='Peserta didik dipulangkan lebih awal.';body.listeners.input();
+  elements.sBellPreview.onclick();assert.equal(lastPreview.tone,'RAPAT');assert(elements.sBellToneHint.textContent.includes('(manual)'));
+  tone.value='AUTO';tone.listeners.change();elements.sBellPreview.onclick();assert.equal(lastPreview.tone,'PULANG');
+  assert.equal(body.value,'Peserta didik dipulangkan lebih awal.');
+  assert.equal(elements.sBellSend.disabled,true);assert.equal(aud.options[1].disabled,true);
+  console.log('PASS: five presets, real-time keyword-based tone selection, manual override, exact edited local narration, broadcast lock');
+  // Browser-only preview uses its own note sequence and exact spoken message.
+  delete sandbox.window.Min4SpecialBellNative;
+  let browserNotes=[],browserSpeech=[];
+  sandbox.window.AudioContext=function(){this.currentTime=0;this.destination={};this.resume=()=>Promise.resolve();this.close=()=>Promise.resolve();this.createOscillator=()=>({frequency:{value:0},connect(){},start(){browserNotes.push(this.frequency.value);},stop(){}});this.createGain=()=>({gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}});};
+  sandbox.window.SpeechSynthesisUtterance=function(message){this.text=message;};
+  sandbox.window.speechSynthesis={speaking:false,getVoices:()=>[],speak:u=>{browserSpeech.push(u.text);u.onend();}};
+  sandbox.setTimeout=(fn,delay)=>{if(delay<90000)fn();return 1;};sandbox.clearTimeout=()=>{};
+  type.value='BEBAS';type.listeners.change();body.value='Bapak Ibu guru diundang menghadiri rapat.';body.listeners.input();elements.sBellPreview.onclick();
+  setImmediate(()=>{assert.deepEqual(browserNotes,[659,659,880]);assert.deepEqual(browserSpeech,['Bapak Ibu guru diundang menghadiri rapat.']);console.log('PASS: browser preview tone and exact narration');});
+
+}
+
+// Verify Android-specific generic announcement support never modifies scheduled bell patterns.
+{
+ const root=require('path').resolve(__dirname,'../android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal');
+ for(const file of ['SpecialBellBridge.java','SpecialBellMessagingService.java'])assert(fs.readFileSync(require('path').join(root,file),'utf8').includes('PULANG|RAPAT|PENTING|KHUSUS|UMUM'));
+ assert(fs.readFileSync(require('path').join(root,'BellAlarmReceiver.java'),'utf8').includes('id.startsWith("SPECIAL_UMUM_")'));
+ console.log('PASS: Android preview and FCM receiver support general announcement tone');
 }

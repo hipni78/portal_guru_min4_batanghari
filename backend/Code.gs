@@ -2068,7 +2068,7 @@ function specialBellSend_(session,p){
   if(!specialBellReady_())return {ok:false,error:"FCM belum diaktifkan oleh administrator server."};
   var key=String(p.eventId||""), title=String(p.title||"").trim(), message=String(p.message||"").trim(), audience=String(p.audience||""), tone=String(p.tone||"");
   if(!specialBellId_(key)||!title||title.length>80||!message||message.length>600||
-     ["self","all","guru","tendik"].indexOf(audience)===-1||["PULANG","RAPAT","PENTING","KHUSUS"].indexOf(tone)===-1||p.confirm!==true)return {ok:false,error:"Periksa judul, narasi, tujuan, nada dan konfirmasi."};
+     ["self","all","guru","tendik"].indexOf(audience)===-1||["PULANG","RAPAT","PENTING","KHUSUS","UMUM"].indexOf(tone)===-1||p.confirm!==true)return {ok:false,error:"Periksa judul, narasi, tujuan, nada dan konfirmasi."};
   if(audience!=="self"&&!specialBellBroadcastReady_())return {ok:false,error:"Mode DEV: hanya tes ke akun Wakakur. Pengiriman ke guru dan tendik masih dikunci."};
   var props=specialBellProps_(), lock=LockService.getScriptLock();lock.waitLock(15000);
   var event,targets,now=Date.now(),prop=SPECIAL_BELL_EVENT_PREFIX_+key;

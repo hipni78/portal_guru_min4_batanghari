@@ -64,7 +64,7 @@ final class SpecialBellBridge {
                     return;
                 } else if ("preview".equals(op)) {
                     String tone=req.optString("tone"),title=req.optString("title"),message=req.optString("message");
-                    if(!tone.matches("PULANG|RAPAT|PENTING|KHUSUS")||title.isEmpty()||title.length()>80||message.isEmpty()||message.length()>600)throw new IllegalArgumentException();
+                    if(!tone.matches("PULANG|RAPAT|PENTING|KHUSUS|UMUM")||title.isEmpty()||title.length()>80||message.isEmpty()||message.length()>600)throw new IllegalArgumentException();
                     android.content.Intent i=new android.content.Intent(app,BellAlarmReceiver.class);
                     i.putExtra("id","SPECIAL_"+tone+"_TEST");i.putExtra("title",title);i.putExtra("message",message);
                     new BellAlarmReceiver().onReceive(app,i);
