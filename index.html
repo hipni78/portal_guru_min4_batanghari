@@ -1068,6 +1068,54 @@
         };
       }
 
+      // One complete correction, offered only if the original occupied slots,
+      // teacher, class, block count, and total JP can all remain unchanged.
+      function findKmaAdjacentTransfer_(kelas, allRows) {
+        var classRows = allRows.filter(function (r) { return r.kelas === kelas; });
+        var audit = auditKelasJamKma(kelas, classRows);
+        var more = audit.mapelAudit.filter(function (m) { return m.selisih > 0; });
+        var less = audit.mapelAudit.filter(function (m) { return m.selisih < 0; });
+        if (audit.selisih !== 0 || more.length !== 1 || less.length !== 1 || more[0].selisih !== -less[0].selisih) return null;
+        var jp = more[0].selisih;
+        var donors = classRows.filter(function (r) { return r.mapel === more[0].mapel && Number(r.jtm) > jp && !Number(r.kokuJtm || 0); });
+        var receivers = classRows.filter(function (r) { return r.mapel === less[0].mapel && !Number(r.kokuJtm || 0); });
+        for (var i = 0; i < receivers.length; i++) {
+          var to = receivers[i];
+          for (var j = 0; j < donors.length; j++) {
+            var from = donors[j];
+            if (to.hari !== from.hari || to.pengampuId !== from.pengampuId || to.pengampuType !== from.pengampuType) continue;
+            var a = Number(to.jamKeMulai), al = Number(to.jtm), b = Number(from.jamKeMulai), bl = Number(from.jtm);
+            if (![a,al,b,bl,jp].every(Number.isInteger) || Math.min(a,al,b,bl,jp) < 1) continue;
+            var donorAfter = a + al === b;
+            if (!donorAfter && b + bl !== a) continue;
+            var start = Math.min(a,b), end = Math.max(a+al,b+bl)-1;
+            if (end > getMaxJamForDay(to.hari) || al+jp > 8) continue;
+            // Never move a block boundary across a break, and do not offer a fix
+            // if there is any existing overlap for this teacher or class.
+            var contiguous = true;
+            for (var k=start;k<end;k++) {
+              var lhs = computeJamStrByDay(to.hari,k,1).split(" - ");
+              var rhs = computeJamStrByDay(to.hari,k+1,1).split(" - ");
+              if (lhs[1] !== rhs[0]) contiguous = false;
+            }
+            if (!contiguous) continue;
+            var conflict = allRows.some(function (r) {
+              if (r.id === from.id || r.id === to.id || r.hari !== to.hari ||
+                  (r.kelas !== kelas && r.pengampuId !== to.pengampuId)) return false;
+              var rs = Number(r.jamKeMulai), re = rs + Number(r.jtm) - 1;
+              return Math.max(start,rs) <= Math.min(end,re);
+            });
+            if (conflict) continue;
+            var change = {};
+            change[to.id] = Object.assign({}, to, {jamKeMulai:donorAfter ? a : a-jp, jtm:al+jp});
+            change[from.id] = Object.assign({}, from, {jamKeMulai:donorAfter ? b+jp : b, jtm:bl-jp});
+            [change[to.id],change[from.id]].forEach(function (r) {r.jamStr = computeJamStrByDay(r.hari,r.jamKeMulai,r.jtm);});
+            return {jp:jp,from:from,to:to,change:change};
+          }
+        }
+        return null;
+      }
+
       function hhmmToMinutes(hhmm) {
         var parts = String(hhmm || "07:30").split(":");
         var h = parseInt(parts[0], 10);
@@ -10058,9 +10106,51 @@
         };
       }
 
+      var scheduleDraftMemoryTs_ = 0;
+
+      function scheduleDraftTimestamp_() {
+        var stored = 0;
+        try { stored = Number(localStorage.getItem(STORAGE_KEY + "_JADWAL_PENDING") || 0); } catch (e) {}
+        return Math.max(Number(scheduleDraftMemoryTs_ || 0), stored || 0);
+      }
+
+      function markScheduleDraft_() {
+        state.jadwalUpdatedAt = Math.max(Date.now(), Number(state.jadwalUpdatedAt || 0) + 1);
+        state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
+        scheduleDraftMemoryTs_ = state.jadwalUpdatedAt;
+        try { localStorage.setItem(STORAGE_KEY + "_JADWAL_PENDING", String(scheduleDraftMemoryTs_)); } catch (e) {}
+      }
+
+      function clearConfirmedScheduleDraft_(sentTs, sentJson) {
+        if (scheduleDraftTimestamp_() > sentTs || JSON.stringify(state.jadwalList || []) !== sentJson) return;
+        scheduleDraftMemoryTs_ = 0;
+        try { localStorage.removeItem(STORAGE_KEY + "_JADWAL_PENDING"); } catch (e) {}
+      }
+
+      function selectScheduleSnapshot_(localData, cloudData, protectDraft, forceReplace, seedList) {
+        var filtered = function (data) {
+          return Array.isArray(data && data.jadwalList) ? data.jadwalList.filter(function (j) {
+            return j && HARI_LIST.indexOf(String(j.hari || "").trim()) !== -1;
+          }) : [];
+        };
+        var localRows = filtered(localData), cloudRows = filtered(cloudData);
+        var localTs = Number(localData.jadwalUpdatedAt || 0), cloudTs = Number(cloudData.jadwalUpdatedAt || 0);
+        var keepLocal = localRows.length > 0 && (!cloudRows.length || (protectDraft && (!forceReplace && localTs > cloudTs || scheduleDraftTimestamp_() > 0)));
+        var chosen = keepLocal ? localData : cloudData;
+        return {
+          jadwalList: keepLocal ? localRows : (cloudRows.length ? cloudRows : (localRows.length ? localRows : seedList)),
+          jadwalUpdatedAt: Number(chosen.jadwalUpdatedAt || 0),
+          jadwalRevision: chosen.jadwalRevision || localData.jadwalRevision || "REV_12_DES_2026_V14_7_1"
+        };
+      }
+
       function syncFromCloud(options) {
         var opts = options || {};
         var isSilent = Boolean(opts.silent);
+        if (opts.forceReplaceFromCloud && scheduleDraftTimestamp_() > 0 && canEditScheduleRole_(findPtkById(state.activePtkId))) {
+          showToast("Jadwal lokal belum dikonfirmasi Cloud. Kirim ke Cloud terlebih dahulu.", "warn");
+          return;
+        }
         var url = ((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         if (!url) {
           if (!isSilent) showToast("URL Apps Script belum diisi.", "error");
@@ -10285,7 +10375,8 @@
                 .concat(Array.isArray(srcData.fullAccessPtkIds) ? srcData.fullAccessPtkIds : [])
             ));
 
-            var keepMasterTs = Math.max(Number((state && state.lastMasterUpdatedAt) || 0), Number((srcData && srcData.lastMasterUpdatedAt) || 0));
+            var protectedSchedule = selectScheduleSnapshot_(state, srcData, canEditScheduleRole_(findPtkById(state.activePtkId)), !!opts.forceReplaceFromCloud, seedFull.jadwalList);
+            var keepMasterTs = Math.max(Number((state && state.lastMasterUpdatedAt) || 0), Number((srcData && srcData.lastMasterUpdatedAt) || 0), protectedSchedule.jadwalUpdatedAt);
             var keepSetTs = Math.max(localSetTs, cloudSetTs);
             state = Object.assign({}, state, srcData, {
               lastMasterUpdatedAt: keepMasterTs || Date.now(),
@@ -10298,23 +10389,9 @@
               guruList: nextGuru,
               tendikList: nextTendik,
               siswaList: (Array.isArray(srcData.siswaList) && srcData.siswaList.length >= 10) ? srcData.siswaList : (state.siswaList.length >= 10 ? state.siswaList : seedFull.siswaList),
-              jadwalRevision: (srcData.jadwalRevision || state.jadwalRevision || "REV_12_DES_2026_V14_7_1"),
-              jadwalList: (function () {
-                var cloudJadwal = Array.isArray(srcData.jadwalList)
-                  ? srcData.jadwalList.filter(function (j) { return j && HARI_LIST.indexOf(String(j.hari || "").trim()) !== -1; })
-                  : [];
-                var localJadwal = Array.isArray(state.jadwalList)
-                  ? state.jadwalList.filter(function (j) { return j && HARI_LIST.indexOf(String(j.hari || "").trim()) !== -1; })
-                  : [];
-                var locJTs = Number((state && state.jadwalUpdatedAt) || 0);
-                var cldJTs = Number((srcData && srcData.jadwalUpdatedAt) || 0);
-                if (recentlyEditedMaster && locJTs > cldJTs && localJadwal.length > 0) {
-                  return localJadwal;
-                }
-                if (cloudJadwal.length > 0) return cloudJadwal;
-                if (localJadwal.length > 0) return localJadwal;
-                return seedFull.jadwalList;
-              })(),
+              jadwalRevision: protectedSchedule.jadwalRevision,
+              jadwalUpdatedAt: protectedSchedule.jadwalUpdatedAt,
+              jadwalList: protectedSchedule.jadwalList,
               absensiGuruPertemuan: (function () {
                 var rawSrcAbs = (srcData.absensiGuruPertemuan && typeof srcData.absensiGuruPertemuan === "object")
                   ? srcData.absensiGuruPertemuan
@@ -10352,7 +10429,7 @@
             state.syncMeta.lastError = "";
 
             saveState();
-            if (!isSilent && recentlyEditedMaster) {
+            if (!isSilent && recentlyEditedMaster && !scheduleDraftTimestamp_()) {
               try { sendSilentGasPayload({ action: "sync_full_state", detail: { type: "sync_button" }, fullState: state }); } catch (ePushSync) {}
             }
             renderDashboard();
@@ -10559,7 +10636,12 @@
                 return j && HARI_LIST.indexOf(String(j.hari || "").trim()) !== -1;
               });
             }
-            base.jadwalRevision = "REV_12_DES_2026_V14_7_1";
+            base.jadwalRevision = parsed.jadwalRevision || "REV_12_DES_2026_V14_7_1";
+            base.lastMasterUpdatedAt = Math.max(Number(parsed.lastMasterUpdatedAt || 0), Number(base.jadwalUpdatedAt || 0));
+            base.settingsUpdatedAt = Number(parsed.settingsUpdatedAt || 0);
+            if (parsed.kmaKelasTargetOverrides && typeof parsed.kmaKelasTargetOverrides === "object") {
+              base.kmaKelasTargetOverrides = Object.assign({}, parsed.kmaKelasTargetOverrides);
+            }
             (base.guruList || []).forEach(function (gg) {
               if (!gg) return;
               if (gg.id === "GR-13" && !gg._mapelEdited) {
@@ -11656,6 +11738,7 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
           }).catch(function () {});
         }
 
+        scheduleDraftMemoryTs_ = 0;
         state = buildDefaultState();
         ensureKamadInState();
         if (o.preserveGasConfig !== false) {
@@ -12584,7 +12667,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           if (!cloudList.length) throw new Error("Cloud belum memiliki data jadwal.");
           // Jadwal Cloud adalah acuan untuk akun guru. Wakakur tetap dilindungi
           // dari penimpaan jika perangkatnya memiliki perubahan lokal yang lebih baru.
-          if (isWakakurAccount && cloudTs < localTs) throw new Error("Jadwal lokal Wakakur lebih baru daripada Cloud. Jadwal lokal tidak ditimpa.");
+          if (isWakakurAccount && (cloudTs < localTs || scheduleDraftTimestamp_() > 0)) throw new Error("Jadwal lokal Wakakur belum dikonfirmasi Cloud. Kirim ke Cloud terlebih dahulu; perubahan lokal tidak ditimpa.");
 
           // Sinkronkan hanya kolom identitas/penugasan PTK yang menjadi rujukan
           // jadwal. Data lain pada profil lokal (mis. foto/kontak) tidak disentuh.
@@ -12711,6 +12794,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
                 var cloudJadwalJson = JSON.stringify(Array.isArray(cloud.jadwalList) ? cloud.jadwalList : []);
                 var cloudJadwalTs = Number(cloud.jadwalUpdatedAt || 0);
                 if (cloudJadwalTs >= expectedJadwalTs && cloudJadwalJson === expectedJadwalJson) {
+                  clearConfirmedScheduleDraft_(expectedJadwalTs, expectedJadwalJson);
                   return {
                     ok: true,
                     verified: true,
@@ -14731,6 +14815,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             var mapelLebihList = auditSel.mapelAudit.filter(function (ma) { return ma.selisih > 0; });
             var mapelKurangList = auditSel.mapelAudit.filter(function (ma) { return ma.selisih < 0; });
             var mapelSelisihRows = auditSel.mapelAudit.filter(function (ma) { return ma.selisih !== 0; });
+            var jpTransfer = canEditScheduleRole_(findPtkById(state.activePtkId)) ? findKmaAdjacentTransfer_(selectedRombel, state.jadwalList) : null;
 
             var detailKelebihanHtml = mapelLebihList.length
               ? mapelLebihList.map(function (x) {
@@ -14769,6 +14854,10 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
                     '<div class="flex flex-wrap">' + detailKurangHtml + '</div>' +
                   '</div>' +
                 '</div>' +
+                (jpTransfer ? '<div class="rounded-xl bg-white border border-emerald-300 p-3 flex flex-wrap items-center justify-between gap-2">' +
+                  '<div><p class="text-xs font-extrabold text-emerald-900">Solusi aman: pindahkan ' + jpTransfer.jp + ' JP ' + esc(jpTransfer.from.mapel) + ' ke ' + esc(jpTransfer.to.mapel) + ' (' + esc(jpTransfer.to.hari) + ').</p>' +
+                  '<p class="text-[10px] text-slate-600">Tidak mengubah guru, rombel, total JP, atau jumlah blok.</p></div>' +
+                  '<button type="button" data-action="terapkan-transfer-jp-kma" data-transfer-kelas="' + esc(selectedRombel) + '" class="px-3 py-2 rounded-xl bg-emerald-800 text-white text-xs font-extrabold">Perbaiki JP Sekaligus</button></div>' : '') +
                 '<div class="overflow-x-auto border border-slate-200 rounded-xl bg-white">' +
                   '<table class="w-full text-left border-collapse text-xs">' +
                     '<thead class="bg-emerald-900 text-white">' +
@@ -20482,6 +20571,10 @@ function openF4Preview(reportType) {
               pullCloudScheduleOnly();
               return;
             }
+            if (scheduleEditorPushBusy_) {
+              showToast("Tunggu konfirmasi penyimpanan jadwal sebelumnya.", "info");
+              return;
+            }
             // Jadwal laptop yang sudah disahkan harus menang atas snapshot cloud yang lebih lama.
             // Naikkan kedua timestamp tepat sebelum full-state dikirim agar server tidak menolak
             // payload jadwal sebagai versi lama.
@@ -20493,7 +20586,8 @@ function openF4Preview(reportType) {
             saveState();
             flushSyncQueue(false);
             if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
-            showToast("Mengirim jadwal dan data master ke Cloud...", "success");
+            showToast("Mengirim jadwal dan data master ke Cloud...", "info");
+            scheduleEditorPushBusy_ = true;
             pushFullStateConfirmed().then(function (result) {
               state.syncMeta = state.syncMeta || {};
               state.syncMeta.lastSyncAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
@@ -20510,7 +20604,7 @@ function openF4Preview(reportType) {
               saveState();
               if (uiState.activeModal === "dataMaster") renderModalContent("dataMaster");
               showToast("Pengiriman Cloud belum terkonfirmasi: " + state.syncMeta.lastError, "warn");
-            });
+            }).finally(function () { scheduleEditorPushBusy_ = false; });
             checkServerVersionUpdate({ silent: true, forceShow: true });
           } else if (act === "check-app-update") {
             checkServerVersionUpdate({ silent: false, forceShow: true });
@@ -20622,6 +20716,23 @@ function openF4Preview(reportType) {
               renderModalContent("jadwalKelas");
               showToast("Target JP Kelas " + rbSamakan + " disamakan menjadi " + sumSamakan + " JP.", "success");
             }
+          } else if (act === "terapkan-transfer-jp-kma") {
+            if (!canEditScheduleRole_(findPtkById(state.activePtkId))) return;
+            if (scheduleEditorPushBusy_) { showToast("Tunggu konfirmasi penyimpanan jadwal sebelumnya.", "info"); return; }
+            var transferKelas = btnAct ? btnAct.getAttribute("data-transfer-kelas") : "";
+            var tr = findKmaAdjacentTransfer_(transferKelas, state.jadwalList);
+            if (!tr) { showToast("Tidak ada lagi perbaikan JP sekaligus yang aman.", "warn"); return; }
+            var nextFrom = tr.change[tr.from.id], nextTo = tr.change[tr.to.id];
+            if (!confirm("Terapkan perbaikan " + tr.jp + " JP kelas " + transferKelas + " hari " + tr.to.hari + "?\n" +
+                nextFrom.mapel + ": jam " + nextFrom.jamKeMulai + ", " + nextFrom.jtm + " JP\n" +
+                nextTo.mapel + ": jam " + nextTo.jamKeMulai + ", " + nextTo.jtm + " JP\nGuru, rombel dan jumlah JP tetap.")) return;
+            state.jadwalList = state.jadwalList.map(function (r) { return tr.change[r.id] || r; });
+            markScheduleDraft_();
+            saveState();
+            renderDashboard();
+            renderModalContent("jadwalKelas");
+            syncNativeBellSchedule();
+            sendEditedScheduleConfirmed_();
           } else if (act === "buka-editor-rombel-kma") {
             var roleNowE = getRoleKeyOfPtk(findPtkById(state.activePtkId));
             var waliNowE = getWaliKelasOfActive(findPtkById(state.activePtkId));
@@ -22824,7 +22935,35 @@ function openF4Preview(reportType) {
         return jbtn.indexOf("wakakur") !== -1 || jbtn.indexOf("waka kurikulum") !== -1;
       }
 
+      var scheduleEditorPushBusy_ = false;
+
+      function sendEditedScheduleConfirmed_() {
+        if (scheduleEditorPushBusy_) return;
+        scheduleEditorPushBusy_ = true;
+        showToast("Jadwal tersimpan di perangkat. Memastikan penyimpanan Cloud...", "info");
+        pushFullStateConfirmed().then(function (result) {
+          state.syncMeta = state.syncMeta || {};
+          state.syncMeta.lastSyncAt = new Date().toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+          state.syncMeta.lastSyncStatus = "Kirim Cloud terkonfirmasi";
+          state.syncMeta.lastError = "";
+          saveState();
+          showToast("Jadwal berhasil disimpan dan dikonfirmasi Cloud.", "success");
+        }).catch(function (err) {
+          state.syncMeta = state.syncMeta || {};
+          state.syncMeta.lastSyncStatus = "Jadwal tersimpan lokal, Cloud belum terkonfirmasi";
+          state.syncMeta.lastError = String(err && err.message || err);
+          saveState();
+          showToast("Jadwal lokal aman. Cloud belum terkonfirmasi; pilih Kirim ke Cloud setelah selesai.", "warn");
+        }).finally(function () {
+          scheduleEditorPushBusy_ = false;
+        });
+      }
+
       function openEditJadwalSubModal(jadwalId, presetObj) {
+        if (scheduleEditorPushBusy_) {
+          showToast("Tunggu konfirmasi penyimpanan jadwal sebelumnya.", "info");
+          return;
+        }
         if (!canEditScheduleRole_(findPtkById(state.activePtkId))) {
           showToast("Akses edit jadwal dikunci khusus Wakakur.", "warn");
           return;
@@ -22971,6 +23110,10 @@ function openF4Preview(reportType) {
             showToast("Simpan jadwal hanya dapat dilakukan melalui akun Wakakur.", "warn");
             return;
           }
+          if (scheduleEditorPushBusy_) {
+            showToast("Tunggu konfirmasi penyimpanan jadwal sebelumnya.", "info");
+            return;
+          }
           var jId = document.getElementById("editJadwalId").value;
           var isNew = document.getElementById("editJadwalIsNew").value === "1";
           var hari = document.getElementById("editJadwalHari").value;
@@ -23007,17 +23150,16 @@ function openF4Preview(reportType) {
               return x.id === jId ? Object.assign({}, x, cand) : x;
             });
           }
-          // Set versi jadwal untuk setiap perubahan: tambah maupun edit.
-          state.jadwalUpdatedAt = Date.now();
-          state.lastMasterUpdatedAt = Math.max(Number(state.lastMasterUpdatedAt || 0), state.jadwalUpdatedAt);
-          var syncResEj = syncProfilAndJadwalConsistency({ direction: "FROM_JADWAL" });
+          // Lindungi perubahan lokal sampai server mengembalikan jadwal yang sama.
+          markScheduleDraft_();
+          syncProfilAndJadwalConsistency({ direction: "FROM_JADWAL" });
           saveState();
-          try { sendSilentGasPayload({ action: "push_state", detail: { type: "jadwal_update", id: jId }, fullState: state }); } catch (ePushJ) {}
           closeSubModal();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
           renderDashboard();
           renderHomeToday();
-          showToast("Jadwal & profil pengampu berhasil disinkronkan!" + (syncResEj.fixLog.length ? " (" + syncResEj.fixLog[0] + ")" : ""), "success");
+          syncNativeBellSchedule();
+          sendEditedScheduleConfirmed_();
         }
       });
 
