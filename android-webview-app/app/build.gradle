@@ -1,5 +1,11 @@
 plugins {
     id 'com.android.application'
+    id 'com.google.gms.google-services' version '4.4.2' apply false
+}
+
+// Firebase config is intentionally not generated or guessed.
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
 }
 
 android {
@@ -11,8 +17,8 @@ android {
         applicationId "com.min4batanghari.portal.dev"
         minSdk 24
         targetSdk 34
-        versionCode 14980
-        versionName "14.9.80-DEV"
+        versionCode 14981
+        versionName "14.9.81-DEV"
     }
 
     signingConfigs {
@@ -41,6 +47,7 @@ android {
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.firebase:firebase-messaging:24.0.3'
     implementation 'androidx.webkit:webkit:1.10.0'
     implementation 'com.google.android.gms:play-services-auth:22.0.0'
 }

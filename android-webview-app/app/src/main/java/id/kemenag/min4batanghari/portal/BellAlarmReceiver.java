@@ -101,6 +101,9 @@ public class BellAlarmReceiver extends BroadcastReceiver {
     // Pola nada khusus per jenis kegiatan; seluruhnya memakai STREAM_ALARM.
     static int[][] nativeTonePattern(String rawId) {
         String id = rawId == null ? "" : rawId.toUpperCase(Locale.ROOT);
+        if (id.startsWith("SPECIAL_RAPAT_")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,450},{ToneGenerator.TONE_PROP_ACK,450},{ToneGenerator.TONE_PROP_PROMPT,600}};
+        if (id.startsWith("SPECIAL_PENTING_")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP2,450},{ToneGenerator.TONE_PROP_ACK,200},{ToneGenerator.TONE_PROP_BEEP2,650}};
+        if (id.startsWith("SPECIAL_KHUSUS_")) return new int[][]{{ToneGenerator.TONE_PROP_PROMPT,300},{ToneGenerator.TONE_PROP_BEEP,400},{ToneGenerator.TONE_PROP_ACK,650}};
         if (id.contains("YASIN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,380},{ToneGenerator.TONE_PROP_ACK,420},{ToneGenerator.TONE_PROP_BEEP2,620}};
         if (id.contains("UPACARA")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_PROMPT,650}};
         if (id.contains("KEGIATAN_KEAGAMAAN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,400},{ToneGenerator.TONE_PROP_ACK,400},{ToneGenerator.TONE_PROP_PROMPT,620}};
@@ -160,6 +163,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
     }
 
     static String buildFullNarration(String id, String title, String message) {
+        if (id != null && id.startsWith("SPECIAL_")) return valueOr(message, "Pengumuman khusus MIN 4 Batang Hari.");
         String key = reminderKey(id);
         String script;
         switch (key) {

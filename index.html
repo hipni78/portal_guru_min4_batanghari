@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Portal Guru MIN 4 Batang Hari (v14.9.80-DEV • Pengujian)</title>
+  <title>Portal Guru MIN 4 Batang Hari (v14.9.81-DEV • Pengujian)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -299,7 +299,7 @@
           <div class="text-[11px] sm:text-base lg:text-lg font-extrabold tracking-[0.08em] uppercase text-amber-300 leading-snug">Kementerian Agama Kabupaten<br class="hidden sm:block" /> Batang Hari</div>
           <h1 class="mt-1 text-[clamp(1.55rem,5.6vw,3.5rem)] font-black tracking-tight leading-[1.05] text-white">MIN 4 BATANG HARI</h1>
           <p class="mt-2 text-sm sm:text-xl lg:text-2xl font-light leading-snug text-emerald-100/90">Sistem Pembagian Tugas GTK, Ekuivalensi TPG &amp; Jadwal Pelajaran Full Day</p>
-          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.80-DEV</div>
+          <div class="mt-2 inline-flex items-center px-2 py-1 rounded-lg bg-amber-400/15 border border-amber-300/40 text-amber-200 text-[9px] sm:text-[10px] font-black tracking-wider">PORTAL GURU MIN 4 BATANG HARI • v14.9.81-DEV</div>
           <a id="portalAppSettingsLink" href="min4portal://app-settings" hidden class="ml-1 text-[10px] font-semibold text-amber-200 underline">⚙ Pengaturan aplikasi</a>
         </div>
       </div>
@@ -569,6 +569,9 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" data-action="buka-pengingat-waktu" class="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[11px] font-extrabold">
           ⏰ Jadwal Masuk, Istirahat & Pulang
+        </button>
+        <button id="specialBellOpenBtn" hidden type="button" data-action="buka-bel-khusus" class="hidden px-3 py-1.5 rounded-xl bg-white text-emerald-950 text-[11px] font-extrabold">
+          🔔 Bel Khusus
         </button>
       </div>
     </section>
@@ -1503,6 +1506,100 @@
       setTimeout(function(){ if (state) syncNativeBellSchedule(); }, 3500);
       setInterval(function(){ if (state && !document.hidden) syncNativeBellSchedule(); }, 60000);
       document.addEventListener("visibilitychange", function(){ if (!document.hidden && state) syncNativeBellSchedule(); });
+
+
+      // === Bel khusus: persiapan FCM. Semua pengiriman diperiksa oleh sesi server. ===
+      var specialBellContext_=null, specialBellPending_=Object.create(null), specialBellSeq_=0, specialBellInFlight_=false;
+      function specialBellRandom_(n){var a=new Uint8Array(n);window.crypto.getRandomValues(a);return Array.from(a,function(v){return v.toString(16).padStart(2,"0");}).join("");}
+      function canSendSpecialBell_(){var a=window.__portalAuthAccount;return !!a&&a.ptkId==="GR-08"&&a.role==="wakakur"&&!a.mustChangePassword;}
+      function specialBellNative_(op,data,done){
+        var b=window.Min4SpecialBellNative;
+        if(!b||typeof b.postMessage!=="function"){done({ok:false,error:"Buka APK Android untuk mengaktifkan penerimaan."});return;}
+        var id="sb_"+Date.now()+"_"+(++specialBellSeq_), timer=setTimeout(function(){delete specialBellPending_[id];done({ok:false,error:"Perangkat belum merespons."});},15000);
+        specialBellPending_[id]=function(res){clearTimeout(timer);done(res);};
+        b.onmessage=function(ev){try{var r=JSON.parse(ev.data),cb=specialBellPending_[r.id];if(cb){delete specialBellPending_[r.id];cb(r);}}catch(ignore){}};
+        try{b.postMessage(JSON.stringify(Object.assign({},data||{},{id:id,op:op})));}catch(ignore){clearTimeout(timer);delete specialBellPending_[id];done({ok:false,error:"Perangkat belum siap."});}
+      }
+      function specialBellLogin_(account,gasUrl){
+        if(!window.Min4SpecialBellNative)return;
+        specialBellContext_={ptk:account.ptkId,gasUrl:gasUrl};
+        specialBellRegister_();
+      }
+      function specialBellLogout_(){
+        specialBellContext_=null;
+        if(window.Min4SpecialBellNative)specialBellNative_("clear",{},function(){});
+      }
+      function specialBellRegister_(){
+        var ctx=specialBellContext_;
+        if(!ctx||specialBellInFlight_||!window.Min4SpecialBellNative||!window.portalAuthAdminCall)return;
+        specialBellInFlight_=true;
+        specialBellNative_("token",{},function(r){
+          if(!r.ok||specialBellContext_!==ctx){specialBellInFlight_=false;return;}
+          window.portalAuthAdminCall("auth_special_bell_register",{deviceId:r.deviceId,proof:r.proof,fcmToken:r.fcmToken},function(res){
+            specialBellInFlight_=false;
+            if(res&&res.ok&&specialBellContext_===ctx&&res.ptkId===ctx.ptk)specialBellNative_("bind",{ptk:res.ptkId,gasUrl:ctx.gasUrl,expiresAt:res.expiresAt},function(){});
+          });
+        });
+      }
+      setInterval(function(){if(!document.hidden)specialBellRegister_();},600000);
+      document.addEventListener("visibilitychange",function(){if(!document.hidden)specialBellRegister_();});
+      function openSpecialBell_(){
+        if(!canSendSpecialBell_()){showToast("Bel khusus hanya untuk akun Wakakur terverifikasi.","error");return;}
+        var templates={
+          PULANG:{title:"Pulang lebih awal",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Kegiatan pembelajaran hari ini berakhir lebih awal. Bapak dan Ibu guru dimohon mendampingi peserta didik pulang dengan tertib dan aman. Waalaikumsalam warahmatullahi wabarakatuh."},
+          RAPAT:{title:"Panggilan rapat",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Bapak dan Ibu guru serta tenaga kependidikan dimohon hadir mengikuti rapat madrasah sesuai arahan Wakakur. Waalaikumsalam warahmatullahi wabarakatuh."},
+          PENTING:{title:"Pengumuman penting",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Mohon menyimak pengumuman dari madrasah. Waalaikumsalam warahmatullahi wabarakatuh."},
+          KHUSUS:{title:"Kegiatan khusus",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Waalaikumsalam warahmatullahi wabarakatuh."}
+        };
+        var html='<div class="space-y-3">'+
+          '<div id="sBellStatus" role="status" class="rounded-xl bg-slate-100 p-3 text-xs font-semibold">Memeriksa kesiapan server...</div>'+
+          '<label class="block text-xs font-bold">Jenis nada<select id="sBellTone" class="w-full p-2.5 border rounded-xl bg-white"><option value="PULANG">Pulang sekolah</option><option value="RAPAT">Panggilan rapat</option><option value="PENTING">Pengumuman penting</option><option value="KHUSUS">Nada khusus</option></select></label>'+
+          '<label class="block text-xs font-bold">Judul<input maxlength="80" id="sBellTitle" value="'+esc(templates.PULANG.title)+'" class="w-full p-2.5 border rounded-xl"></label>'+
+          '<label class="block text-xs font-bold">Narasi<textarea maxlength="600" rows="5" id="sBellText" class="w-full p-2.5 border rounded-xl">'+esc(templates.PULANG.message)+'</textarea></label>'+
+          '<label class="block text-xs font-bold">Tujuan<select id="sBellAudience" class="w-full p-2.5 border rounded-xl bg-white"><option value="self">Tes ke HP saya</option><option value="all">Semua guru dan tendik</option><option value="guru">Seluruh guru</option><option value="tendik">Tenaga kependidikan</option></select></label>'+
+          '<div class="flex flex-wrap gap-2"><button id="sBellPreview" type="button" class="px-3 py-2 rounded-xl border text-emerald-950 font-bold">Tes suara lokal</button><button id="sBellSend" type="button" disabled class="px-3 py-2 rounded-xl bg-emerald-900 disabled:opacity-50 text-white font-bold">Kirim bel khusus</button></div>'+
+          '<p class="text-xs text-slate-500">Bel khusus tidak mengubah jadwal reguler. HP penerima harus terdaftar dan terhubung internet. Untuk pulang lebih awal, pengaturan pembatalan bel reguler belum diaktifkan pada tahap pengujian.</p>'+
+          '<div class="border-t pt-3"><p class="text-sm font-bold">Riwayat pengiriman</p><div id="sBellHistory" class="space-y-1 text-xs">Belum dimuat.</div></div></div>';
+        openSubModal("Bel Khusus Madrasah","Khusus Wakakur • Push notification DEV",html);
+        var el=function(id){return document.getElementById(id);},tone=el("sBellTone"),title=el("sBellTitle"),body=el("sBellText"),aud=el("sBellAudience"),send=el("sBellSend"),status=el("sBellStatus"),history=el("sBellHistory");
+        if(!tone||!title||!body||!aud||!send||!status||!history)return;
+        tone.addEventListener("change",function(){var t=templates[tone.value];title.value=t.title;body.value=t.message;});
+        var enabled=false, pendingId=null, pendingFingerprint="";
+        function loadHistory(){
+          window.portalAuthAdminCall("auth_special_bell_history",{},function(r){
+            if(!history.isConnected)return;history.textContent="";
+            if(!r||!r.ok){history.textContent="Riwayat belum tersedia.";return;}
+            if(!r.events||!r.events.length){history.textContent="Belum ada pengiriman.";return;}
+            r.events.forEach(function(e){var line=document.createElement("p");line.className="border-b py-1";line.textContent=new Date(e.at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" • "+e.title+" • "+e.audience+" • "+e.status+" • FCM "+e.accepted+"/"+e.total+" • diterima "+e.received;history.appendChild(line);});
+          });
+        }
+        window.portalAuthAdminCall("auth_special_bell_status",{},function(r){
+          if(!send.isConnected)return;
+          enabled=!!(r&&r.ok&&r.enabled&&r.registered>0);send.disabled=!enabled;
+          status.textContent=r&&r.ok?(r.enabled?"FCM aktif":"FCM belum aktif (persiapan)")+" • Perangkat terdaftar: "+r.registered+" • Milik Wakakur: "+r.self:"Server Bel Khusus belum siap. Menunggu deployment.";
+          loadHistory();
+        });
+        function data(){return {title:title.value.trim(),message:body.value.trim(),tone:tone.value,audience:aud.value};}
+        el("sBellPreview").onclick=function(){
+          var d=data();if(!d.title||!d.message)return showToast("Isi judul dan narasi.","warn");
+          if(window.Min4SpecialBellNative)specialBellNative_("preview",d,function(r){if(!r.ok)showToast(r.error||"Tes gagal.","error");});
+          else playReminderChimeAndVoice(d.message);
+        };
+        send.onclick=function(){
+          if(!enabled||send.disabled||!canSendSpecialBell_())return;var d=data();
+          if(!d.title||!d.message||d.title.length>80||d.message.length>600)return showToast("Isi judul dan narasi dengan benar.","warning");
+          var fingerprint=JSON.stringify(d);
+          if(!window.confirm("Kirim "+d.title+" ke "+aud.options[aud.selectedIndex].text+" sekarang? Ini akan membunyikan HP penerima yang terdaftar."))return;
+          try{if(!pendingId||pendingFingerprint!==fingerprint){pendingId=specialBellRandom_(16);pendingFingerprint=fingerprint;}}catch(ignore){return showToast("Kunci pengiriman aman tidak tersedia.","error");}
+          send.disabled=true;status.textContent="Mengirim ke FCM...";
+          window.portalAuthAdminCall("auth_special_bell_send",Object.assign({},d,{eventId:pendingId,confirm:true}),function(r){
+            if(!send.isConnected)return;
+            if(r&&r.ok){status.textContent="FCM menerima "+r.accepted+" dari "+r.total+" perangkat. Status: "+r.status+". Riwayat menunjukkan konfirmasi penerimaan.";pendingId=null;pendingFingerprint="";}
+            else{status.textContent=(r&&r.error)||"Hasil pengiriman belum diketahui. Periksa riwayat.";if(r&&r.status==="FAILED"){pendingId=null;pendingFingerprint="";}}
+            send.disabled=!enabled;loadHistory();
+          });
+        };
+      }
 
       function formatRecTimeSuffix(rec, schedule) {
         if (!rec || !rec.waktu) return "";
@@ -12557,6 +12654,8 @@ function buildFormattedWaAnnouncementText(pgmObj) {
 
       function renderDashboard() {
         ensureKamadInState();
+        var specialBtn=document.getElementById("specialBellOpenBtn");
+        if(specialBtn){var canSpecial=canSendSpecialBell_();specialBtn.hidden=!canSpecial;specialBtn.classList.toggle("hidden",!canSpecial);}
         var todayIso = getTodayISO();
         var todayDay = getDayNameIndo(todayIso);
         // Kalender Pendidikan menjadi acuan utama status KBM pada tanggal berjalan.
@@ -20354,6 +20453,8 @@ function openF4Preview(reportType) {
               uiState.cekKmaKelasOpen = true;
               renderModalContent("jadwalKelas");
             }
+          } else if (act === "buka-bel-khusus") {
+            openSpecialBell_();
           } else if (act === "buka-pengingat-waktu") {
             openPengingatWaktuSubModal();
           } else if (act === "tes-bunyi-pengingat") {
@@ -22969,6 +23070,7 @@ function openF4Preview(reportType) {
           }catch(ignore){}
         }
         function clearRememberedPortalSession_(){
+          specialBellLogout_();
           token="";rememberCancelled=true;
           try{sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN");}catch(ignore){}
           if(nativeBridge)nativeSessionCall_("clear",null,function(res){
@@ -22986,9 +23088,11 @@ function openF4Preview(reportType) {
         });
         window.__portalAuthAdminPending = {};
         window.portalAuthAdminCall = function(action,payload,callback){
-          var done=callback||function(){}, allowed=/^auth_admin_(list|login_history|create|reset|toggle)$/.test(String(action||""));
+          var special=/^auth_special_bell_(register|unregister|status|send|history)$/.test(String(action||""));
+          var done=callback||function(){}, allowed=special||/^auth_admin_(list|login_history|create|reset|toggle)$/.test(String(action||""));
           if(!allowed){done({ok:false,error:"Aksi admin tidak diizinkan."});return;}
           var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+          if(special){try{requestId="bell_"+specialBellRandom_(24);}catch(ignore){done({ok:false,error:"Kunci permintaan aman tidak tersedia."});return;}}
           var callbackName="portalAuthAdminCb_"+requestId.replace(/[^A-Za-z0-9_$]/g,"");
           var sessionToken=""; try{sessionToken=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";}catch(e){}
           var finished=false, pollTimer=null, timeoutTimer=null, pollScript=null;
@@ -23019,7 +23123,7 @@ function openF4Preview(reportType) {
             pollScript.src=gasUrl+(gasUrl.indexOf("?")===-1?"?":"&")+"action=auth_admin_result&key="+encodeURIComponent(requestId)+"&callback="+encodeURIComponent(callbackName)+"&_="+Date.now();
             document.head.appendChild(pollScript);
           }
-          timeoutTimer=setTimeout(function(){finish({ok:false,error:"Permintaan melewati batas 30 detik. Periksa koneksi dan log Apps Script."});},30000);
+          timeoutTimer=setTimeout(function(){finish({ok:false,error:special?"Hasil belum diketahui. Periksa riwayat sebelum mengirim ulang.":"Permintaan melewati batas 30 detik. Periksa koneksi dan log Apps Script."});},special?60000:30000);
           try{postForm.submit();pollTimer=setTimeout(poll,500);}
           catch(err){finish({ok:false,error:String(err&&err.message||err)});}
         };
@@ -23150,6 +23254,7 @@ function openF4Preview(reportType) {
             }else{nativeSessionCall_("clear",null,function(){});}
           }
           window.__portalAuthAccount = account;
+          specialBellLogin_(account,gasUrl);
           syncProfileEmailAccess_();
           state.activePtkId = ptkId;
           try { saveState(); } catch (eSaveState) {}

@@ -184,7 +184,7 @@ function doPost(e) {
     }
     // PORTAL_AUTH_ADMIN_BRIDGE — jembatan POST + JSONP untuk UI lintas-origin.
     // Kunci hasil acak hanya dipakai sekali; token dan payload tetap di badan POST.
-    if (/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action) && payload.bridgeRequestId) {
+    if ((/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action) || /^auth_special_bell_(register|unregister|status|send|history)$/.test(action)) && payload.bridgeRequestId) {
       var bridgeId = String(payload.bridgeRequestId);
       if (!/^[A-Za-z0-9_-]{24,80}$/.test(bridgeId)) {
         return jsonResponse_({ ok:false, error:"ID permintaan admin tidak valid." });
@@ -205,6 +205,7 @@ function doPost(e) {
       return jsonResponse_(handlePortalAuthAction_(action, payload));
     }
 
+    if (action === "special_bell_ack") return jsonResponse_(specialBellAck_(payload));
     if (action === "event_append") {
       return jsonResponse_(appendPortalEvent_(payload));
     }
@@ -1280,6 +1281,7 @@ function handlePortalAuthAction_(action, p) {
   if (action === "auth_me") return { ok:true, account:publicPortalAccount_(session.account), expiresAt:session.expiresAt, rememberDevice:session.rememberDevice };
   if (action === "auth_logout") return revokePortalSession_(session.tokenHash);
   if (action === "auth_change_password") return changePortalPassword_(session, p);
+  if (/^auth_special_bell_(register|unregister|status|send|history)$/.test(action)) return handleSpecialBell_(action, session, p);
   if (action === "auth_admin_list") return listPortalAccounts_(session);
   if (action === "auth_admin_login_history") return getPortalLoginHistory_(session, p);
   if (action === "auth_admin_create") return createPortalAccount_(session, p);
@@ -1990,4 +1992,121 @@ function setupMenuBaruSheets() {
     }
   });
   return {ok:true,created:created,existing:existing,message:"Pemeriksaan dan penyiapan empat sheet menu guru selesai."};
+}
+
+
+// === BEL KHUSUS DEV: FCM HTTP v1, hanya sesi Wakakur GR-08 dapat mengirim. ===
+// Aktifkan setelah konfigurasi Android dan scope firebase.messaging pada Apps Script teruji.
+// Script Properties PORTAL_BEL_FCM_ENABLED harus "true". Tidak ada service-account key di kode.
+var SPECIAL_BELL_PROJECT_ = "portal-guru-min4-dev";
+var SPECIAL_BELL_DEVICE_PREFIX_ = "MIN4_BELL_DEVICE_";
+var SPECIAL_BELL_EVENT_PREFIX_ = "MIN4_BELL_EVENT_";
+function specialBellProps_(){return PropertiesService.getScriptProperties();}
+function specialBellReady_(){return specialBellProps_().getProperty("PORTAL_BEL_FCM_ENABLED")==="true";}
+function specialBellId_(v){return typeof v==="string"&&/^[a-f0-9]{32}$/.test(v);}
+function specialBellProof_(v){return typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);}
+function specialBellJson_(v){try{return JSON.parse(v||"null");}catch(ignore){return null;}}
+function specialBellAdmin_(session){return !!session&&session.account.ptkId==="GR-08"&&session.account.role==="wakakur"&&!session.account.mustChange;}
+function specialBellDeviceList_(){
+  var props=specialBellProps_().getProperties();
+  return Object.keys(props).filter(function(k){return k.indexOf(SPECIAL_BELL_DEVICE_PREFIX_)===0;})
+    .map(function(k){return specialBellJson_(props[k]);}).filter(Boolean);
+}
+function specialBellValidDevices_(){
+  var now=Date.now(), accounts=authRows_(), live={};
+  var ss=authSessionSheet_(), n=ss.getLastRow();
+  if(n>1)ss.getRange(2,1,n-1,7).getValues().forEach(function(r){
+    if(!r[5]&&new Date(r[4]).getTime()>now)live[String(r[0])]=String(r[1]);
+  });
+  return specialBellDeviceList_().filter(function(d){
+    return d&&d.expiresAt>now&&live[d.sessionHash]===d.ptkId&&accounts.some(function(a){return a.active&&a.ptkId===d.ptkId&&a.role===d.role;});
+  });
+}
+function specialBellRegister_(a,session,p){
+  var deviceId=String(p.deviceId||""), proof=String(p.proof||""), fcm=String(p.fcmToken||"");
+  if(!specialBellId_(deviceId)||!specialBellProof_(proof)||!/^[-_:A-Za-z0-9]{40,4096}$/.test(fcm))return {ok:false,error:"Data perangkat tidak valid."};
+  var lock=LockService.getScriptLock();lock.waitLock(15000);
+  try{
+    var props=specialBellProps_(), key=SPECIAL_BELL_DEVICE_PREFIX_+deviceId, old=specialBellJson_(props.getProperty(key));
+    // ID instalasi tidak dapat direbut menggunakan sesi akun lain.
+    if(old&&old.proofHash!==authTokenHash_(proof))return {ok:false,error:"Identitas perangkat tidak cocok."};
+    var now=Date.now();
+    specialBellDeviceList_().forEach(function(d){
+      if(d.deviceId!==deviceId&&(d.fcmToken===fcm&&d.proofHash===authTokenHash_(proof)||d.expiresAt<now-86400000*7))
+        props.deleteProperty(SPECIAL_BELL_DEVICE_PREFIX_+d.deviceId);
+    });
+    if(!old&&specialBellDeviceList_().length>=120)return {ok:false,error:"Batas perangkat DEV tercapai."};
+    props.setProperty(key,JSON.stringify({deviceId:deviceId,proofHash:authTokenHash_(proof),ptkId:a.ptkId,role:a.role,sessionHash:session.tokenHash,expiresAt:new Date(session.expiresAt).getTime(),fcmToken:fcm,registeredAt:now}));
+    return {ok:true,enabled:specialBellReady_(),ptkId:a.ptkId,expiresAt:new Date(session.expiresAt).getTime()};
+  }finally{lock.releaseLock();}
+}
+function handleSpecialBell_(action,session,p){
+  var a=session.account, props=specialBellProps_();
+  if(a.mustChange)return {ok:false,error:"Ganti kata sandi terlebih dahulu."};
+  if(action==="auth_special_bell_register")return specialBellRegister_(a,session,p);
+  if(action==="auth_special_bell_unregister"){
+    var d=specialBellJson_(props.getProperty(SPECIAL_BELL_DEVICE_PREFIX_+String(p.deviceId||"")));
+    if(d&&d.ptkId===a.ptkId&&d.proofHash===authTokenHash_(String(p.proof||"")))props.deleteProperty(SPECIAL_BELL_DEVICE_PREFIX_+d.deviceId);
+    return {ok:true};
+  }
+  if(!specialBellAdmin_(session))return {ok:false,error:"Hanya Wakakur yang berwenang."};
+  if(action==="auth_special_bell_status"){
+    var ds=specialBellValidDevices_();return {ok:true,enabled:specialBellReady_(),registered:ds.length,self:ds.filter(function(d){return d.ptkId===a.ptkId;}).length};
+  }
+  if(action==="auth_special_bell_history"){
+    var all=props.getProperties(), rows=Object.keys(all).filter(function(k){return k.indexOf(SPECIAL_BELL_EVENT_PREFIX_)===0;})
+      .map(function(k){return specialBellJson_(all[k]);}).filter(Boolean).sort(function(x,y){return y.at-x.at;}).slice(0,20);
+    return {ok:true,events:rows.map(function(e){return {id:e.id,at:e.at,title:e.title,audience:e.audience,status:e.status,total:e.total,accepted:e.accepted,received:Object.keys(e.received||{}).length,failed:e.failed};})};
+  }
+  if(action==="auth_special_bell_send")return specialBellSend_(session,p);
+  return {ok:false,error:"Aksi tidak dikenal."};
+}
+function specialBellSend_(session,p){
+  if(!specialBellAdmin_(session))return {ok:false,error:"Akses ditolak."};
+  if(!specialBellReady_())return {ok:false,error:"FCM belum diaktifkan oleh administrator server."};
+  var key=String(p.eventId||""), title=String(p.title||"").trim(), message=String(p.message||"").trim(), audience=String(p.audience||""), tone=String(p.tone||"");
+  if(!specialBellId_(key)||!title||title.length>80||!message||message.length>600||
+     ["self","all","guru","tendik"].indexOf(audience)===-1||["PULANG","RAPAT","PENTING","KHUSUS"].indexOf(tone)===-1||p.confirm!==true)return {ok:false,error:"Periksa judul, narasi, tujuan, nada dan konfirmasi."};
+  var props=specialBellProps_(), lock=LockService.getScriptLock();lock.waitLock(15000);
+  var event,targets,now=Date.now(),prop=SPECIAL_BELL_EVENT_PREFIX_+key;
+  try{
+    var prior=specialBellJson_(props.getProperty(prop)); 
+    if(prior)return {ok:true,id:prior.id,status:prior.status,total:prior.total,accepted:prior.accepted,failed:prior.failed,duplicate:true};
+    var last=Number(props.getProperty("MIN4_BELL_LAST_SEND")||0);
+    if(now-last<30000)return {ok:false,error:"Tunggu 30 detik sebelum pengiriman berikutnya."};
+    targets=specialBellValidDevices_().filter(function(d){
+      return audience==="self"?d.ptkId===session.account.ptkId:audience==="guru"?["guru","wakakur","kepala"].indexOf(d.role)!==-1:audience==="tendik"?d.role==="tendik":true;
+    });
+    if(!targets.length)return {ok:false,error:"Belum ada perangkat aktif di tujuan ini. Buka APK dan login terlebih dahulu."};
+    if(targets.length>120)return {ok:false,error:"Jumlah perangkat melebihi batas DEV."};
+    event={id:key,at:now,title:title,audience:audience,status:"PROCESSING",total:targets.length,accepted:0,failed:0,received:{},targets:targets.map(function(d){return d.deviceId;})};
+    props.setProperty(prop,JSON.stringify(event));props.setProperty("MIN4_BELL_LAST_SEND",String(now));
+    var all=props.getProperties();
+    Object.keys(all).filter(function(k){return k.indexOf(SPECIAL_BELL_EVENT_PREFIX_)===0&&k!==prop;}).sort(function(x,y){return (specialBellJson_(all[y])||{}).at-(specialBellJson_(all[x])||{}).at;}).slice(29).forEach(function(k){props.deleteProperty(k);});
+  }finally{lock.releaseLock();}
+  var accepted=0,failed=0,status="COMPLETE";
+  try{
+    var access=ScriptApp.getOAuthToken(), endpoint="https://fcm.googleapis.com/v1/projects/"+SPECIAL_BELL_PROJECT_+"/messages:send";
+    var expiry=String(now+5*60000);
+    var calls=targets.map(function(d){return {url:endpoint,method:"post",headers:{Authorization:"Bearer "+access},contentType:"application/json",muteHttpExceptions:true,payload:JSON.stringify({message:{token:d.fcmToken,android:{priority:"HIGH",ttl:"300s"},data:{kind:"MIN4_SPECIAL_BELL",eventId:key,title:title,message:message,tone:tone,recipientPtk:d.ptkId,expiresAt:expiry}}})};});
+    var responses=UrlFetchApp.fetchAll(calls);
+    responses.forEach(function(r){if(r.getResponseCode()>=200&&r.getResponseCode()<300)accepted++;else failed++;});
+    if(!accepted)status="FAILED";else if(failed)status="PARTIAL";
+  }catch(ignore){status="UNKNOWN";failed=targets.length;}
+  lock=LockService.getScriptLock();lock.waitLock(15000);
+  try{
+    var latest=specialBellJson_(props.getProperty(prop))||event;
+    latest.status=status;latest.accepted=accepted;latest.failed=failed;props.setProperty(prop,JSON.stringify(latest));
+  }finally{lock.releaseLock();}
+  return {ok:accepted>0,id:key,status:status,total:targets.length,accepted:accepted,failed:failed,error:accepted?undefined:"FCM belum menerima pengiriman. Periksa API/scope server dan jangan mengulang saat status UNKNOWN."};
+}
+function specialBellAck_(p){
+  var id=String(p.eventId||""),device=String(p.deviceId||""),proof=String(p.proof||"");
+  if(!specialBellId_(id)||!specialBellId_(device)||!specialBellProof_(proof))return {ok:false};
+  var props=specialBellProps_(), lock=LockService.getScriptLock();lock.waitLock(10000);
+  try{
+    var d=specialBellJson_(props.getProperty(SPECIAL_BELL_DEVICE_PREFIX_+device)),key=SPECIAL_BELL_EVENT_PREFIX_+id,e=specialBellJson_(props.getProperty(key));
+    if(!d||d.proofHash!==authTokenHash_(proof)||!e||Date.now()-e.at>10*60000||e.targets.indexOf(device)===-1)return {ok:false};
+    e.received=e.received||{};e.received[device]=Date.now();props.setProperty(key,JSON.stringify(e));return {ok:true};
+  }finally{lock.releaseLock();}
 }

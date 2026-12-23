@@ -1,0 +1,25 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),crypto=require('crypto');
+let s=fs.readFileSync(require('path').resolve(__dirname,'../backend/Code.gs'),'utf8');
+const start=s.indexOf('var SPECIAL_BELL_PROJECT_ =');assert(start>=0);
+let db={},sent=[],now=Date.now();
+const props={getProperty:k=>db[k]||null,setProperty:(k,v)=>{db[k]=v},deleteProperty:k=>delete db[k],getProperties:()=>({...db})};
+const wk={ptkId:'GR-08',role:'wakakur',active:true,mustChange:false},teacher={ptkId:'GR-01',role:'guru',active:true,mustChange:false},tendik={ptkId:'TK-01',role:'tendik',active:true,mustChange:false};
+const sessions=[wk,teacher,tendik].map((a,i)=>({account:a,tokenHash:'hash'+i,expiresAt:new Date(now+86400000).toISOString()}));
+let revoked=[];
+const ctx={Date,PropertiesService:{getScriptProperties:()=>props},LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},authTokenHash_:v=>crypto.createHash('sha256').update(v).digest('hex'),authRows_:()=>[wk,teacher,tendik],authSessionSheet_:()=>({getLastRow:()=>sessions.length+1,getRange:()=>({getValues:()=>sessions.map((a,i)=>[a.tokenHash,a.account.ptkId,a.account.role,new Date(now-1000),new Date(now+86400000),revoked.includes(i)?new Date():null,new Date()])})}),ScriptApp:{getOAuthToken:()=>'mock-oauth'},UrlFetchApp:{fetchAll:reqs=>{sent.push(...reqs.map(x=>JSON.parse(x.payload)));return reqs.map(()=>({getResponseCode:()=>200}));}}};
+vm.createContext(ctx);vm.runInContext(s.slice(start),ctx);
+let id=i=>String(i).repeat(32),proof=i=>String(i).repeat(64),event=(audience,eventId=id(9))=>({eventId,title:'Tes bel uji',message:'Ini pengujian.',tone:'PENTING',audience,confirm:true});
+for(let i=0;i<3;i++){let r=ctx.handleSpecialBell_('auth_special_bell_register',sessions[i],{deviceId:id(i+1),proof:proof(i+1),fcmToken:('token_'+i+'_').repeat(12)});assert.equal(r.ok,true)}
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[1],event('all')).ok,false,'guru cannot send');
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('all')).ok,false,'default disabled');
+db.PORTAL_BEL_FCM_ENABLED='true';
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('all'),confirm:false}).ok,false,'confirmation required');
+let test=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('self'));assert.equal(test.accepted,1);assert.equal(sent.length,1);assert.equal(sent[0].message.data.recipientPtk,'GR-08');
+let dupe=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('self'));assert.equal(dupe.duplicate,true);assert.equal(sent.length,1);
+assert.equal(ctx.specialBellAck_({eventId:id(9),deviceId:id(1),proof:proof(3)}).ok,false);
+assert.equal(ctx.specialBellAck_({eventId:id(9),deviceId:id(1),proof:proof(1)}).ok,true);
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_history',sessions[0],{}).events[0].received,1);
+delete db.MIN4_BELL_LAST_SEND;revoked.push(2);
+let all=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('all',id(8)));assert.equal(all.accepted,2);assert.equal(sent.length,3);assert(!sent.some(x=>x.message.data.recipientPtk==='TK-01'));
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_history',sessions[1],{}).ok,false);
+console.log('PASS: server role gate, disabled-by-default, self only, duplicate guard, authenticated receipt, revoked session exclusion, confirmation');

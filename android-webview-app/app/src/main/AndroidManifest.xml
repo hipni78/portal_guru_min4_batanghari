@@ -46,6 +46,10 @@
             </intent-filter>
         </activity>
 
+        <service android:name="id.kemenag.min4batanghari.portal.SpecialBellMessagingService" android:exported="false">
+            <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
+        </service>
+
         <service
             android:name="id.kemenag.min4batanghari.portal.BellAudioService"
             android:enabled="true"
