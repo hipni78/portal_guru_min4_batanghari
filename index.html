@@ -23992,11 +23992,14 @@ function openF4Preview(reportType) {
         function scheduleRowMark(p,index){
           if(!Number.isInteger(p.dayColumn)||!p.rows[index])return null;
           var day=p.rows[index][p.dayColumn];
-          return {dayColumn:p.dayColumn,start:index===0||p.rows[index-1][p.dayColumn]!==day,activity:p.dayColumn===0&&p.rows[index][1]==="*"};
+          return {dayColumn:p.dayColumn,start:index===0||p.rows[index-1][p.dayColumn]!==day,activity:p.dayColumn===0&&p.rows[index][1]==="*",paints:p.cellPaint&&p.cellPaint[index]};
         }
         function scheduleCellFill(mark,i){
-          return !mark?"":mark.start?"D5E5DB":mark.activity?"F0F2F3":i===mark.dayColumn?"F1F6F2":"";
+          return !mark?"":(mark.paints&&mark.paints[i])||(mark.start?"D5E5DB":mark.activity?"F0F2F3":i===mark.dayColumn?"F1F6F2":"");
         }
+        // Reuse the on-screen teacher palette, not a separate report color assignment.
+        function teacherReportColor(info){return info&&/^#[0-9a-f]{6}$/i.test(info.bg)?info.bg.slice(1).toUpperCase():"F1F5F9";}
+        function teacherLegendGroups(p){return p.headers.length>=12?3:p.headers.length>=6?2:1;}
         function wTable(widths,rows,border,compact){
           var total=widths.reduce(function(a,b){return a+b;},0);
           var bs=['top','left','bottom','right','insideH','insideV'].map(function(tag){return '<w:'+tag+' w:val="'+(border?'single':'nil')+'" w:sz="5" w:color="253B36"/>';}).join("");
@@ -24019,7 +24022,18 @@ function openF4Preview(reportType) {
           // Fixed three-column identity table: labels, colon, and value share exact tab stops.
           var meta=wTable([1860,220,usable-2080],p.meta.map(function(m){return {cells:[wPara(m[0],21,"left",false,12,true),wPara(":",21,"center",false,12,true),wPara(m[1],21,"left",false,12,true)]};}),false,true);
           var signature=function(label,name,nip){return wPara(label,21,"center",false,0)+wPara("",21,"center",false,650)+wPara(name,21,"center",true,0)+wPara("NIP. "+nip,20,"center",false);};
-          var body=header+line+wPara(p.title,27,"center",true,100,true)+meta+wPara("",8,"left",false)+wTable(widths,rows,true)+wPara(p.summary,20,"left",true,110)+wTable([Math.floor(usable/2),Math.ceil(usable/2)],[{cells:[signature("Mengetahui,\nKepala Madrasah",p.kepala,p.nipKepala),signature(documentSigningPlace(p)+"\n"+(p.signerRole||"Guru Penyusun"),p.guru,p.nip)]}],false);
+          var legend="";
+          if(p.legend&&p.legend.length){
+            var groups=teacherLegendGroups(p),pair=Math.floor(usable/groups),legendWidths=[],legendRows=[];
+            for(var j=0;j<groups;j++)legendWidths.push(650,pair-650+(j===groups-1?usable-pair*groups:0));
+            for(var i=0;i<p.legend.length;i+=groups){
+              var cells=[],paints={};
+              for(var j=0;j<groups;j++){var e=p.legend[i+j];cells.push(wPara(e?e.code:"",17,"center",true),wPara(e?e.name:"",17,"left",false));if(e)paints[j*2]=e.bg;}
+              legendRows.push({cells:cells,mark:{paints:paints}});
+            }
+            legend=wPara("KETERANGAN KODE & WARNA GURU",20,"left",true,60,true)+wTable(legendWidths,legendRows,true,true)+wPara("",8,"left",false);
+          }
+          var body=header+line+wPara(p.title,27,"center",true,100,true)+meta+wPara("",8,"left",false)+wTable(widths,rows,true)+wPara(p.summary,20,"left",true,110)+legend+wTable([Math.floor(usable/2),Math.ceil(usable/2)],[{cells:[signature("Mengetahui,\nKepala Madrasah",p.kepala,p.nipKepala),signature(documentSigningPlace(p)+"\n"+(p.signerRole||"Guru Penyusun"),p.guru,p.nip)]}],false);
           var doc=XML_DECL+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="'+NS_DOCREL+'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'+body+'<w:sectPr><w:pgSz w:w="'+pageW+'" w:h="'+pageH+'"'+(p.landscape?' w:orient="landscape"':'')+'/><w:pgMar w:top="'+margin+'" w:right="'+margin+'" w:bottom="'+margin+'" w:left="'+margin+'" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>';
           var parts={"[Content_Types].xml":contentTypes([["word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"]],!!p.logo),"_rels/.rels":relations([["rId1","officeDocument","word/document.xml"]]),"word/document.xml":doc};
           if(p.logo){parts["word/_rels/document.xml.rels"]=relations([["rIdLogo","image","media/logo.png"]]);parts["word/media/logo.png"]=p.logo.bytes;}
@@ -24028,6 +24042,13 @@ function openF4Preview(reportType) {
         function excelCol(i){var s="";for(i++;i>0;i=Math.floor((i-1)/26))s=String.fromCharCode(65+(i-1)%26)+s;return s;}
         function makeXlsx(p){
           var n=p.headers.length,last=excelCol(n-1),rows=[],merges=[],headerRow=0,totalHeight=0,colScale=p.landscape?1.65:1.3;
+          var extraFills=[],extraXfs=[],fillLookup={},styleLookup={};
+          function paintStyle(color,left,start,strong){
+            if(!fillLookup[color]){fillLookup[color]=6+extraFills.length;extraFills.push('<fill><patternFill patternType="solid"><fgColor rgb="FF'+color+'"/><bgColor indexed="64"/></patternFill></fill>');}
+            var key=color+"|"+left+"|"+start+"|"+strong;
+            if(!styleLookup[key]){styleLookup[key]=16+extraXfs.length;extraXfs.push([strong?1:0,fillLookup[color],start?3:1,left?"left":"center"]);}
+            return styleLookup[key];
+          }
           function cell(v,i,r,style){var loc=excelCol(i)+r;return typeof v==="number"&&Number.isFinite(v)?'<c r="'+loc+'" s="'+style+'"><v>'+v+'</v></c>':'<c r="'+loc+'" s="'+style+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';}
           function add(vals,sty,height){totalHeight+=height;var row=rows.length+1;rows.push('<row r="'+row+'" ht="'+height+'" customHeight="1">'+vals.map(function(v,i){return v===null?"":cell(v,i,row,typeof sty==="function"?sty(i):sty);}).join("")+'</row>');return row;}
           function merge(r,a,b){if(b>a)merges.push(excelCol(a)+r+":"+excelCol(b)+r);}
@@ -24049,18 +24070,34 @@ function openF4Preview(reportType) {
           headerRow=add(p.headers,2,28);
           p.rows.forEach(function(r,index){var mark=scheduleRowMark(p,index),max=1;r.forEach(function(v,i){var w=Math.max(6,Math.floor(p.widths[i]*(colScale-0.05)));max=Math.max(max,clean(v).split(/\r?\n/).reduce(function(s,line){return s+Math.max(1,Math.ceil(line.length/w));},0));});add(r,function(i){
               var left=p.left.indexOf(i)!==-1;
+              if(mark&&mark.paints&&mark.paints[i])return paintStyle(mark.paints[i],left,mark.start,false);
               if(mark){if(mark.start)return i===mark.dayColumn?11:left?10:9;if(mark.activity)return i===mark.dayColumn?15:left?14:13;if(i===mark.dayColumn)return 12;}
               return left?3:5;
             },Math.min(409,Math.max(21,max*13+8)));});
           if(!p.rows.length)merged("Belum ada data sesuai akun atau filter.",4,22);
           merged(p.summary,4,p.admin?Math.min(409,Math.max(35,Math.ceil(clean(p.summary).length/(p.landscape?145:95))*14+12)):35);
+          if(p.legend&&p.legend.length){
+            merged("KETERANGAN KODE & WARNA GURU",1,24);
+            var groups=teacherLegendGroups(p),groupWidth=Math.floor(n/groups);
+            for(var j=0;j<p.legend.length;j+=groups){
+              var vals=Array(n).fill(null),swatches={},spans=[];
+              for(var k=0;k<groups;k++){
+                var e=p.legend[j+k],a=k*groupWidth,b=k===groups-1?n-1:(k+1)*groupWidth-1;
+                if(!e)continue;
+                vals[a]=e.code;swatches[a]=e.bg;vals[a+1]=e.name;spans.push([a+1,b]);
+              }
+              var lr=add(vals,function(i){return swatches[i]?paintStyle(swatches[i],false,false,true):4;},26);
+              spans.forEach(function(span){merge(lr,span[0],span[1]);});
+            }
+            merged("",4,8);
+          }
           var mid=Math.floor(n/2),signatures=Array(n).fill(null);
           signatures[0]="Mengetahui,\nKepala Madrasah\n\n\n"+p.kepala+"\nNIP. "+p.nipKepala;
           signatures[mid]=documentSigningPlace(p)+"\n"+(p.signerRole||"Guru Penyusun")+"\n\n\n"+p.guru+"\nNIP. "+p.nip;
           var sr=add(signatures,7,108);merge(sr,0,mid-1);merge(sr,mid,n-1);
           var fitHeight=p.rows.length<=30&&totalHeight<=(p.landscape?780:1250)?1:0;
-          var styles=XML_DECL+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font></fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EDE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD5E5DB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F6F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F2F3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="thin"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF000000"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="medium"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="16"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
-            [[1,0,0,"center"],[1,2,1,"center"],[0,0,1,"left"],[0,0,0,"left"],[0,0,1,"center"],[2,0,0,"center"],[0,0,0,"center"],[0,0,2,"center"],[0,3,3,"center"],[0,3,3,"left"],[1,3,3,"center"],[1,4,1,"center"],[0,5,1,"center"],[0,5,1,"left"],[1,5,1,"center"]].map(function(x){return '<xf numFmtId="0" fontId="'+x[0]+'" fillId="'+x[1]+'" borderId="'+x[2]+'" xfId="0" applyAlignment="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="'+x[3]+'" vertical="center" wrapText="1"/></xf>';}).join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+          var styles=XML_DECL+'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Times New Roman"/></font><font><b/><sz val="11"/><name val="Times New Roman"/></font><font><b/><sz val="14"/><name val="Times New Roman"/></font></fonts><fills count="'+(6+extraFills.length)+'"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EDE7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD5E5DB"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF1F6F2"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF0F2F3"/><bgColor indexed="64"/></patternFill></fill>'+extraFills.join("")+'</fills><borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="thin"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border><border><left/><right/><top/><bottom style="medium"><color rgb="FF000000"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF253B36"/></left><right style="thin"><color rgb="FF253B36"/></right><top style="medium"><color rgb="FF253B36"/></top><bottom style="thin"><color rgb="FF253B36"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+(16+extraXfs.length)+'"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'+
+            [[1,0,0,"center"],[1,2,1,"center"],[0,0,1,"left"],[0,0,0,"left"],[0,0,1,"center"],[2,0,0,"center"],[0,0,0,"center"],[0,0,2,"center"],[0,3,3,"center"],[0,3,3,"left"],[1,3,3,"center"],[1,4,1,"center"],[0,5,1,"center"],[0,5,1,"left"],[1,5,1,"center"]].concat(extraXfs).map(function(x){return '<xf numFmtId="0" fontId="'+x[0]+'" fillId="'+x[1]+'" borderId="'+x[2]+'" xfId="0" applyAlignment="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="'+x[3]+'" vertical="center" wrapText="1"/></xf>';}).join("")+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
           var sheet=XML_DECL+'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+NS_DOCREL+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+last+rows.length+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0" topLeftCell="A1"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols>'+p.widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+Math.max(8,w*colScale)+'" customWidth="1"/>';}).join("")+'</cols><sheetData>'+rows.join("")+'</sheetData>'+(p.rows.length?'<autoFilter ref="A'+headerRow+':'+last+(headerRow+p.rows.length)+'"/>':'')+'<mergeCells count="'+merges.length+'">'+merges.map(function(x){return '<mergeCell ref="'+x+'"/>';}).join("")+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.59" right="0.59" top="0.59" bottom="0.59" header="0.2" footer="0.2"/><pageSetup paperSize="'+(p.paper==="A4"?9:14)+'" orientation="'+(p.landscape?"landscape":"portrait")+'" fitToWidth="1" fitToHeight="'+fitHeight+'"/>'+(p.logo?'<drawing r:id="rIdLogoDrawing"/>':'')+'</worksheet>';
           var sheetName=p.admin?"Laporan F4":"Dokumen Guru";
           var wb=XML_DECL+'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="'+NS_DOCREL+'"><sheets><sheet name="'+sheetName+'" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\''+sheetName+'\'!$'+headerRow+':$'+headerRow+'</definedName><definedName name="_xlnm.Print_Area" localSheetId="0">\''+sheetName+'\'!$A$1:$'+last+'$'+rows.length+'</definedName></definedNames></workbook>';
@@ -24081,7 +24118,8 @@ function openF4Preview(reportType) {
           var tableFont=p.compact?"7.5pt":"10pt",tablePad=p.compact?"2px 2px":"5px 4px",cellPad=p.compact?"2px 2px":"4px 5px";
           var h=p.headers.map(function(v){return '<th style="padding:'+tablePad+';font-size:'+tableFont+';text-align:center;background:#e2ede7;">'+xml(v)+'</th>';}).join("");
           var rows=p.rows.map(function(r,index){var mark=scheduleRowMark(p,index);return '<tr'+(mark&&mark.start?' data-day-start="true"':'')+'>'+r.map(function(v,i){var fill=scheduleCellFill(mark,i);return '<td style="'+(mark&&mark.start?'border-top:2px solid #253b36!important;':'')+(fill?'background:#'+fill+';':'')+(mark&&i===mark.dayColumn?'font-weight:bold;':'')+'padding:'+cellPad+';font-size:'+tableFont+';vertical-align:middle;text-align:'+(p.left.indexOf(i)!==-1?"left":"center")+';overflow-wrap:anywhere;white-space:pre-wrap;">'+xml(v)+'</td>';}).join("")+'</tr>';}).join("")||'<tr><td colspan="'+p.headers.length+'" style="padding:12px;text-align:center;">Belum ada data sesuai akun atau filter.</td></tr>';
-          return '<div style="font-family:Times New Roman,serif;color:#000;font-size:10.5pt;line-height:1.25;"><div style="position:relative;text-align:center;padding:0 27mm 9px;border-bottom:2px solid #000;margin-bottom:12px;min-height:24mm;">'+(p.logo?'<img src="'+p.logo.uri+'" alt="Logo Kementerian Agama" style="position:absolute;left:2px;top:5px;width:22mm;height:auto;">':'')+'<div style="font-size:12pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div><div style="font-size:10.5pt;font-weight:bold;">KANTOR KEMENTERIAN AGAMA KABUPATEN BATANG HARI</div><div style="font-size:15pt;font-weight:bold;">'+xml(p.school.toUpperCase())+'</div>'+addressLines(p.address).map(function(a){return '<div style="font-size:9pt;">'+xml(a)+'</div>';}).join("")+'</div><div style="font-size:14pt;font-weight:bold;text-align:center;margin-bottom:10px;">'+xml(p.title)+'</div><div style="margin-bottom:10px;">'+meta+'</div><table style="width:100%;table-layout:fixed;border-collapse:collapse;"><colgroup>'+p.widths.map(function(w){return '<col style="width:'+w+'%;">';}).join("")+'</colgroup><thead><tr>'+h+'</tr></thead><tbody>'+rows+'</tbody></table><div style="font-weight:bold;font-size:10pt;margin:9px 0 12px;break-inside:avoid;">'+xml(p.summary)+'</div><div style="display:flex;justify-content:space-around;gap:10px;text-align:center;break-inside:avoid;page-break-inside:avoid;"><div style="width:48%;">Mengetahui,<br>Kepala Madrasah<div style="height:42px;"></div><b>'+xml(p.kepala)+'</b><br>NIP. '+xml(p.nipKepala)+'</div><div style="width:48%;">'+xml(documentSigningPlace(p))+'<br>'+xml(p.signerRole||'Guru Penyusun')+'<div style="height:42px;"></div><b>'+xml(p.guru)+'</b><br>NIP. '+xml(p.nip)+'</div></div></div>';
+          var legend=p.legend&&p.legend.length?'<div style="font-weight:bold;margin:8px 0 4px;">KETERANGAN KODE & WARNA GURU</div><div style="display:grid;grid-template-columns:repeat('+teacherLegendGroups(p)+',minmax(0,1fr));gap:4px 10px;margin-bottom:12px;">'+p.legend.map(function(e){return '<div style="display:flex;gap:5px;align-items:center;break-inside:avoid;"><b style="display:inline-block;min-width:28px;text-align:center;border:1px solid #253b36;background:#'+e.bg+';padding:2px;">'+xml(e.code)+'</b><span>'+xml(e.name)+'</span></div>';}).join("")+'</div>':"";
+          return '<div style="font-family:Times New Roman,serif;color:#000;font-size:10.5pt;line-height:1.25;print-color-adjust:exact;-webkit-print-color-adjust:exact;"><div style="position:relative;text-align:center;padding:0 27mm 9px;border-bottom:2px solid #000;margin-bottom:12px;min-height:24mm;">'+(p.logo?'<img src="'+p.logo.uri+'" alt="Logo Kementerian Agama" style="position:absolute;left:2px;top:5px;width:22mm;height:auto;">':'')+'<div style="font-size:12pt;font-weight:bold;">KEMENTERIAN AGAMA REPUBLIK INDONESIA</div><div style="font-size:10.5pt;font-weight:bold;">KANTOR KEMENTERIAN AGAMA KABUPATEN BATANG HARI</div><div style="font-size:15pt;font-weight:bold;">'+xml(p.school.toUpperCase())+'</div>'+addressLines(p.address).map(function(a){return '<div style="font-size:9pt;">'+xml(a)+'</div>';}).join("")+'</div><div style="font-size:14pt;font-weight:bold;text-align:center;margin-bottom:10px;">'+xml(p.title)+'</div><div style="margin-bottom:10px;">'+meta+'</div><table style="width:100%;table-layout:fixed;border-collapse:collapse;"><colgroup>'+p.widths.map(function(w){return '<col style="width:'+w+'%;">';}).join("")+'</colgroup><thead><tr>'+h+'</tr></thead><tbody>'+rows+'</tbody></table><div style="font-weight:bold;font-size:10pt;margin:9px 0 12px;break-inside:avoid;">'+xml(p.summary)+'</div>'+legend+'<div style="display:flex;justify-content:space-around;gap:10px;text-align:center;break-inside:avoid;page-break-inside:avoid;"><div style="width:48%;">Mengetahui,<br>Kepala Madrasah<div style="height:42px;"></div><b>'+xml(p.kepala)+'</b><br>NIP. '+xml(p.nipKepala)+'</div><div style="width:48%;">'+xml(documentSigningPlace(p))+'<br>'+xml(p.signerRole||'Guru Penyusun')+'<div style="height:42px;"></div><b>'+xml(p.guru)+'</b><br>NIP. '+xml(p.nip)+'</div></div></div>';
         }
         // Fixed-size vector PDF. Times Roman AFM/WinAnsi metrics (standard PDF fonts).
         // Text outside WinAnsi is rendered locally as a glyph run, with ActualText retained.
@@ -24210,6 +24248,22 @@ function openF4Preview(reportType) {
               if(from<total)continuation();
             }
           });
+          if(p.legend&&p.legend.length){
+            var groups=teacherLegendGroups(p),groupW=CW/groups,codeW=32,legendSize=9;
+            function legendHead(){y+=8;block("KETERANGAN KODE & WARNA GURU",10,true,M,CW,"left",14);y+=3;}
+            if(y+44>limit)newPage();legendHead();
+            for(var i=0;i<p.legend.length;i+=groups){
+              var entries=p.legend.slice(i,i+groups),labels=entries.map(function(e){return splitText(e.name,legendSize,false,groupW-codeW-12);});
+              var hh=Math.max(20,Math.max.apply(null,labels.map(function(a){return a.length;}))*12+6);
+              if(y+hh>limit){newPage();legendHead();}
+              entries.forEach(function(e,j){
+                var x=M+j*groupW,tint=e.bg.match(/../g).map(function(v){return f(parseInt(v,16)/255);}).join(" ");
+                rect(x,y,codeW,hh,tint);txt(e.code,x,y+(hh-legendSize)/2-1,legendSize,true,"center",codeW);
+                labels[j].forEach(function(v,k){txt(v,x+codeW+5,y+3+k*12,legendSize,false,"left",groupW-codeW-12);});
+              });
+              y+=hh;
+            }
+          }
           var summaries=splitText(p.summary,10,true,CW), sigH=102;
           if(y+12+summaries.length*13+sigH>limit){newPage();block(p.title+" — REKAP",11,true,M,CW,"center",14);}
           y+=8;
@@ -24373,7 +24427,7 @@ function openF4Preview(reportType) {
             }));
             if(t==="jadwalKeseluruhan"){
               // One compact column per rombel. Stable codes + full legend preserve the grid across formats.
-              var codes=buildPtkCodeAndColorMap().byId,used={},grid={};
+              var codes=buildPtkCodeAndColorMap().byId,used={},grid={};p.cellPaint={};
               schedule.forEach(function(j){for(var s=Number(j.jamKeMulai);s<Number(j.jamKeMulai)+amount(j);s++){var key=j.hari+"|"+s+"|"+j.kelas;(grid[key]||(grid[key]=[])).push(j);}});
               p.headers=["Hari","Jam","Waktu"].concat(cls);p.widths=[6,4,10].concat(cls.map(function(){return 80/cls.length;}));p.compact=true;p.landscape=true;
               ["Senin","Selasa","Rabu","Kamis","Jumat"].forEach(function(d){
@@ -24383,12 +24437,19 @@ function openF4Preview(reportType) {
                 for(var slot=1;slot<=getMaxJamForDay(d);slot++){
                   var slotTime=computeJamStrByDay(d,slot,1),ends=slotTime.split(" - ");
                   if(prevEnd&&ends[0]&&prevEnd!==ends[0]&&prevEnd<ends[0])nonKbm(prevEnd+" - "+ends[0],prevEnd>="11:00"?"ISHOMA":"ISTIRAHAT");
-                  p.rows.push([d,slot,slotTime].concat(cls.map(function(k){return (grid[d+"|"+slot+"|"+k]||[]).map(function(j){var inf=codes[j.pengampuId],code=inf?inf.code:j.pengampuId;used[code]=inf?inf.nama:j.pengampuId;return getMapelShortCodeMatrix(j.mapel)+"\n"+shown(code);}).join("\n")||"-";})));
+                  var rowIndex=p.rows.length,paints={};
+                  p.rows.push([d,slot,slotTime].concat(cls.map(function(k,i){
+                    var entries=grid[d+"|"+slot+"|"+k]||[];
+                    if(entries.length)paints[i+3]=entries.length>1?"FEE2E2":teacherReportColor(codes[entries[0].pengampuId]);
+                    return entries.map(function(j){var inf=codes[j.pengampuId],code=shown(inf?inf.code:j.pengampuId);used[code]={code:code,name:shown(inf?inf.nama:j.pengampuId),bg:teacherReportColor(inf)};return getMapelShortCodeMatrix(j.mapel)+"\n"+code;}).join("\n")||"-";
+                  })));
+                  p.cellPaint[rowIndex]=paints;
                   prevEnd=ends[1]||"";
                 }
                 if(d!=="Jumat"&&prevEnd==="13:40")nonKbm("13:40 - 14:00","EKSTRAKURIKULER");
               });
-              p.summary="Jadwal induk: "+schedule.length+" blok, "+schedule.reduce(function(n,j){return n+amount(j);},0)+" JTM. Kode guru: "+Object.keys(used).sort().map(function(code){return code+" = "+used[code];}).join("; ")+".";
+              p.legend=Object.keys(used).sort().map(function(code){return used[code];});
+              p.summary="Jadwal induk: "+schedule.length+" blok, "+schedule.reduce(function(n,j){return n+amount(j);},0)+" JTM."+(p.legend.length?" Keterangan kode guru tersedia pada legenda warna.":"");
             }else{
               p.headers=["No","Hari","Jam Ke","Waktu","Rombel","Mata Pelajaran","Guru Pengampu","JTM"];p.widths=[5,10,8,16,8,22,23,8];p.left=[5,6];
               p.rows=schedule.map(function(j,i){return [i+1,shown(j.hari),shown(j.jamKeMulai),shown(j.jamStr||computeJamStrByDay(j.hari,j.jamKeMulai,j.jtm)),shown(j.kelas),shown(j.mapel),shown((person(j.pengampuId)||{}).nama||j.pengampuId),amount(j)];});

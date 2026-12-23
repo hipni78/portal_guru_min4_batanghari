@@ -14,7 +14,7 @@ absensiGuruPertemuan:{'2026-12-23_J1':{tanggal:'2026-12-23',nama:g[1].nama,penga
 nilaiRdm:{'4A_Matematika_S1':{sum1:80,sum2:90,sas:95}},rdmMateri:{'4A_Matematika_sum2':{materi:'Pecahan',kktp:75}},jurnalKbc:[{guruId:'GR-08',guru:g[0].nama,tanggal:'2026-12-16',kelas:'5A',mapel:'Fiqih',materi:'MATERI WAKAKUR UJI',pilar:[]},{guruId:'GR-02',guru:g[2].nama,tanggal:'2026-12-16',kelas:'4A',mapel:'Bahasa Arab',materi:'MATERI GURU LAIN UJI',pilar:[]},{guruId:'GR-01',guru:g[1].nama,tanggal:'2026-12-17',kelas:'4A',mapel:'Matematika',materi:'MATERI GURU KELAS UJI',pilar:[]}]};
 for(let i=0;i<17;i++)if(!state.siswaList.some(s=>s.kelas===cls[i]))state.siswaList.push({id:'S'+(i+10),kelas:cls[i],nama:'SISWA UJI '+cls[i],nisn:'00000000'+String(i+10),jk:'P'});
 const uiState={rdmKelas:'4A',rdmMapel:'Matematika',rdmSubTab:'sum2'};
-const context=vm.createContext({state,uiState,document:{addEventListener(){},getElementById(){return null;}},window:{},TextEncoder,Uint8Array,Uint32Array,DataView,atob,console,Date,ROMBEL_LIST:cls,MAPEL_LIST:['Fiqih','Bahasa Arab','Matematika'],getTodayISO:()=> '2026-12-24',isMenuAllowedForRole:(m,p)=>p.data.id==='GR-08',getRoleKeyOfPtk:()=> 'WAKAKUR',findPtkById:id=>({data:g.find(p=>p.id===id)}),isValidGuruAbsRecord:r=>r&&r.waktu&&['Hadir','Tugas','Izin','Sakit'].includes(r.status),isTeachingAttendanceHolidayDate:d=>d>='2026-12-21'&&d<='2027-01-02',formatMonthIndo:m=>'Desember '+m.slice(0,4),getMaxJamForDay:d=>d==='Jumat'?5:d==='Senin'?8:9,computeJamStrByDay:()=> '07:15 - 07:50',buildPtkCodeAndColorMap:()=>({byId:Object.fromEntries(g.map((p,i)=>[p.id,{code:'G'+i,nama:p.nama}]))}),getMapelShortCodeMatrix:m=>({Matematika:'MTK','Bahasa Arab':'B.ARAB',Fiqih:'FIKIH'})[m]});
+const context=vm.createContext({state,uiState,document:{addEventListener(){},getElementById(){return null;}},window:{},TextEncoder,Uint8Array,Uint32Array,DataView,atob,console,Date,ROMBEL_LIST:cls,MAPEL_LIST:['Fiqih','Bahasa Arab','Matematika'],getTodayISO:()=> '2026-12-24',isMenuAllowedForRole:(m,p)=>p.data.id==='GR-08',getRoleKeyOfPtk:()=> 'WAKAKUR',findPtkById:id=>({data:g.find(p=>p.id===id)}),isValidGuruAbsRecord:r=>r&&r.waktu&&['Hadir','Tugas','Izin','Sakit'].includes(r.status),isTeachingAttendanceHolidayDate:d=>d>='2026-12-21'&&d<='2027-01-02',formatMonthIndo:m=>'Desember '+m.slice(0,4),getMaxJamForDay:d=>d==='Jumat'?5:d==='Senin'?8:9,computeJamStrByDay:()=> '07:15 - 07:50',buildPtkCodeAndColorMap:()=>({byId:Object.fromEntries(g.map((p,i)=>[p.id,{code:'G'+i,nama:p.nama,bg:['#fde68a','#bae6fd','#bbf7d0'][i]}]))}),getMapelShortCodeMatrix:m=>({Matematika:'MTK','Bahasa Arab':'B.ARAB',Fiqih:'FIKIH'})[m]});
 vm.runInContext(src,context);const api=context.window.__test;
 const report=(type,over={})=>api.buildAdminF4({...api.newAdminFilters(type),...over});
 const before=JSON.stringify(state),uiBefore=JSON.stringify(uiState);
@@ -33,6 +33,18 @@ p=report('jadwalGuruKelas',{kelas:'4A',guru:'GR-01'});assert.equal(p.rows.length
 p=report('jadwalGuruMapel');assert.equal(p.rows.length,2);
 p=report('jadwalPerKelas',{kelas:'4A'});assert.equal(p.rows.length,2);assert.equal(p.guru,g[1].nama);assert.equal(p.signerRole,'Wali Kelas 4A');
 p=report('jadwalKeseluruhan');assert.equal(p.headers.length,20);assert.equal(p.rows.filter(r=>r[1]!=="*").length,40);assert(p.summary.includes('5 JTM'));assert(p.rows.some(r=>r.includes('MTK\nG1')));
+const colorByCode={G0:'FDE68A',G1:'BAE6FD',G2:'BBF7D0'};
+assert.equal(p.legend.length,3);
+for(const e of p.legend){assert.equal(e.bg,colorByCode[e.code]);assert.equal(e.name,g[Number(e.code.slice(1))].nama);}
+for(const [i,r] of p.rows.entries())for(const [j,v] of r.entries()){
+ const code=String(v).split('\n')[1];
+ if(colorByCode[code])assert.equal(p.cellPaint[i][j],colorByCode[code]);
+}
+assert(!p.cellPaint[p.rows.findIndex(r=>r[1]==='*')]);
+const single=report('jadwalKeseluruhan',{kelas:'4A'});assert.equal(single.legend.length,2);
+assert.equal(single.headers.length,4);
+assert(single.legend.every(e=>e.code==='G1'||e.code==='G2'));
+
 const types=['presensiGuru','presensiSiswa','nilaiRdm','jurnalKbc','jadwalGuruMapel','jadwalPerKelas','jadwalGuruKelas','jadwalKeseluruhan'];
 for(const type of types){
  p=report(type);assert(p.rows.length);assert(Math.abs(p.widths.reduce((a,b)=>a+b,0)-100)<1e-6);
@@ -42,12 +54,31 @@ for(const type of types){
  assert.equal((print.match(/data-day-start="true"/g)||[]).length,starts.length);
  assert.equal((Buffer.from(pdf).toString('latin1').match(/0 0 0 RG 1\.7 w /g)||[]).length,starts.length);
  assert.equal((Buffer.from(doc).toString('utf8').match(/<w:top w:val="single" w:sz="14" w:color="253B36"\/>/g)||[]).length,starts.length*p.headers.length);
- const rawSheet=Buffer.from(xls).toString('utf8'),firstDayCells=(rawSheet.match(/<c r="[A-Z]+[0-9]+" s="(?:9|10|11)"/g)||[]).length;
+ const rawSheet=Buffer.from(xls).toString('utf8');
+ const xfs=Array.from(rawSheet.match(/<cellXfs[^>]*>(.*?)<\/cellXfs>/s)[1].matchAll(/<xf [^>]+>/g),m=>m[0]);
+ const firstDayCells=Array.from(rawSheet.matchAll(/<c r="[A-Z]+[0-9]+" s="(\d+)"/g)).filter(m=>xfs[Number(m[1])].includes('borderId="3"')).length;
+ if(type==='jadwalKeseluruhan'){
+   assert(print.includes('KETERANGAN KODE &amp; WARNA GURU')||print.includes('KETERANGAN KODE & WARNA GURU'));
+   for(const color of Object.values(colorByCode)){
+     assert(print.includes('background:#'+color));
+     assert(Buffer.from(doc).includes(Buffer.from('w:fill="'+color+'"')));
+     assert(rawSheet.includes('rgb="FF'+color+'"'));
+     const rgb=color.match(/../g).map(v=>String(Math.round(parseInt(v,16)/255*100)/100)).join(' ');
+     assert(Buffer.from(pdf).includes(Buffer.from(rgb+' rg ')));
+   }
+ }
  assert.equal(firstDayCells,starts.length*p.headers.length);
   assert(Buffer.from(pdf).subarray(0,8).toString()==='%PDF-1.4');assert(Buffer.from(doc).subarray(0,2).toString()==='PK');assert(Buffer.from(xls).subarray(0,2).toString()==='PK');assert(print.includes('KEMENTERIAN AGAMA REPUBLIK INDONESIA'));assert(print.includes(p.signerRole));
  const dir=process.argv[2];if(dir){fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,type+'.pdf'),pdf);fs.writeFileSync(path.join(dir,type+'.docx'),doc);fs.writeFileSync(path.join(dir,type+'.xlsx'),xls);}
 }
+// Teacher paints must not suppress the thick boundary if a day starts directly at a lesson.
+context.computeJamStrByDay=()=> '07:00 - 07:35';
+p=report('jadwalKeseluruhan');
+const raw=Buffer.from(api.makeXlsx(p)).toString('utf8');
+const paintXfs=Array.from(raw.match(/<cellXfs[^>]*>(.*?)<\/cellXfs>/s)[1].matchAll(/<xf [^>]+>/g),m=>m[0]);
+assert(paintXfs.some(x=>x.includes('borderId="3"')&&Number(x.match(/fillId="(\d+)"/)[1])>=6));
+context.computeJamStrByDay=()=> '07:15 - 07:50';
 p=report('jadwalPerKelas',{paper:'A4'});assert(Buffer.from(api.makePdf(p)).includes(Buffer.from('/MediaBox [0 0 595.28 841.89]')));
 assert.equal(JSON.stringify(state),before);assert.equal(JSON.stringify(uiState),uiBefore);
 state.activePtkId='GR-01';assert.throws(()=>report('presensiGuru'),/khusus Wakakur/);
-console.log('PASS: 8 report types, 17 rombels, holiday filtering without mutations, filter scope, RDM calculation, journal identity, grid, file signatures, PDF size, admin access.');
+console.log('PASS: 8 report types, 17 rombels, holiday filtering without mutations, filter scope, RDM calculation, journal identity, grid, teacher color legend, day boundaries, file signatures, PDF size, admin access.');
