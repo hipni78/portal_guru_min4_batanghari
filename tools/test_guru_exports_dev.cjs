@@ -48,7 +48,7 @@ for(const id of ids){
  const doc=api.makeDocx(p),xls=api.makeXlsx(p),pdf=api.makePdf(p),print=api.renderPrint(p),zd=unzipStore(doc),zx=unzipStore(xls);
  assert(zd['[Content_Types].xml']&&zd['word/document.xml']&&zd['word/media/logo.png']);
  assert(zd['word/document.xml'].toString().includes('w:tblHeader'));assert(zd['word/document.xml'].toString().includes(g.nip));
- assert(zx['xl/worksheets/sheet1.xml'].toString().includes('inlineStr'));assert(zx['xl/worksheets/sheet1.xml'].toString().includes('state="frozen"'));
+ assert(zx['xl/worksheets/sheet1.xml'].toString().includes('inlineStr'));assert(!/<pane\b/.test(zx['xl/worksheets/sheet1.xml'].toString()),"No frozen or split panes; the signatures must be reachable on small screens");assert(zx['xl/worksheets/sheet1.xml'].toString().includes('activeCell="A1" sqref="A1"'));
  assert(zd['word/document.xml'].toString().includes('<w:gridCol w:w="1860"/>'));
  assert(zx['xl/drawings/drawing1.xml']&&zx['xl/media/logo.png']&&zx['xl/drawings/_rels/drawing1.xml.rels']);
  assert(zx['xl/worksheets/sheet1.xml'].toString().includes('rIdLogoDrawing'));
