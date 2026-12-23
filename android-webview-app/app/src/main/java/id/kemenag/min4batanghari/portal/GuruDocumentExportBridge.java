@@ -12,10 +12,11 @@ import android.webkit.WebView;
 import android.widget.Toast;
 import java.io.OutputStream;
 
-/** Save only generated Office documents through the Android system file picker. */
+/** Save only generated Office and PDF documents through the Android system file picker. */
 final class GuruDocumentExportBridge {
     private static final int CREATE_DOCUMENT = 14994;
     private static final int MAX_BYTES = 12 * 1024 * 1024;
+    private static final String PDF = "application/pdf";
     private static final String DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     private final Activity activity;
@@ -40,14 +41,16 @@ final class GuruDocumentExportBridge {
     }
 
     @JavascriptInterface public void save(String name, String mime, String encoded) {
-        if (name == null || !name.matches("[A-Za-z0-9_-]{1,150}\\.(docx|xlsx)")
-            || !(DOCX.equals(mime) && name.endsWith(".docx") || XLSX.equals(mime) && name.endsWith(".xlsx"))
+        if (name == null || !name.matches("[A-Za-z0-9_-]{1,150}\\.(docx|xlsx|pdf)")
+            || !(DOCX.equals(mime) && name.endsWith(".docx") || XLSX.equals(mime) && name.endsWith(".xlsx") || PDF.equals(mime) && name.endsWith(".pdf"))
             || encoded == null || encoded.length() > (MAX_BYTES * 4 / 3 + 4)) return;
         final byte[] bytes;
         try {
             bytes = Base64.decode(encoded, Base64.DEFAULT);
-            if (bytes.length < 4 || bytes.length > MAX_BYTES || bytes[0] != 0x50 || bytes[1] != 0x4b
-                || bytes[2] != 3 || bytes[3] != 4) return;
+            if (bytes.length < 5 || bytes.length > MAX_BYTES) return;
+            if (PDF.equals(mime)) {
+                if (bytes[0] != 0x25 || bytes[1] != 0x50 || bytes[2] != 0x44 || bytes[3] != 0x46 || bytes[4] != 0x2d) return;
+            } else if (bytes[0] != 0x50 || bytes[1] != 0x4b || bytes[2] != 3 || bytes[3] != 4) return;
         } catch (IllegalArgumentException ex) { return; }
         activity.runOnUiThread(() -> {
             if (!onBundledPortal()) return;

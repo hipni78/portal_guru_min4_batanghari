@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('p
 const root=path.resolve(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const start=html.indexOf('      (function initGuruDocumentExports_() {'),end=html.indexOf('\n      })();',start)+12;
 assert(start>html.indexOf('var state = loadState();')&&end<html.indexOf('function safeBootPortalApp()'),'export must read boot state, not fallback globals');
-const src=html.slice(start,end).replace('window.openUnduhanGuruModal=renderModal;', 'window.openUnduhanGuruModal=renderModal; window.__test={buildGuruDocument,makeDocx,makeXlsx,renderPrint,preview,downloadOffice};');
+const src=html.slice(start,end).replace('window.openUnduhanGuruModal=renderModal;', 'window.openUnduhanGuruModal=renderModal; window.__test={buildGuruDocument,makeDocx,makeXlsx,makePdf,renderPrint,preview,downloadOffice};');
 const logo=html.match(/var LOGO_KEMENAG_URI = "(data:image\/png;base64,[^"]+)";/)[1];
 const g={id:'GR-TEST',nama:'ABDULLAH MUAZ, S.Pd (UJI)',nip:'000123456789012345',waliKelas:'4A'};
 const other={id:'GR-LAIN',nama:'GURU LAIN',nip:'000000000000000001'};
@@ -14,7 +14,7 @@ for(const d of day){
 }
 schedule.push({id:'J-OTHER',pengampuId:other.id,hari:'Senin',kelas:'4A',mapel:'Bahasa Arab',jtm:3,jamKeMulai:11,jamStr:'12:40 - 13:40'});
 schedule.reverse();
-const state={activePtkId:g.id,guruList:[g,other],tendikList:[],settings:{namaMadrasah:'MIN 4 Batang Hari',alamatMadrasah:'Alamat uji tata letak • Muara Bulian',namaKepala:'RAMLINA, S.Pd.I (UJI)',nipKepala:'000111222333444555',tahunPelajaran:'2026/2027',semester:'Genap'},jadwalList:schedule,
+const state={activePtkId:g.id,guruList:[g,other],tendikList:[],settings:{namaMadrasah:'MIN 4 Batang Hari',alamatMadrasah:'Jalan. Jendral Sudirman RT. 25 RW. 07 Kelurahan Muara Bulian • Email: contoh@example.invalid',namaKepala:'RAMLINA, S.Pd.I (UJI)',nipKepala:'000111222333444555',tahunPelajaran:'2026/2027',semester:'Genap'},jadwalList:schedule,
   siswaList:[{id:'S1',kelas:'4A',nama:'Siswa dengan nama panjang untuk memeriksa tata letak',nisn:'0001234567',jk:'L'},{id:'S2',kelas:'4A',nama:'Siswa Uji Kedua',nisn:'0000000019',jk:'P'}],
   absensiSiswa:{'2026-12-23':{S1:'S'}},
   absensiGuruPertemuan:{r:{pengampuId:g.id,tanggal:'2026-12-16',kelas:'4A',mapel:'Matematika',jamStr:'07:15–09:00',status:'Hadir',materi:'Materi uji: '+('Pembelajaran berbasis penalaran dan diskusi. '.repeat(9)),waktu:'07:15'},other:{pengampuId:other.id,tanggal:'2026-12-16',status:'Hadir',waktu:'07:15'}},
@@ -44,13 +44,25 @@ for(const id of ids){
  if(id==='jadwalGuru'){assert.equal(p.rows[0][1],'Senin');assert.equal(p.rows.at(-1)[1],'Jumat');assert(p.summary.includes('42 JTM'));}
  if(id==='absensiKelas'){assert(p.rows.every(r=>r[5].startsWith('Libur')));assert(p.rows.some(r=>r[1]==='0001234567'));}
  if(id==='jurnalKbc')assert(!JSON.stringify(p.rows).includes('TIDAK BOLEH MASUK'));
- const doc=api.makeDocx(p),xls=api.makeXlsx(p),print=api.renderPrint(p),zd=unzipStore(doc),zx=unzipStore(xls);
+ const doc=api.makeDocx(p),xls=api.makeXlsx(p),pdf=api.makePdf(p),print=api.renderPrint(p),zd=unzipStore(doc),zx=unzipStore(xls);
  assert(zd['[Content_Types].xml']&&zd['word/document.xml']&&zd['word/media/logo.png']);
  assert(zd['word/document.xml'].toString().includes('w:tblHeader'));assert(zd['word/document.xml'].toString().includes(g.nip));
  assert(zx['xl/worksheets/sheet1.xml'].toString().includes('inlineStr'));assert(zx['xl/worksheets/sheet1.xml'].toString().includes('state="frozen"'));
- assert(print.includes('<colgroup>')&&print.includes('KEMENTERIAN AGAMA REPUBLIK INDONESIA'));
- if(process.argv[2]){fs.mkdirSync(process.argv[2],{recursive:true});fs.writeFileSync(path.join(process.argv[2],id+'.docx'),doc);fs.writeFileSync(path.join(process.argv[2],id+'.xlsx'),xls);fs.writeFileSync(path.join(process.argv[2],id+'.html'),'<html><head><meta charset="utf-8"><style>@page{size:'+(p.landscape?'330mm 215mm':'215mm 330mm')+';margin:15mm}table{border-collapse:collapse}th,td{border:1px solid #222}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body>'+print+'</body></html>');}
+ assert(zd['word/document.xml'].toString().includes('<w:gridCol w:w="1860"/>'));
+ assert(zx['xl/drawings/drawing1.xml']&&zx['xl/media/logo.png']&&zx['xl/drawings/_rels/drawing1.xml.rels']);
+ assert(zx['xl/worksheets/sheet1.xml'].toString().includes('rIdLogoDrawing'));
+ assert(Buffer.from(pdf).subarray(0,8).toString()==='%PDF-1.4');
+ assert(Buffer.from(pdf).includes(Buffer.from('/MediaBox [0 0 '+(p.landscape?'935.43 609.45':'609.45 935.43')+']')));
+ assert(Buffer.from(pdf).includes(Buffer.from('/PrintScaling /None')));
+ assert(print.includes('<colgroup>')&&print.includes('ug-meta')&&print.includes('KEMENTERIAN AGAMA REPUBLIK INDONESIA'));
+ if(process.argv[2]){fs.mkdirSync(process.argv[2],{recursive:true});fs.writeFileSync(path.join(process.argv[2],id+'.docx'),doc);fs.writeFileSync(path.join(process.argv[2],id+'.xlsx'),xls);fs.writeFileSync(path.join(process.argv[2],id+'.pdf'),pdf);fs.writeFileSync(path.join(process.argv[2],id+'.html'),'<html><head><meta charset="utf-8"><style>@page{size:'+(p.landscape?'330mm 215mm':'215mm 330mm')+';margin:15mm}table{border-collapse:collapse}th,td{border:1px solid #222}thead{display:table-header-group}tr{break-inside:avoid}</style></head><body>'+print+'</body></html>');}
 }
+// A long report must paginate rather than clip or silently omit rows.
+const stress=api.buildGuruDocument('jurnalKbc','4A');
+stress.rows=Array.from({length:80},(_,i)=>[i+1,'2026-12-16','4A','Matematika','Isi materi '+i+' '+('Data pembelajaran. '.repeat(i===5?300:4)),'Cinta ilmu','Refleksi '+i]);
+const stressPdf=api.makePdf(stress), stressText=Buffer.from(stressPdf).toString('latin1');
+assert(Number(stressText.match(/\/Type \/Pages \/Count (\d+)/)[1])>2);
+if(process.argv[2])fs.writeFileSync(path.join(process.argv[2],'stress.pdf'),stressPdf);
 assert.equal(JSON.stringify(state),before,'export must not modify live state');
 state.activePtkId='MISSING';assert.throws(()=>api.buildGuruDocument('jadwalGuru','4A'),/Akun/);
 state.activePtkId=g.id;state.jadwalList=[];const empty=api.buildGuruDocument('jadwalGuru','4A');assert(api.renderPrint(empty).includes('Belum ada data'));
