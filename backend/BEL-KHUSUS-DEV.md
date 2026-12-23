@@ -1,11 +1,11 @@
-# Bel Khusus — Portal Guru MIN4 DEV (14.9.81, tahap persiapan)
+# Bel Khusus — Portal Guru MIN4 DEV (14.9.82, tahap uji konfigurasi)
 
 Status: kode disiapkan, jangan menerbitkan APK sebagai update otomatis sampai konfigurasi Firebase dan pengujian perangkat selesai.
 
 ## Project
 - Firebase project: `portal-guru-min4-dev` (Spark, tanpa Analytics/Gemini).
 - Android app: `com.min4batanghari.portal.dev`.
-- Tambahkan file **google-services.json** dari registrasi aplikasi Android tersebut ke `android-webview-app/app/google-services.json`. Ini konfigurasi klien, bukan private key. Jangan menambahkan credential server/service account.
+- Konfigurasi klien **google-services.json** terpasang di `android-webview-app/app/google-services.json`, sesuai registrasi Android DEV. Ini bukan private key; jangan menambahkan credential server/service account.
 - Gradle dan receiver sudah disiapkan; jika file config belum ada, build dapat dibuat tetapi FCM tidak aktif.
 
 ## Apps Script (deployment yang sama)
@@ -13,6 +13,7 @@ Status: kode disiapkan, jangan menerbitkan APK sebagai update otomatis sampai ko
 - FCM HTTP v1 menggunakan `ScriptApp.getOAuthToken()` dari pemilik deployment, tanpa menyimpan private key.
 - Verifikasi akun eksekusi Apps Script punya hak FCM send di proyek ini dan API Firebase Cloud Messaging aktif. Periksa scope OAuth yang sedang digunakan dalam manifest Apps Script; pertahankan semua scope lama dan tambahkan `https://www.googleapis.com/auth/firebase.messaging` sebelum otorisasi ulang dan deployment baru. Jangan mengganti manifest lama dengan contoh minimal.
 - **Jangan set** Script Property `PORTAL_BEL_FCM_ENABLED=true` sampai aplikasi dikonfigurasi, deployment diotorisasi, dan scope diperiksa. Default nonaktif.
+- Setelah pengujian lokal berhasil dan atas persetujuan Wakakur, mode tes FCM dapat diaktifkan dengan property tersebut. Pertahankan `PORTAL_BEL_FCM_BROADCAST_ENABLED` kosong/false: server hanya menerima tujuan `self`. Pengiriman guru/tendik/semua membutuhkan property kedua dan persetujuan setelah pengujian.
 - Hanya sesi server GR-08 / wakakur dengan akun aktif dan sudah mengganti sandi dapat melihat/mengirim riwayat/status. Device register menggunakan sesi sah, bukti instalasi, dan token FCM. Token dan bukti tidak dikembalikan pada riwayat.
 - FCM acceptance bukan konfirmasi pemutaran audio; receipt adalah konfirmasi perangkat menerima data. Pesan lama melewati TTL 5 menit tidak diputar. Tidak ada broadcast topik publik.
 - Saat sesi habis atau akun dicabut, perangkat tidak dipilih oleh server; logout membersihkan ikatan lokal.

@@ -1546,39 +1546,43 @@
       function openSpecialBell_(){
         if(!canSendSpecialBell_()){showToast("Bel khusus hanya untuk akun Wakakur terverifikasi.","error");return;}
         var templates={
-          PULANG:{title:"Pulang lebih awal",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Kegiatan pembelajaran hari ini berakhir lebih awal. Bapak dan Ibu guru dimohon mendampingi peserta didik pulang dengan tertib dan aman. Waalaikumsalam warahmatullahi wabarakatuh."},
+          PULANG:{title:"Pulang lebih awal",message:"Assalamualaikum warahmatullahi wabarakatuh. Diberitahukan kepada seluruh guru dan tenaga kependidikan bahwa hari ini peserta didik dipulangkan lebih awal. Terima kasih. Wassalamualaikum warahmatullahi wabarakatuh."},
           RAPAT:{title:"Panggilan rapat",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Bapak dan Ibu guru serta tenaga kependidikan dimohon hadir mengikuti rapat madrasah sesuai arahan Wakakur. Waalaikumsalam warahmatullahi wabarakatuh."},
           PENTING:{title:"Pengumuman penting",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Mohon menyimak pengumuman dari madrasah. Waalaikumsalam warahmatullahi wabarakatuh."},
           KHUSUS:{title:"Kegiatan khusus",message:"Assalamualaikum warahmatullahi wabarakatuh. Perhatian, perhatian. Waalaikumsalam warahmatullahi wabarakatuh."}
         };
         var html='<div class="space-y-3">'+
           '<div id="sBellStatus" role="status" class="rounded-xl bg-slate-100 p-3 text-xs font-semibold">Memeriksa kesiapan server...</div>'+
-          '<label class="block text-xs font-bold">Jenis nada<select id="sBellTone" class="w-full p-2.5 border rounded-xl bg-white"><option value="PULANG">Pulang sekolah</option><option value="RAPAT">Panggilan rapat</option><option value="PENTING">Pengumuman penting</option><option value="KHUSUS">Nada khusus</option></select></label>'+
+          '<label class="block text-xs font-bold">Jenis nada<select id="sBellTone" class="w-full p-2.5 border rounded-xl bg-white"><option value="PULANG">Pulang sekolah</option><option value="RAPAT">Panggilan rapat</option><option value="PENTING">Pengumuman penting</option><option value="KHUSUS" selected>Bel khusus</option></select></label>'+
           '<label class="block text-xs font-bold">Judul<input maxlength="80" id="sBellTitle" value="'+esc(templates.PULANG.title)+'" class="w-full p-2.5 border rounded-xl"></label>'+
           '<label class="block text-xs font-bold">Narasi<textarea maxlength="600" rows="5" id="sBellText" class="w-full p-2.5 border rounded-xl">'+esc(templates.PULANG.message)+'</textarea></label>'+
-          '<label class="block text-xs font-bold">Tujuan<select id="sBellAudience" class="w-full p-2.5 border rounded-xl bg-white"><option value="self">Tes ke HP saya</option><option value="all">Semua guru dan tendik</option><option value="guru">Seluruh guru</option><option value="tendik">Tenaga kependidikan</option></select></label>'+
+          '<label class="block text-xs font-bold">Tujuan<select id="sBellAudience" class="w-full p-2.5 border rounded-xl bg-white"><option value="self" selected>Tes ke HP saya</option><option value="all" disabled>Semua guru dan tendik</option><option value="guru" disabled>Seluruh guru</option><option value="tendik" disabled>Tenaga kependidikan</option></select></label>'+
           '<div class="flex flex-wrap gap-2"><button id="sBellPreview" type="button" class="px-3 py-2 rounded-xl border text-emerald-950 font-bold">Tes suara lokal</button><button id="sBellSend" type="button" disabled class="px-3 py-2 rounded-xl bg-emerald-900 disabled:opacity-50 text-white font-bold">Kirim bel khusus</button></div>'+
           '<p class="text-xs text-slate-500">Bel khusus tidak mengubah jadwal reguler. HP penerima harus terdaftar dan terhubung internet. Untuk pulang lebih awal, pengaturan pembatalan bel reguler belum diaktifkan pada tahap pengujian.</p>'+
-          '<div class="border-t pt-3"><p class="text-sm font-bold">Riwayat pengiriman</p><div id="sBellHistory" class="space-y-1 text-xs">Belum dimuat.</div></div></div>';
+          '<div class="border-t pt-3"><p class="text-sm font-bold">Riwayat pengiriman</p><button id="sBellRefresh" type="button" class="text-xs font-bold text-emerald-800 underline">Perbarui riwayat</button><div id="sBellHistory" class="space-y-1 text-xs">Belum dimuat.</div></div></div>';
         openSubModal("Bel Khusus Madrasah","Khusus Wakakur • Push notification DEV",html);
         var el=function(id){return document.getElementById(id);},tone=el("sBellTone"),title=el("sBellTitle"),body=el("sBellText"),aud=el("sBellAudience"),send=el("sBellSend"),status=el("sBellStatus"),history=el("sBellHistory");
         if(!tone||!title||!body||!aud||!send||!status||!history)return;
-        tone.addEventListener("change",function(){var t=templates[tone.value];title.value=t.title;body.value=t.message;});
+        // Nada dapat dipilih tanpa menghapus judul dan narasi yang sudah diedit.
         var enabled=false, pendingId=null, pendingFingerprint="";
         function loadHistory(){
           window.portalAuthAdminCall("auth_special_bell_history",{},function(r){
             if(!history.isConnected)return;history.textContent="";
             if(!r||!r.ok){history.textContent="Riwayat belum tersedia.";return;}
             if(!r.events||!r.events.length){history.textContent="Belum ada pengiriman.";return;}
-            r.events.forEach(function(e){var line=document.createElement("p");line.className="border-b py-1";line.textContent=new Date(e.at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" • "+e.title+" • "+e.audience+" • "+e.status+" • FCM "+e.accepted+"/"+e.total+" • diterima "+e.received;history.appendChild(line);});
+            r.events.forEach(function(e){var line=document.createElement("p");line.className="border-b py-1";line.textContent=new Date(e.at).toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})+" • "+e.title+" • "+e.audience+" • "+e.status+" • FCM "+e.accepted+"/"+e.total+" • diterima "+e.received;history.appendChild(line);if(e.message){var detail=document.createElement("p");detail.className="text-slate-600 pb-1";detail.textContent=(e.tone?"Nada "+e.tone+" • ":"")+e.message;history.appendChild(detail);}});
           });
         }
         window.portalAuthAdminCall("auth_special_bell_status",{},function(r){
           if(!send.isConnected)return;
-          enabled=!!(r&&r.ok&&r.enabled&&r.registered>0);send.disabled=!enabled;
-          status.textContent=r&&r.ok?(r.enabled?"FCM aktif":"FCM belum aktif (persiapan)")+" • Perangkat terdaftar: "+r.registered+" • Milik Wakakur: "+r.self:"Server Bel Khusus belum siap. Menunggu deployment.";
+          var broadcast=!!(r&&r.ok&&r.broadcastEnabled);
+          Array.from(aud.options).forEach(function(o){o.disabled=o.value!=="self"&&!broadcast;});
+          if(!broadcast)aud.value="self";
+          enabled=!!(r&&r.ok&&r.enabled&&(broadcast?r.registered>0:r.self>0));send.disabled=!enabled;
+          status.textContent=r&&r.ok?(r.enabled?(broadcast?"FCM aktif":"FCM aktif • Mode tes Wakakur saja"):"FCM belum aktif (persiapan)")+" • Perangkat terdaftar: "+r.registered+" • Milik Wakakur: "+r.self:"Server Bel Khusus belum siap. Menunggu deployment.";
           loadHistory();
         });
+        el("sBellRefresh").onclick=loadHistory;
         function data(){return {title:title.value.trim(),message:body.value.trim(),tone:tone.value,audience:aud.value};}
         el("sBellPreview").onclick=function(){
           var d=data();if(!d.title||!d.message)return showToast("Isi judul dan narasi.","warn");

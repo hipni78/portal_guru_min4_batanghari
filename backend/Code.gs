@@ -2003,6 +2003,8 @@ var SPECIAL_BELL_DEVICE_PREFIX_ = "MIN4_BELL_DEVICE_";
 var SPECIAL_BELL_EVENT_PREFIX_ = "MIN4_BELL_EVENT_";
 function specialBellProps_(){return PropertiesService.getScriptProperties();}
 function specialBellReady_(){return specialBellProps_().getProperty("PORTAL_BEL_FCM_ENABLED")==="true";}
+// Delivery to other accounts is locked separately during DEV device testing.
+function specialBellBroadcastReady_(){return specialBellReady_()&&specialBellProps_().getProperty("PORTAL_BEL_FCM_BROADCAST_ENABLED")==="true";}
 function specialBellId_(v){return typeof v==="string"&&/^[a-f0-9]{32}$/.test(v);}
 function specialBellProof_(v){return typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);}
 function specialBellJson_(v){try{return JSON.parse(v||"null");}catch(ignore){return null;}}
@@ -2051,12 +2053,12 @@ function handleSpecialBell_(action,session,p){
   }
   if(!specialBellAdmin_(session))return {ok:false,error:"Hanya Wakakur yang berwenang."};
   if(action==="auth_special_bell_status"){
-    var ds=specialBellValidDevices_();return {ok:true,enabled:specialBellReady_(),registered:ds.length,self:ds.filter(function(d){return d.ptkId===a.ptkId;}).length};
+    var ds=specialBellValidDevices_();return {ok:true,enabled:specialBellReady_(),broadcastEnabled:specialBellBroadcastReady_(),registered:ds.length,self:ds.filter(function(d){return d.ptkId===a.ptkId;}).length};
   }
   if(action==="auth_special_bell_history"){
     var all=props.getProperties(), rows=Object.keys(all).filter(function(k){return k.indexOf(SPECIAL_BELL_EVENT_PREFIX_)===0;})
       .map(function(k){return specialBellJson_(all[k]);}).filter(Boolean).sort(function(x,y){return y.at-x.at;}).slice(0,20);
-    return {ok:true,events:rows.map(function(e){return {id:e.id,at:e.at,title:e.title,audience:e.audience,status:e.status,total:e.total,accepted:e.accepted,received:Object.keys(e.received||{}).length,failed:e.failed};})};
+    return {ok:true,events:rows.map(function(e){return {id:e.id,at:e.at,title:e.title,message:e.message||"",tone:e.tone||"",audience:e.audience,status:e.status,total:e.total,accepted:e.accepted,received:Object.keys(e.received||{}).length,failed:e.failed};})};
   }
   if(action==="auth_special_bell_send")return specialBellSend_(session,p);
   return {ok:false,error:"Aksi tidak dikenal."};
@@ -2067,6 +2069,7 @@ function specialBellSend_(session,p){
   var key=String(p.eventId||""), title=String(p.title||"").trim(), message=String(p.message||"").trim(), audience=String(p.audience||""), tone=String(p.tone||"");
   if(!specialBellId_(key)||!title||title.length>80||!message||message.length>600||
      ["self","all","guru","tendik"].indexOf(audience)===-1||["PULANG","RAPAT","PENTING","KHUSUS"].indexOf(tone)===-1||p.confirm!==true)return {ok:false,error:"Periksa judul, narasi, tujuan, nada dan konfirmasi."};
+  if(audience!=="self"&&!specialBellBroadcastReady_())return {ok:false,error:"Mode DEV: hanya tes ke akun Wakakur. Pengiriman ke guru dan tendik masih dikunci."};
   var props=specialBellProps_(), lock=LockService.getScriptLock();lock.waitLock(15000);
   var event,targets,now=Date.now(),prop=SPECIAL_BELL_EVENT_PREFIX_+key;
   try{
@@ -2079,7 +2082,7 @@ function specialBellSend_(session,p){
     });
     if(!targets.length)return {ok:false,error:"Belum ada perangkat aktif di tujuan ini. Buka APK dan login terlebih dahulu."};
     if(targets.length>120)return {ok:false,error:"Jumlah perangkat melebihi batas DEV."};
-    event={id:key,at:now,title:title,audience:audience,status:"PROCESSING",total:targets.length,accepted:0,failed:0,received:{},targets:targets.map(function(d){return d.deviceId;})};
+    event={id:key,at:now,title:title,message:message,tone:tone,audience:audience,status:"PROCESSING",total:targets.length,accepted:0,failed:0,received:{},targets:targets.map(function(d){return d.deviceId;})};
     props.setProperty(prop,JSON.stringify(event));props.setProperty("MIN4_BELL_LAST_SEND",String(now));
     var all=props.getProperties();
     Object.keys(all).filter(function(k){return k.indexOf(SPECIAL_BELL_EVENT_PREFIX_)===0&&k!==prop;}).sort(function(x,y){return (specialBellJson_(all[y])||{}).at-(specialBellJson_(all[x])||{}).at;}).slice(29).forEach(function(k){props.deleteProperty(k);});
