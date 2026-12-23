@@ -37,7 +37,7 @@ final class SpecialBellBridge {
             if (!mainFrame || view!=web || !PAGE.equals(view.getUrl()) || !("null".equals(origin.toString()) || "file://".equals(origin.toString()))) return;
             JSONObject res=new JSONObject();
             try {
-                String raw=msg.getData(); if(raw==null||raw.length()>4096)return;
+                String raw=msg.getData(); if(raw==null||raw.length()>20000)return;
                 JSONObject req=new JSONObject(raw);res.put("id",req.getString("id"));
                 String op=req.getString("op");
                 SharedPreferences p=prefs(app);
@@ -64,7 +64,7 @@ final class SpecialBellBridge {
                     return;
                 } else if ("preview".equals(op)) {
                     String tone=req.optString("tone"),title=req.optString("title"),message=req.optString("message");
-                    if(!tone.matches("PULANG|RAPAT|PENTING|KHUSUS|UMUM")||title.isEmpty()||title.length()>80||message.isEmpty()||message.length()>600)throw new IllegalArgumentException();
+                    if(!tone.matches("PULANG|RAPAT|PENTING|KHUSUS|UMUM")||title.isEmpty()||title.length()>80||message.isEmpty()||message.length()>3000)throw new IllegalArgumentException();
                     android.content.Intent i=new android.content.Intent(app,BellAlarmReceiver.class);
                     i.putExtra("id","SPECIAL_"+tone+"_TEST");i.putExtra("title",title);i.putExtra("message",message);
                     new BellAlarmReceiver().onReceive(app,i);

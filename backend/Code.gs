@@ -2067,9 +2067,12 @@ function specialBellSend_(session,p){
   if(!specialBellAdmin_(session))return {ok:false,error:"Akses ditolak."};
   if(!specialBellReady_())return {ok:false,error:"FCM belum diaktifkan oleh administrator server."};
   var key=String(p.eventId||""), title=String(p.title||"").trim(), message=String(p.message||"").trim(), audience=String(p.audience||""), tone=String(p.tone||"");
-  if(!specialBellId_(key)||!title||title.length>80||!message||message.length>600||
+  if(!specialBellId_(key)||!title||title.length>80||!message||message.length>3000||
      ["self","all","guru","tendik"].indexOf(audience)===-1||["PULANG","RAPAT","PENTING","KHUSUS","UMUM"].indexOf(tone)===-1||p.confirm!==true)return {ok:false,error:"Periksa judul, narasi, tujuan, nada dan konfirmasi."};
   if(audience!=="self"&&!specialBellBroadcastReady_())return {ok:false,error:"Mode DEV: hanya tes ke akun Wakakur. Pengiriman ke guru dan tendik masih dikunci."};
+  // Keep the full data JSON below FCM's 4096-byte limit, including UTF-8 text and metadata.
+  var sizeJson=JSON.stringify({kind:"MIN4_SPECIAL_BELL",eventId:key,title:title,message:message,tone:tone,recipientPtk:"XXXXXXXXXXXXXXXXXXXXXXX",expiresAt:"0000000000000"});
+  if(encodeURIComponent(sizeJson).replace(/%[0-9A-F]{2}/gi,"x").length>3800)return {ok:false,error:"Ukuran narasi melebihi batas Firebase. Kurangi emoji atau teks; pesan tidak dipotong."};
   var props=specialBellProps_(), lock=LockService.getScriptLock();lock.waitLock(15000);
   var event,targets,now=Date.now(),prop=SPECIAL_BELL_EVENT_PREFIX_+key;
   try{

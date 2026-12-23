@@ -19,7 +19,7 @@ public class SpecialBellMessagingService extends FirebaseMessagingService {
             SharedPreferences p=SpecialBellBridge.prefs(this);
             String id=d.get("eventId"),title=d.get("title"),text=d.get("message"),tone=d.get("tone"),recipient=d.get("recipientPtk");
             long now=System.currentTimeMillis(),expires=Long.parseLong(d.get("expiresAt"));
-            if(id==null||!id.matches("[a-f0-9]{32}")||title==null||title.isEmpty()||title.length()>80||text==null||text.isEmpty()||text.length()>600||
+            if(id==null||!id.matches("[a-f0-9]{32}")||title==null||title.isEmpty()||title.length()>80||text==null||text.isEmpty()||text.length()>3000||
                tone==null||!tone.matches("PULANG|RAPAT|PENTING|KHUSUS|UMUM")||expires<=now||expires>now+6*60000||
                recipient==null||!recipient.equals(p.getString("ptk",""))||p.getLong("expiresAt",0)<=now)return;
             synchronized(SpecialBellMessagingService.class){

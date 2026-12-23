@@ -18,8 +18,12 @@ assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('
 assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('guru')).ok,false,'guru blocked in test mode');
 assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('tendik')).ok,false,'tendik blocked in test mode');
 assert.equal(sent.length,0);
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('self'),message:'A'.repeat(3001)}).ok,false,'3001 characters rejected');
+assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('self'),message:'界'.repeat(2000)}).ok,false,'oversized UTF-8 payload rejected');
+assert.equal(sent.length,0);
 assert.equal(ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('all'),confirm:false}).ok,false,'confirmation required');
-let test=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('self'),tone:'UMUM'});assert.equal(test.accepted,1);assert.equal(sent.length,1);assert.equal(sent[0].message.data.recipientPtk,'GR-08');assert.equal(sent[0].message.data.tone,'UMUM');
+let longMessage='A'.repeat(2980)+' Wassalamualaikum.';
+let test=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],{...event('self'),tone:'UMUM',message:longMessage});assert.equal(test.accepted,1);assert.equal(sent.length,1);assert.equal(sent[0].message.data.recipientPtk,'GR-08');assert.equal(sent[0].message.data.tone,'UMUM');assert.equal(sent[0].message.data.message,longMessage);
 let dupe=ctx.handleSpecialBell_('auth_special_bell_send',sessions[0],event('self'));assert.equal(dupe.duplicate,true);assert.equal(sent.length,1);
 assert.equal(ctx.specialBellAck_({eventId:id(9),deviceId:id(1),proof:proof(3)}).ok,false);
 assert.equal(ctx.specialBellAck_({eventId:id(9),deviceId:id(1),proof:proof(1)}).ok,true);
@@ -36,7 +40,7 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
   const start = index.indexOf('      function openSpecialBell_(){');
   const end = index.indexOf('      function formatRecTimeSuffix',start);
   assert(start>=0 && end>start);
-  const elements=Object.fromEntries(['sBellType','sBellTone','sBellToneHint','sBellTitle','sBellText','sBellAudience','sBellSend','sBellStatus','sBellHistory','sBellPreview','sBellRefresh'].map(id=>[id,{value:'',disabled:false,isConnected:true,options:[],listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(){}}]));
+  const elements=Object.fromEntries(['sBellType','sBellTone','sBellToneHint','sBellCount','sBellTitle','sBellText','sBellAudience','sBellSend','sBellStatus','sBellHistory','sBellPreview','sBellRefresh'].map(id=>[id,{value:'',disabled:false,isConnected:true,options:[],listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},appendChild(){}}]));
   const type=elements.sBellType, tone=elements.sBellTone, title=elements.sBellTitle, body=elements.sBellText, aud=elements.sBellAudience;
   type.value='PULANG';aud.options=[{value:'self',text:'Tes ke HP saya'},{value:'all',text:'Semua guru dan tendik'}];aud.value='self';
   let markup='', lastPreview=null;
@@ -72,6 +76,9 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
   assert.equal(body.value,'Peserta didik dipulangkan lebih awal.');
   assert.equal(elements.sBellSend.disabled,true);assert.equal(aud.options[1].disabled,true);
   console.log('PASS: five presets, real-time keyword-based tone selection, manual override, exact edited local narration, broadcast lock');
+  body.value='X'.repeat(2980)+' Wassalamualaikum.';body.listeners.input();assert(elements.sBellCount.textContent.includes('3000 karakter'));elements.sBellPreview.onclick();assert.equal(lastPreview.message,body.value);
+  const priorPreview=lastPreview;body.value='X'.repeat(3001);body.listeners.input();assert(elements.sBellCount.textContent.includes('Melebihi batas'));elements.sBellPreview.onclick();assert.equal(lastPreview,priorPreview);assert.equal(body.value.length,3001);
+  body.value='界'.repeat(2000);body.listeners.input();assert(elements.sBellCount.textContent.includes('Melebihi ukuran pengiriman Firebase'));
   // Browser-only preview uses its own note sequence and exact spoken message.
   delete sandbox.window.Min4SpecialBellNative;
   let browserNotes=[],browserSpeech=[];
@@ -79,8 +86,8 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
   sandbox.window.SpeechSynthesisUtterance=function(message){this.text=message;};
   sandbox.window.speechSynthesis={speaking:false,getVoices:()=>[],speak:u=>{browserSpeech.push(u.text);u.onend();}};
   sandbox.setTimeout=(fn,delay)=>{if(delay<90000)fn();return 1;};sandbox.clearTimeout=()=>{};
-  type.value='BEBAS';type.listeners.change();body.value='Bapak Ibu guru diundang menghadiri rapat.';body.listeners.input();elements.sBellPreview.onclick();
-  setImmediate(()=>{assert.deepEqual(browserNotes,[659,659,880]);assert.deepEqual(browserSpeech,['Bapak Ibu guru diundang menghadiri rapat.']);console.log('PASS: browser preview tone and exact narration');});
+  type.value='BEBAS';type.listeners.change();body.value='Bapak Ibu guru diundang menghadiri rapat. '.repeat(24)+'Wassalamualaikum.';body.listeners.input();const browserOriginal=body.value;elements.sBellPreview.onclick();
+  setImmediate(()=>{assert.deepEqual(browserNotes,[659,659,880]);assert(browserSpeech.length>1);assert.equal(browserSpeech.join(''),browserOriginal);console.log('PASS: long browser preview tone and all narration chunks');});
 
 }
 
@@ -90,4 +97,24 @@ console.log('PASS: server role gate, disabled-by-default, self only, duplicate g
  for(const file of ['SpecialBellBridge.java','SpecialBellMessagingService.java'])assert(fs.readFileSync(require('path').join(root,file),'utf8').includes('PULANG|RAPAT|PENTING|KHUSUS|UMUM'));
  assert(fs.readFileSync(require('path').join(root,'BellAlarmReceiver.java'),'utf8').includes('id.startsWith("SPECIAL_UMUM_")'));
  console.log('PASS: Android preview and FCM receiver support general announcement tone');
+}
+
+// Check the extended Android-only watchdog and stop only after the last queued narration.
+{
+ const root=require('path').resolve(__dirname,'../android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal');
+ for(const file of ['SpecialBellBridge.java','SpecialBellMessagingService.java'])assert(/length\(\)>3000/.test(fs.readFileSync(require('path').join(root,file),'utf8')));
+ const audio=fs.readFileSync(require('path').join(root,'BellAudioService.java'),'utf8');
+ assert(audio.includes('600000L : 90000L'));assert(audio.includes('TextToSpeech.QUEUE_ADD'));assert(audio.includes('lastUtterance.equals(utteranceId)'));
+ console.log('PASS: extended Android narration and preserved regular bell timer');
+}
+
+// The JDK is installed in the Android build workflow. Run the pure-Java splitter on that runner.
+{
+ const cp=require('child_process'),path=require('path'),os=require('os'),probe=cp.spawnSync('javac',['-version']);
+ if(probe.error&&probe.error.code==='ENOENT'){if(process.env.CI)throw probe.error;console.log('Java test deferred to Android CI (javac unavailable locally)');}
+ else{
+  assert.equal(probe.status,0);
+  const out=fs.mkdtempSync(path.join(os.tmpdir(),'min4-narration-'));
+  try{cp.execFileSync('javac',['-d',out,path.resolve(__dirname,'../android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/SpecialBellNarration.java'),path.resolve(__dirname,'LongNarrationCheck.java')],{stdio:'inherit'});cp.execFileSync('java',['-cp',out,'id.kemenag.min4batanghari.portal.LongNarrationCheck'],{stdio:'inherit'});}finally{fs.rmSync(out,{recursive:true,force:true});}
+ }
 }

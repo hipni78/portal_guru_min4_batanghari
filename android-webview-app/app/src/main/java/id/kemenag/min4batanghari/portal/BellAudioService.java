@@ -31,6 +31,7 @@ public class BellAudioService extends Service {
     private TextToSpeech tts;
     private int startId;
     private boolean finished;
+    private volatile int playbackGeneration;
 
     @Override public void onCreate() {
         super.onCreate();
@@ -43,6 +44,12 @@ public class BellAudioService extends Service {
             stopSelf(startId);
             return START_NOT_STICKY;
         }
+        // A newer bell supersedes a previous playback; stale callbacks must not stop the new bell.
+        playbackGeneration++;
+        handler.removeCallbacksAndMessages(null);
+        releaseTone();
+        if(tts!=null){try{tts.stop();tts.shutdown();}catch(RuntimeException ignored){}tts=null;}
+        final int generation=playbackGeneration;
         String title = intent.getStringExtra("title");
         String message = intent.getStringExtra("message");
         String id = intent.getStringExtra("id");
@@ -58,7 +65,8 @@ public class BellAudioService extends Service {
         }
 
         finished = false;
-        handler.postDelayed(() -> finishService(), 90000L);
+        // Only special announcements need the extended watchdog; scheduled bells stay at 90s.
+        handler.postDelayed(() -> {if(generation==playbackGeneration)finishService();}, id != null && id.startsWith("SPECIAL_") ? 600000L : 90000L);
         if (sound) playTone(id, () -> {
             if (voice) speak(id, title, message);
             else finishService();
@@ -129,8 +137,10 @@ public class BellAudioService extends Service {
     }
 
     private void speak(String id, String title, String message) {
+        final int generation=playbackGeneration;
         try {
             tts = new TextToSpeech(getApplicationContext(), status -> {
+                if(generation!=playbackGeneration||finished)return;
                 if (status != TextToSpeech.SUCCESS || tts == null) {
                     Log.e(TAG, "Mesin TTS tidak siap, status=" + status);
                     finishService();
@@ -150,32 +160,36 @@ public class BellAudioService extends Service {
                     .setUsage(AudioAttributes.USAGE_ALARM)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build());
+                String script = BellAlarmReceiver.buildFullNarration(id, title, message);
+                boolean special = id != null && id.startsWith("SPECIAL_");
+                java.util.List<String> parts = special ? SpecialBellNarration.split(script, Math.min(350, TextToSpeech.getMaxSpeechInputLength())) : java.util.Collections.singletonList(script);
+                final String utterancePrefix = "MIN4_SERVICE_" + System.currentTimeMillis() + "_";
+                final String lastUtterance = utterancePrefix + (parts.size()-1);
                 tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                     @Override public void onStart(String utteranceId) {
                         Log.i(TAG, "Narasi mulai diputar");
                     }
                     @Override public void onDone(String utteranceId) {
-                        Log.i(TAG, "Narasi selesai");
-                        handler.post(() -> finishService());
+                        if(lastUtterance.equals(utteranceId)){
+                            Log.i(TAG, "Narasi selesai seluruhnya");
+                            handler.post(() -> {if(generation==playbackGeneration)finishService();});
+                        }
                     }
                     @Override public void onError(String utteranceId) {
                         Log.e(TAG, "TTS mengalami kesalahan");
-                        handler.post(() -> finishService());
+                        handler.post(() -> {if(generation==playbackGeneration)finishService();});
                     }
                     @Override public void onError(String utteranceId, int errorCode) {
                         Log.e(TAG, "TTS error code=" + errorCode);
-                        handler.post(() -> finishService());
+                        handler.post(() -> {if(generation==playbackGeneration)finishService();});
                     }
                 });
                 android.os.Bundle params = new android.os.Bundle();
                 params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f);
                 params.putFloat(TextToSpeech.Engine.KEY_PARAM_PAN, 0.0f);
-                String script = BellAlarmReceiver.buildFullNarration(id, title, message);
-                int result = tts.speak(script, TextToSpeech.QUEUE_FLUSH, params,
-                    "MIN4_SERVICE_" + System.currentTimeMillis());
-                if (result == TextToSpeech.ERROR) {
-                    Log.e(TAG, "TTS speak() gagal");
-                    finishService();
+                for(int part=0;part<parts.size();part++){
+                    int result = tts.speak(parts.get(part), part==0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, params, utterancePrefix+part);
+                    if(result==TextToSpeech.ERROR){Log.e(TAG,"TTS speak() gagal pada bagian "+part);finishService();return;}
                 }
             });
         } catch (RuntimeException ex) {
@@ -205,6 +219,7 @@ public class BellAudioService extends Service {
     }
 
     @Override public void onDestroy() {
+        playbackGeneration++;
         handler.removeCallbacksAndMessages(null);
         releaseTone();
         if (tts != null) {
