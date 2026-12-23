@@ -11953,6 +11953,40 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
         return !!(info && info.code === "KBM_AKTIF" && !info.suppressKbmAlerts);
       }
 
+      // Kalender libur mengunci input presensi mengajar berdasarkan tanggal pertemuan.
+      // Status manual hari ini tidak boleh memblokir presensi susulan tanggal lampau
+      // yang tidak termasuk periode libur tersimpan.
+      function isTeachingAttendanceHolidayDate(dateIso) {
+        var iso = String(dateIso || getTodayISO());
+        var st = (state && state.settings) || {};
+        var ranges = [
+          [st.kaldikLiburMulai, st.kaldikLiburSelesai],
+          [st.kaldikLiburGanjilMulai, st.kaldikLiburGanjilSelesai],
+          [st.kaldikLiburGenapMulai, st.kaldikLiburGenapSelesai]
+        ];
+        if (ranges.some(function (r) { return r[0] && r[1] && iso >= r[0] && iso <= r[1]; })) return true;
+        return iso >= getTodayISO() && getKaldikStatusForDate(iso).code === "LIBUR_SEMESTER";
+      }
+
+      function blockTeachingAttendanceOnHoliday(dateIso) {
+        if (!isTeachingAttendanceHolidayDate(dateIso)) return false;
+        showToast("Presensi mengajar dinonaktifkan pada tanggal libur " + (dateIso || getTodayISO()) + ".", "warn");
+        return true;
+      }
+
+      function renderTeachingAttendanceHolidayHtml(dateIso) {
+        return '<div class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-950 space-y-2">' +
+          '<p class="text-sm font-black">🗓️ LIBUR — Tidak ada kewajiban presensi mengajar</p>' +
+          '<p class="text-xs font-semibold">KBM reguler tidak berlangsung pada tanggal ini. Input presensi guru, materi, dan presensi siswa per sesi dinonaktifkan. Jadwal tetap tersimpan.</p>' +
+          '<p class="text-xs">Pilih tanggal KBM sebelumnya untuk melihat atau mengisi presensi susulan. Riwayat yang tersimpan tetap dapat dicetak.</p>' +
+        '</div>' +
+        '<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">' +
+          '<label for="inputPresensiDate" class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Tanggal Pertemuan</label>' +
+          '<input type="date" id="inputPresensiDate" value="' + esc(dateIso) + '" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold" />' +
+        '</div>' +
+        '<button type="button" data-print-f4="presensiGuru" class="w-full py-2 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">🖨 Cetak Daftar Hadir F4</button>';
+      }
+
       function renderKaldikNoticeHtml(compact) {
         var st = (state && state.settings) || {};
         // Pengumuman beranda selalu mengikuti status kalender yang berlaku pada tanggal hari ini.
@@ -13281,7 +13315,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
       }
 
       function renderSessionSiswaShortcut(j, tglIso, rec) {
-        if (!j || !j.kelas) return "";
+        if (!j || !j.kelas || isTeachingAttendanceHolidayDate(tglIso)) return "";
         var clsStudents = (state.siswaList || []).filter(function (st) { return st.kelas === j.kelas; });
         var stMap = getSessionSiswaStatusMap(j, tglIso);
         var hCnt = 0, sCnt = 0, iCnt = 0, aCnt = 0;
@@ -13407,6 +13441,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       }
 
       function recordTeacherSessionAttendance(jadwalId, tglIso, status, customMateri) {
+        if (blockTeachingAttendanceOnHoliday(tglIso)) return;
         var j = null;
         for (var i = 0; i < state.jadwalList.length; i++) {
           if (state.jadwalList[i].id === jadwalId) { j = state.jadwalList[i]; break; }
@@ -14518,6 +14553,11 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           subEl.textContent = (allMode
             ? ("Monitoring & Presensi Mengajar Seluruh PTK • " + state.settings.namaMadrasah)
             : ("Input Kehadiran & Materi Pembelajaran • " + activePtk.nama + " (" + state.settings.namaMadrasah + ")"));
+
+          if (isTeachingAttendanceHolidayDate(tgl)) {
+            bodyEl.innerHTML = renderTeachingAttendanceHolidayHtml(tgl);
+            return;
+          }
 
           var filtered = state.jadwalList.filter(function (j) {
             if (!allMode) {
@@ -20017,6 +20057,7 @@ function openF4Preview(reportType) {
         if (sesSiswaBtn) {
           var sJadId = sesSiswaBtn.getAttribute("data-ses-siswa-jadwal");
           var sTgl = sesSiswaBtn.getAttribute("data-ses-siswa-tgl") || getTodayISO();
+          if (blockTeachingAttendanceOnHoliday(sTgl)) return;
           var sId = sesSiswaBtn.getAttribute("data-ses-siswa-id");
           var sVal = sesSiswaBtn.getAttribute("data-ses-siswa-val") || "H";
           var jObjS = (state.jadwalList || []).find(function (x) { return x && x.id === sJadId; });
@@ -20058,6 +20099,7 @@ function openF4Preview(reportType) {
         if (sesAllHadirBtn) {
           var aJadId = sesAllHadirBtn.getAttribute("data-ses-all-hadir");
           var aTgl = sesAllHadirBtn.getAttribute("data-ses-tgl") || getTodayISO();
+          if (blockTeachingAttendanceOnHoliday(aTgl)) return;
           var jObjA = (state.jadwalList || []).find(function (x) { return x && x.id === aJadId; });
           if (jObjA) {
             if (!state.absensiSiswa) state.absensiSiswa = {};
@@ -20099,6 +20141,7 @@ function openF4Preview(reportType) {
         if (sesConfirmBtn) {
           var cJadId = sesConfirmBtn.getAttribute("data-ses-confirm-verified");
           var cTgl = sesConfirmBtn.getAttribute("data-ses-tgl") || getTodayISO();
+          if (blockTeachingAttendanceOnHoliday(cTgl)) return;
           var jObjC = (state.jadwalList || []).find(function (x) { return x && x.id === cJadId; });
           if (jObjC) {
             markSiswaKelasVerified(cTgl, jObjC.kelas, "sesi_konfirmasi");
@@ -20848,6 +20891,7 @@ function openF4Preview(reportType) {
             showToast(removedCnt > 0 ? ("Dibersihkan " + removedCnt + " data presensi guru invalid/tanpa waktu.") : "Tidak ada data presensi guru invalid.", "success");
           } else if (act === "hadir-semua-guru") {
             var tglAll = uiState.presensiDate || getTodayISO();
+            if (blockTeachingAttendanceOnHoliday(tglAll)) return;
             var dName = getDayNameIndo(tglAll);
             var fDay = uiState.presensiDayFilter === "TODAY" ? dName : uiState.presensiDayFilter;
             var list = state.jadwalList.filter(function (j) {
@@ -20940,6 +20984,7 @@ function openF4Preview(reportType) {
             var pgSelEl = document.getElementById("selectPiketPengganti");
 
             var dtVal = (pDateEl && pDateEl.value) || uiState.piketDate || getTodayISO();
+            if (blockTeachingAttendanceOnHoliday(dtVal)) return;
             var jIdVal = (jSelEl && jSelEl.value) || uiState.piketTargetJadwalId || "";
             var alVal = (alSelEl && alSelEl.value) || uiState.piketAlasan || "Izin";
             var pgIdVal = (pgSelEl && pgSelEl.value) || uiState.piketPenggantiId || "";
@@ -21404,9 +21449,10 @@ function openF4Preview(reportType) {
         if (!inpEl || !inpEl.hasAttribute("data-materi-key")) return;
         var key = inpEl.getAttribute("data-materi-key");
         var val = (inpEl.value || "").trim();
-        uiState.presensiMateriDraft[key] = inpEl.value;
         var parts = key.split("_");
         var tglIso = parts[0] || getTodayISO();
+        if (blockTeachingAttendanceOnHoliday(tglIso)) return;
+        uiState.presensiMateriDraft[key] = inpEl.value;
         var jId = parts.slice(1).join("_");
         var jObj = state.jadwalList.find(function (item) { return item.id === jId; });
         if (jObj) {
@@ -21424,7 +21470,8 @@ function openF4Preview(reportType) {
       document.addEventListener("input", function (e) {
         var t = e.target;
         if (t.hasAttribute("data-materi-key")) {
-          uiState.presensiMateriDraft[t.getAttribute("data-materi-key")] = t.value;
+          var draftKey = t.getAttribute("data-materi-key");
+          if (!isTeachingAttendanceHolidayDate(draftKey.split("_")[0])) uiState.presensiMateriDraft[draftKey] = t.value;
         } else if (t.id === "inputSearchSiswa") {
           uiState.siswaSearch = t.value;
           renderModalContent("dataMaster");
