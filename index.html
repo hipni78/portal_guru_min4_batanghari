@@ -11821,13 +11821,9 @@ var WALI_KELAS_EKUIVALENSI_JTM = 6;
       }
 
       function getActiveKaldikStatus() {
-        var st = (state && state.settings) || {};
-        var todayIso = getTodayISO();
-        if (st.kaldikLiburMulai && st.kaldikLiburSelesai && todayIso >= st.kaldikLiburMulai && todayIso <= st.kaldikLiburSelesai) {
-          return KALDIK_MODE_MAP.LIBUR_SEMESTER;
-        }
-        var modeKey = st.kaldikStatus || "PASCA_SAS";
-        return KALDIK_MODE_MAP[modeKey] || KALDIK_MODE_MAP.PASCA_SAS;
+        // Selalu gunakan kalender tanggal yang sama untuk bel, jurnal, dan keterlambatan.
+        // Libur Ganjil tetap berlaku ketika semester persiapan sudah diubah ke Genap.
+        return getKaldikStatusForDate(getTodayISO());
       }
 
       function getKaldikStatusForDate(dateIso) {
