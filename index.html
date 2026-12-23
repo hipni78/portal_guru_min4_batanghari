@@ -24325,16 +24325,41 @@ function openF4Preview(reportType) {
         var adminF4 = null;
         var ADMIN_REPORTS={presensiGuru:"Daftar Hadir Mengajar Guru",presensiSiswa:"Rekap Presensi Siswa Rombel",nilaiRdm:"DKN / Nilai RDM",jurnalKbc:"Jurnal KBC & Panca Cinta",jadwalGuruMapel:"Jadwal Guru Mapel",jadwalPerKelas:"Jadwal Per Kelas",jadwalGuruKelas:"Jadwal Guru Kelas",jadwalKeseluruhan:"Jadwal Keseluruhan"};
         function adminF4Access(){var g=activeGuru();return !!g&&isMenuAllowedForRole("cetakF4",findPtkById(g.id));}
+        function isAdminAttendance(type){return type==="presensiGuru"||type==="presensiSiswa";}
+        function adminSemesterRange(semester,st){
+          if(semester!=="Ganjil"&&semester!=="Genap")return null;
+          st=st||state.settings||{};
+          var start=st["kaldik"+semester+"Mulai"],end=st["kaldik"+semester+"Selesai"];
+          return /^\d{4}-\d{2}-\d{2}$/.test(start||"")&&/^\d{4}-\d{2}-\d{2}$/.test(end||"")&&start<=end?{start:start,end:end}:null;
+        }
+        function adminDateLabel(iso){return /^\d{4}-\d{2}-\d{2}$/.test(iso||"")?Number(iso.slice(8,10))+" "+formatMonthIndo(iso.slice(0,7)):shown(iso);}
+        function setAttendanceSemester(f,semester){
+          var range=adminSemesterRange(semester),today=getTodayISO();
+          f.semester=range?semester:"ALL";
+          f.date=range?(today<range.start?range.start:today>range.end?range.end:today):today;
+          f.month=f.date.slice(0,7);
+          if(f.period==="semester"&&!range)f.period="all";
+          if(f.period==="all"&&range)f.period="semester";
+          return f;
+        }
         function newAdminFilters(type){
-          return {type:type,kelas:type==="nilaiRdm"?(ROMBEL_LIST.indexOf(uiState.rdmKelas)!==-1?uiState.rdmKelas:ROMBEL_LIST[0]):"ALL",guru:"ALL",mapel:type==="nilaiRdm"?(MAPEL_LIST.indexOf(uiState.rdmMapel)!==-1?uiState.rdmMapel:MAPEL_LIST[0]):"ALL",month:getTodayISO().slice(0,7),date:getTodayISO(),period:"month",nilai:"REKAP",jurnal:"ALL",guruMode:"detail",paper:"F4",landscape:["presensiGuru","nilaiRdm","jurnalKbc","jadwalKeseluruhan"].indexOf(type)!==-1};
+          var f={type:type,kelas:type==="nilaiRdm"?(ROMBEL_LIST.indexOf(uiState.rdmKelas)!==-1?uiState.rdmKelas:ROMBEL_LIST[0]):"ALL",guru:"ALL",mapel:type==="nilaiRdm"?(MAPEL_LIST.indexOf(uiState.rdmMapel)!==-1?uiState.rdmMapel:MAPEL_LIST[0]):"ALL",month:getTodayISO().slice(0,7),date:getTodayISO(),period:"month",nilai:"REKAP",jurnal:"ALL",guruMode:"detail",paper:"F4",landscape:["presensiGuru","nilaiRdm","jurnalKbc","jadwalKeseluruhan"].indexOf(type)!==-1};
+          return isAdminAttendance(type)?setAttendanceSemester(f,(state.settings||{}).semester):f;
         }
         function buildAdminF4(f){
           if(!adminF4Access())throw Error("Menu laporan resmi khusus Wakakur dan Kepala Madrasah.");
           var g=activeGuru(),st=state.settings||{},staff=(state.guruList||[]).concat(state.tendikList||[]),t=f.type;
           if(!ADMIN_REPORTS[t])throw Error("Jenis laporan tidak dikenal.");
           var selected=staff.find(function(x){return sameId(x.id,f.guru);}),cls=f.kelas==="ALL"?ROMBEL_LIST.slice():[f.kelas];
-          var isSchedule=t.indexOf("jadwal")===0,dated=!isSchedule&&t!=="nilaiRdm";
-          function inPeriod(d){return !!d&&(f.period==="day"?d===f.date:f.period==="all"?true:clean(d).slice(0,7)===f.month);}
+          var isSchedule=t.indexOf("jadwal")===0,dated=!isSchedule&&t!=="nilaiRdm",attendance=isAdminAttendance(t),range=attendance?adminSemesterRange(f.semester,st):null;
+          if(attendance&&f.semester!=="ALL"&&!range)throw Error("Rentang semester belum lengkap pada Kalender Pendidikan.");
+          if(attendance&&range&&f.period==="day"&&(f.date<range.start||f.date>range.end))throw Error("Tanggal di luar semester yang dipilih.");
+          if(attendance&&range&&f.period==="month"&&(f.month<range.start.slice(0,7)||f.month>range.end.slice(0,7)))throw Error("Bulan di luar semester yang dipilih.");
+          function inPeriod(d){
+            if(!d)return false;
+            if(range&&(d<range.start||d>range.end))return false;
+            return f.period==="day"?d===f.date:f.period==="all"||f.period==="semester"?true:clean(d).slice(0,7)===f.month;
+          }
           function inClass(k){return cls.indexOf(k)!==-1;}
           function person(id,name){return staff.find(function(x){return sameId(x.id,id);})||(!id&&name?staff.find(function(x){return clean(x.nama)===clean(name);}):null);}
           function findWali(k){return (state.guruList||[]).find(function(x){return x.waliKelas===k;});}
@@ -24343,6 +24368,7 @@ function openF4Preview(reportType) {
           function signer(pt,jab){if(pt){p.guru=shown(pt.nama);p.nip=shown(pt.nip);p.signerRole=jab;}}
           function dateSemester(){
             if(!dated)return shown(st.semester);
+            if(range)return f.semester;
             var d=f.period==="day"?f.date:f.month+"-01";
             if(f.period==="all")return "Lintas periode (catatan tersimpan)";
             var ranges=[["Ganjil",st.kaldikGanjilMulai,st.kaldikGanjilSelesai],["Genap",st.kaldikGenapMulai,st.kaldikGenapSelesai]];
@@ -24352,7 +24378,13 @@ function openF4Preview(reportType) {
           var p={accountId:g.id,key:t,title:ADMIN_REPORTS[t].toUpperCase(),fileBase:"Laporan_"+safeName(t)+"_"+safeName(f.kelas)+"_"+getTodayISO(),school:shown(st.namaMadrasah),address:clean(st.alamatMadrasah),logo:logoData(),guru:shown(g.nama),nip:shown(g.nip),kepala:shown(st.namaKepala),nipKepala:shown(st.nipKepala),signingDate:documentSigningDateWib(),signerRole:getRoleKeyOfPtk(findPtkById(g.id))==="WAKAKUR"?"Waka Kurikulum":"Penyusun Laporan",paper:f.paper,landscape:!!f.landscape,meta:[["Tahun Pelajaran",shown(st.tahunPelajaran)],["Semester",dateSemester()]],headers:[],widths:[],left:[],rows:[],summary:"",admin:true};
           if(!/email\s*:/i.test(p.address))p.address+=" • Email: min4batangharijambi@gmail.com";
           p.meta.push(["Rombel",f.kelas==="ALL"?"Semua "+cls.length+" rombel":"Kelas "+f.kelas]);
-          if(dated)p.meta.push(["Periode",f.period==="day"?f.date:f.period==="all"?"Semua catatan tersimpan":formatMonthIndo(f.month)]);
+          if(dated)p.meta.push(["Periode",f.period==="day"?(attendance?adminDateLabel(f.date):f.date):(f.period==="semester"||f.period==="all")?(range?adminDateLabel(range.start)+" s.d. "+adminDateLabel(range.end):"Semua catatan tersimpan"):formatMonthIndo(f.month)]);
+          if(attendance){
+            // Include semester and actual period in the filename; do not overwrite the prior archive.
+            p.fileBase="Laporan_"+safeName(t)+"_"+safeName(f.kelas)+"_"+safeName(range?f.semester:"Lintas")+(f.period==="day"?"_"+safeName(f.date):f.period==="month"?"_"+safeName(f.month):"_SeluruhPeriode")+"_"+getTodayISO();
+            if(!range&&(f.period==="all"||dateSemester()==="Di luar rentang semester pada Kaldik"))p.meta[0][1]="Sesuai tanggal catatan tersimpan";
+            if(range&&getTodayISO()<range.start)p.meta.push(["Status Kaldik","Semester belum dimulai (mulai "+adminDateLabel(range.start)+")"]);
+          }
           if(selected&&t!=="presensiSiswa"&&t!=="jadwalPerKelas"&&t!=="jadwalKeseluruhan"&&t!=="nilaiRdm")p.meta.push(["Guru / PTK",selected.nama]);
           if(t==="presensiGuru"){
             var skipped=0;
@@ -24372,19 +24404,22 @@ function openF4Preview(reportType) {
               p.rows=Object.values(by).sort(function(a,b){return a.name.localeCompare(b.name,"id");}).map(function(v,i){return [i+1,v.name,v.nip,v.Hadir,v.Tugas,v.Izin,v.Sakit,v.total];});
             }
             p.summary="Total catatan KBM: "+records.length+" | Hadir: "+counts.Hadir+" | Tugas: "+counts.Tugas+" | Izin: "+counts.Izin+" | Sakit: "+counts.Sakit+". Catatan pada tanggal libur dikecualikan ("+skipped+"), tidak dihapus. Hanya presensi tercatat; bukan jumlah kewajiban mengajar.";
+            if(!records.length)p.meta.push(["Status Data","Belum ada presensi guru tercatat pada periode ini"]);
             if(selected)signer(selected,"Guru / PTK");
           }else if(t==="presensiSiswa"){
             var students=(state.siswaList||[]).filter(function(s){return s&&inClass(s.kelas);}).slice().sort(function(a,b){return cls.indexOf(a.kelas)-cls.indexOf(b.kelas)||clean(a.nama).localeCompare(clean(b.nama),"id");});
             var maps=state.absensiSiswa||{},dates=Object.keys(maps).filter(inPeriod).sort(),skip=dates.filter(isTeachingAttendanceHolidayDate).length,dayMode=f.period==="day";
-            p.headers=dayMode?["No","Rombel","NISN","Nama Siswa","L/P","Kehadiran"]:["No","Rombel","NISN","Nama Siswa","L/P","H","S","I","A","BA","Hari Tercatat"];
-            p.widths=dayMode?[6,10,19,39,8,18]:[5,9,17,28,6,6,6,6,6,5,6];p.left=[3];if(dayMode)p.left.push(5);
+            p.headers=dayMode?["No","Rombel","NISN","Nama Siswa","L/P","Kehadiran"]:["No","Rombel","NISN","Nama Siswa","L/P","H","S","I","A","BA","Jumlah Hari"];
+            p.widths=dayMode?[6,10,19,39,8,18]:[4,8,16,29,6,5.5,5.5,5.5,5.5,6,9];p.left=[3];if(dayMode)p.left.push(5);
             // A date counts for a class only if that class has at least one recorded status.
             var perClass={};
             cls.forEach(function(k){var ss=students.filter(function(s){return s.kelas===k;});perClass[k]=dates.filter(function(d){return !isTeachingAttendanceHolidayDate(d)&&ss.some(function(s){return ["H","S","I","A"].indexOf((maps[d]||{})[s.id])!==-1;});});});
             var labels={H:"Hadir",S:"Sakit",I:"Izin",A:"Alpa"},holiday=dayMode&&isTeachingAttendanceHolidayDate(f.date);
+            if(holiday)p.meta.push(["Status Data","LIBUR - tidak ada kewajiban presensi"]);
+            else if(!cls.some(function(k){return perClass[k].length>0;}))p.meta.push(["Status Data","Belum ada presensi siswa tercatat pada periode ini"]);
             p.rows=students.map(function(s,i){var a=[i+1,s.kelas,shown(s.nisn),shown(s.nama),shown(s.jk)];if(dayMode)return a.concat(holiday?"Libur":(labels[(maps[f.date]||{})[s.id]]||"Belum diabsen"));
               var count={H:0,S:0,I:0,A:0,BA:0},ds=perClass[s.kelas]||[];ds.forEach(function(d){var code=(maps[d]||{})[s.id];count[labels[code]?code:"BA"]++;});return a.concat(count.H,count.S,count.I,count.A,count.BA,ds.length);});
-            p.summary=holiday?"Kalender pendidikan: LIBUR. Tidak ada kewajiban presensi.":dayMode?"Jumlah siswa: "+students.length+". Kehadiran berdasarkan status yang tercatat, bukan hadir otomatis.":"Jumlah siswa: "+students.length+". H=Hadir, S=Sakit, I=Izin, A=Alpa, BA=Belum diabsen. Hari tercatat dihitung per rombel; tanggal libur dikecualikan ("+skip+" tanggal dengan catatan). Nol berarti tidak ada catatan status tersebut, bukan kehadiran penuh.";
+            p.summary=holiday?"Kalender pendidikan: LIBUR. Tidak ada kewajiban presensi.":dayMode?"Jumlah siswa: "+students.length+". Kehadiran berdasarkan status yang tercatat, bukan hadir otomatis.":"Jumlah siswa: "+students.length+". H=Hadir, S=Sakit, I=Izin, A=Alpa, BA=Belum diabsen. Jumlah Hari = jumlah hari dengan catatan presensi per rombel (H + S + I + A + BA). Tanggal libur dikecualikan ("+skip+" tanggal dengan catatan). Nol berarti tidak ada catatan status tersebut, bukan kehadiran penuh.";
             if(f.kelas!=="ALL")signer(findWali(f.kelas),"Wali Kelas "+f.kelas);
           }else if(t==="nilaiRdm"){
             if(f.kelas==="ALL"||f.mapel==="ALL"||MAPEL_LIST.indexOf(f.mapel)<0)throw Error("Pilih satu rombel dan mata pelajaran untuk DKN.");
@@ -24483,8 +24518,15 @@ function openF4Preview(reportType) {
           if(t==="jurnalKbc"||t==="nilaiRdm")a+=adminSelect("mapel","Mata Pelajaran",(t==="jurnalKbc"?adminOption("ALL","Semua Mapel",f.mapel):"")+MAPEL_LIST.map(function(m){return adminOption(m,m,f.mapel);}).join(""));
           if(t==="nilaiRdm")a+=adminSelect("nilai","Jenis Nilai",adminOption("REKAP","Rekap DKN",f.nilai)+Array.from({length:10},function(_,i){return adminOption("sum"+(i+1),"Sumatif "+(i+1),f.nilai);}).join("")+adminOption("sas","SAS / SAT",f.nilai));
           if(t==="jurnalKbc")a+=adminSelect("jurnal","Tipe Jurnal",[["ALL","Semua Guru"],["kelas","Guru Kelas"],["mapel","Guru Mapel"]].map(function(v){return adminOption(v[0],v[1],f.jurnal);}).join(""));
-          if(dated){a+=adminSelect("period","Periode",[["month","Bulanan"],["day","Harian"],["all","Semua Catatan"]].map(function(v){return adminOption(v[0],v[1],f.period);}).join(""));
-            if(f.period!=="all")a+=adminControl(f.period==="day"?"Tanggal":"Bulan",'<input type="'+(f.period==="day"?"date":"month")+'" data-admin-filter="'+(f.period==="day"?"date":"month")+'" value="'+xml(f.period==="day"?f.date:f.month)+'" class="block w-full bg-white text-slate-900 rounded-lg py-1 px-2 text-xs">');}
+          if(dated){
+            var attendance=isAdminAttendance(t),range=attendance?adminSemesterRange(f.semester):null;
+            if(attendance)a+=adminSelect("semester","Semester",["Ganjil","Genap"].filter(function(v){return adminSemesterRange(v);}).map(function(v){return adminOption(v,v+((state.settings||{}).semester===v?" (Aktif)":""),f.semester);}).join("")+adminOption("ALL","Lintas Semester / Arsip",f.semester));
+            a+=adminSelect("period","Periode",[["month","Bulanan"],["day","Harian"],range?["semester","Satu Semester"]:["all","Semua Catatan"]].map(function(v){return adminOption(v[0],v[1],f.period);}).join(""));
+            if(f.period==="month"||f.period==="day"){
+              var day=f.period==="day",limits=range?' min="'+xml(day?range.start:range.start.slice(0,7))+'" max="'+xml(day?range.end:range.end.slice(0,7))+'"':"";
+              a+=adminControl(day?"Tanggal":"Bulan",'<input type="'+(day?"date":"month")+'" data-admin-filter="'+(day?"date":"month")+'" value="'+xml(day?f.date:f.month)+'"'+limits+' class="block w-full bg-white text-slate-900 rounded-lg py-1 px-2 text-xs">');
+            }
+          }
           // F4 is the standard; landscape is forced for the 17-rombel matrix.
           a+=adminSelect("paper","Kertas",adminOption("F4","F4 (215 × 330 mm)",f.paper)+adminOption("A4","A4 (210 × 297 mm)",f.paper));
           if(t!=="jadwalKeseluruhan")a+=adminSelect("landscape","Orientasi",adminOption("false","Portrait",String(f.landscape))+adminOption("true","Landscape",String(f.landscape)));
@@ -24509,7 +24551,16 @@ function openF4Preview(reportType) {
           e.stopImmediatePropagation();try{var f=adminF4.filters,v=el.value;
             if(key==="type")adminF4.filters=newAdminFilters(v);
             else if(key==="landscape")f.landscape=v==="true";
-            else if((key==="date"||key==="month")&&!v){showAdminF4();return;}
+            else if(key==="semester"&&isAdminAttendance(f.type))setAttendanceSemester(f,v);
+            else if(key==="date"||key==="month"){
+              var range=isAdminAttendance(f.type)?adminSemesterRange(f.semester):null,min=range?(key==="date"?range.start:range.start.slice(0,7)):"",max=range?(key==="date"?range.end:range.end.slice(0,7)):"";
+              if(!v||(range&&(v<min||v>max))){showAdminF4();if(v)showToast("Pilih tanggal atau bulan dalam semester yang dipilih.","warn");return;}
+              f[key]=v;
+              if(isAdminAttendance(f.type)){
+                if(key==="date")f.month=v.slice(0,7);
+                else if(f.date.slice(0,7)!==v)f.date=range&&v===range.start.slice(0,7)?range.start:v+"-01";
+              }
+            }
             else f[key]=v;
             showAdminF4();
           }catch(err){showToast("Filter belum berhasil: "+err.message,"error");}
