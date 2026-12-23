@@ -24007,7 +24007,12 @@ function openF4Preview(reportType) {
           function merge(r,a,b){if(b>a)merges.push(excelCol(a)+r+":"+excelCol(b)+r);}
           function merged(v,sty,height){var r=add([v],sty,height);merge(r,0,n-1);return r;}
           // Full-width centered kop, with the existing image floating at the left.
-          kopLines(p).forEach(function(v,i){merged(v,i===2?6:i>2?7:1,i===2?26:i>2?20:24);});
+          kopLines(p).forEach(function(v,i){
+            var ht=i===2?18:i>2?13:15;
+            // Compact single-spaced letterhead; allow long text to wrap without clipping.
+            merged(v,i===2?6:i>2?7:1,ht*Math.max(1,Math.ceil(clean(v).length/(i===2?85:105))));
+          });
+          var logoRowOffset=Math.max(0,Math.round((totalHeight*12700-753553)/2));
           // Apply the same bottom border to EVERY cell; do not rely on merged-cell border propagation in Excel.
           add(Array(n).fill(""),8,5);
           merged(p.title,6,26);
@@ -24036,7 +24041,7 @@ function openF4Preview(reportType) {
             parts["xl/worksheets/_rels/sheet1.xml.rels"]=relations([["rIdLogoDrawing","drawing","../drawings/drawing1.xml"]]);
             parts["xl/drawings/_rels/drawing1.xml.rels"]=relations([["rIdLogo","image","../media/logo.png"]]);
             parts["xl/media/logo.png"]=p.logo.bytes;
-            parts["xl/drawings/drawing1.xml"]=XML_DECL+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'+NS_DOCREL+'"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>150000</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>200000</xdr:rowOff></xdr:from><xdr:ext cx="792000" cy="753553"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo Kementerian Agama"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="792000" cy="753553"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
+            parts["xl/drawings/drawing1.xml"]=XML_DECL+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'+NS_DOCREL+'"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>150000</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>'+logoRowOffset+'</xdr:rowOff></xdr:from><xdr:ext cx="792000" cy="753553"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo Kementerian Agama"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="792000" cy="753553"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
           }
           return zipOffice(parts);
         }

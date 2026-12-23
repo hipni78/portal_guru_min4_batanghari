@@ -58,6 +58,10 @@ for(const id of ids){
  assert(sheet.includes(signature)&&print.includes(signature));
  assert(sheet.includes('mergeCell ref="A1:'+last+'1"'),'Excel kop centered across full table');
  for(let r=1;r<=5;r++)assert(sheet.includes('mergeCell ref="A'+r+':'+last+r+'"'));
+ const kopHeights=[15,15,18,13,13];
+ for(let r=1;r<=5;r++)assert(sheet.includes('<row r="'+r+'" ht="'+kopHeights[r-1]+'" customHeight="1">'),'Compact Excel letterhead row '+r);
+ assert(zx['xl/drawings/drawing1.xml'].toString().includes('<xdr:rowOff>93124</xdr:rowOff>'),'Logo vertically centered in compact header');
+
  let line=sheet.match(/<row r="6"[^>]*>(.*?)<\/row>/)[1];
  for(let c=0;c<p.headers.length;c++)assert(line.includes('<c r="'+String.fromCharCode(65+c)+'6" s="8"'),"Full-width border in Excel");
  assert(!sheet.includes('mergeCell ref="A6:'+last+'6"'),'border cells are explicitly separate');
