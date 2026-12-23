@@ -1,0 +1,43 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert'),path=require('path');
+const root=path.resolve(__dirname,'..');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const start=html.indexOf('      function bellSimulationAvailable_()');
+const end=html.indexOf('      function openPengingatWaktuSubModal()',start);
+assert(start>=0&&end>start);
+let calls=[],toasts=[],info={status:'NONE',exactAllowed:true};
+const status={textContent:''},perm={hidden:false},cancel={disabled:false};
+const els={bellSimulationStatus:status,bellSimulationPermission:perm,bellSimulationCancel:cancel};
+const native={scheduleSimulation:m=>{calls.push(m);info={status:'PENDING',exactAllowed:true,dueWall:Date.parse('2027-01-04T08:00:00+07:00'),remainingMs:m*60000};return JSON.stringify({ok:true,message:'Simulasi dijadwalkan.'})},
+cancelSimulation:()=>{calls.push(0);info={status:'CANCELED',exactAllowed:true};return JSON.stringify({ok:true,message:'Simulasi dibatalkan.'})},
+simulationStatus:()=>JSON.stringify(info)};
+const ctx=vm.createContext({window:{AndroidBell:native},document:{getElementById:id=>els[id]||null,addEventListener:()=>{}},setInterval:()=>{},showToast:(...a)=>toasts.push(a),Date});
+vm.runInContext(html.slice(start,end),ctx);
+ctx.refreshBellSimulationStatus_();assert(status.textContent.includes('Belum ada'));assert(cancel.disabled);assert(perm.hidden);
+for(const n of [1,3,5]){ctx.handleBellSimulation_(n);assert(status.textContent.includes('Terjadwal'));assert(!cancel.disabled);assert(status.textContent.includes(String(n*60)+' detik'))}
+ctx.handleBellSimulation_(0);assert.deepEqual(calls,[1,3,5,0]);assert(cancel.disabled);assert(status.textContent.includes('dibatalkan'));
+info={status:'RECEIVED',exactAllowed:true,dueWall:Date.parse('2027-01-04T08:00:00+07:00'),receivedWall:Date.parse('2027-01-04T08:00:02+07:00'),delayMs:2000,screenOff:true};ctx.refreshBellSimulationStatus_();
+assert(status.textContent.includes('Selisih: 2 detik'));assert(status.textContent.includes('Layar: mati'));assert(status.textContent.includes('pastikan nada dan narasi terdengar'));
+info={...info,status:'AUDIO_FAILED'};ctx.refreshBellSimulationStatus_();assert(status.textContent.includes('Layanan audio gagal'));
+info={status:'NONE',exactAllowed:false};ctx.refreshBellSimulationStatus_();assert(!perm.hidden);
+ctx.window.AndroidBell=undefined;ctx.handleBellSimulation_(1);assert.deepEqual(calls,[1,3,5,0]);assert(toasts.at(-1)[0].includes('APK Android'));
+const folder=path.join(root,'android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal');
+const sim=fs.readFileSync(path.join(folder,'BellSimulation.java'),'utf8');
+const bridge=fs.readFileSync(path.join(folder,'NativeBellBridge.java'),'utf8');
+const receiver=fs.readFileSync(path.join(folder,'BellAlarmReceiver.java'),'utf8');
+for(const n of [1,3,5])assert(html.includes('data-action="simulasi-bel-'+n+'"')&&html.includes('handleBellSimulation_('+n+');'));
+assert(sim.includes('minutes != 1 && minutes != 3 && minutes != 5'));
+assert(sim.includes('manager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, dueElapsed, pi)'));
+assert(sim.includes('!manager.canScheduleExactAlarms()'));
+assert(sim.includes('FLAG_NO_CREATE | PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE'));
+assert(sim.includes('FLAG_CANCEL_CURRENT | PendingIntent.FLAG_ONE_SHOT | PendingIntent.FLAG_IMMUTABLE'));
+assert(sim.includes('simulationToken')&&sim.includes('!token.equals(sp.getString("token", ""))'));
+assert(sim.includes('now > due + MAX_LATE_MS')&&sim.includes('putLong("delayMs", now - due)'));
+assert(sim.includes('!pm.isInteractive()'));
+assert(sim.includes('putExtra("soundEnabled", true)')&&sim.includes('putExtra("voiceEnabled", true)'));
+assert(!sim.includes('NativeBellScheduler.')&&!sim.includes('FirebaseMessaging')&&!sim.includes('SpecialBellBridge.'));
+assert(bridge.includes('BellSimulation.schedule(appContext, minutes)'));
+assert(bridge.includes('BellSimulation.cancel(appContext)'));
+assert(receiver.includes('if (simulation && !BellSimulation.consume(context, intent)) return;'));
+assert(receiver.includes('if (id.startsWith("school-")) NativeBellScheduler.restore(context);'));
+assert(receiver.includes('Ini hanya simulasi bel pergantian jam pelajaran pada HP ini.'));
+console.log('PASS: local simulation UI 1/3/5, cancellation, permission, receiver result/lag/screen, native exact one-shot isolation and narration; physical audio still requires device test.');

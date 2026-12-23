@@ -17,8 +17,8 @@ android {
         applicationId "com.min4batanghari.portal.dev"
         minSdk 24
         targetSdk 34
-        versionCode 14988
-        versionName "14.9.88-DEV"
+        versionCode 14989
+        versionName "14.9.89-DEV"
     }
 
     signingConfigs {

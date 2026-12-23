@@ -1763,6 +1763,56 @@
         return suffix;
       }
 
+
+      function bellSimulationAvailable_() {
+        return !!(window.AndroidBell && typeof window.AndroidBell.scheduleSimulation === "function"
+          && typeof window.AndroidBell.simulationStatus === "function");
+      }
+      function bellSimulationClock_(stamp) {
+        if (!stamp) return "-";
+        return new Date(stamp).toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) + " WIB";
+      }
+      function refreshBellSimulationStatus_() {
+        var el = document.getElementById("bellSimulationStatus");
+        if (!el || !bellSimulationAvailable_()) return;
+        try {
+          var info = JSON.parse(window.AndroidBell.simulationStatus());
+          var line = "Belum ada simulasi pada HP ini.";
+          if (info.status === "PENDING") {
+            var sec = Math.ceil(Math.max(0, Number(info.remainingMs) || 0) / 1000);
+            line = "Terjadwal: " + bellSimulationClock_(info.dueWall) + (sec > 0 ? " · " + sec + " detik lagi. Silakan kunci layar." : " · Menunggu alarm diterima Android.");
+          } else if (info.status === "RECEIVED" || info.status === "AUDIO_FAILED") {
+            var lag = Math.round(Number(info.delayMs) / 1000);
+            line = "Target: " + bellSimulationClock_(info.dueWall) + " · Diterima: " + bellSimulationClock_(info.receivedWall);
+            if (Number.isFinite(lag)) line += " · Selisih: " + lag + " detik";
+            if (typeof info.screenOff === "boolean") line += " · Layar: " + (info.screenOff ? "mati" : "menyala");
+            line += info.status === "AUDIO_FAILED" ? " · Layanan audio gagal dimulai." : " · Alarm diterima; pastikan nada dan narasi terdengar.";
+          } else if (info.status === "CANCELED") line = "Simulasi dibatalkan.";
+          else if (info.status === "EXPIRED") line = "Simulasi kedaluwarsa/tidak diterima. Silakan tes ulang.";
+          else if (info.status === "FAILED") line = "Simulasi gagal dijadwalkan.";
+          el.textContent = line;
+          var perm = document.getElementById("bellSimulationPermission");
+          if (perm) perm.hidden = info.exactAllowed !== false;
+          var cancel = document.getElementById("bellSimulationCancel");
+          if (cancel) cancel.disabled = info.status !== "PENDING";
+        } catch (e) { el.textContent = "Status simulasi tidak dapat dibaca."; }
+      }
+      function handleBellSimulation_(minutes) {
+        if (!bellSimulationAvailable_()) { showToast("Simulasi layar mati tersedia pada APK Android terbaru.", "warn"); return; }
+        try {
+          var raw = minutes === 0 ? window.AndroidBell.cancelSimulation() : window.AndroidBell.scheduleSimulation(minutes);
+          var result = JSON.parse(raw);
+          showToast(result.message || "Periksa status simulasi.", result.ok ? "success" : "warn");
+        } catch (e) { showToast("Simulasi tidak dapat dijadwalkan.", "error"); }
+        refreshBellSimulationStatus_();
+      }
+      // Read only the native local status while the bell modal is visible.
+      setInterval(function() {
+        var bd = document.getElementById("subModalBackdrop");
+        if (!document.hidden && bd && !bd.classList.contains("hidden")) refreshBellSimulationStatus_();
+      }, 1000);
+      document.addEventListener("visibilitychange", function(){ if (!document.hidden) refreshBellSimulationStatus_(); });
+
       function openPengingatWaktuSubModal() {
         var todayIso = getTodayISO();
         var dayName = getDayNameIndo(todayIso);
@@ -1823,6 +1873,21 @@
             '<p class="text-xs font-black text-slate-800 uppercase">Daftar Waktu Penting (' + esc(dayName) + ')</p>' +
             '<p class="text-[11px] text-slate-600">Pergantian JP mengikuti jadwal induk yang tersimpan. Satu bel untuk seluruh rombel; saat libur bel otomatis tidak berbunyi.</p>' +
             '<button type="button" data-action="tes-bunyi-pergantian-jam" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-white text-xs font-extrabold">▶ Tes Bel Pergantian Jam</button>' +
+            (bellSimulationAvailable_() ?
+              '<div class="p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-2">' +
+                '<p class="text-xs font-black text-sky-950">Simulasi bel saat layar mati</p>' +
+                '<p class="text-[11px] text-slate-700">Khusus HP ini. Tidak mengubah Kaldik, jadwal induk, atau mengirim ke HP lain. Pilih jeda, lalu kunci layar. Tes memutar nada dan narasi meskipun KBM libur.</p>' +
+                '<div class="flex flex-wrap gap-2">' +
+                  '<button type="button" data-action="simulasi-bel-1" class="px-3 py-2 rounded-xl bg-sky-800 text-white text-xs font-extrabold">1 menit</button>' +
+                  '<button type="button" data-action="simulasi-bel-3" class="px-3 py-2 rounded-xl bg-sky-800 text-white text-xs font-extrabold">3 menit</button>' +
+                  '<button type="button" data-action="simulasi-bel-5" class="px-3 py-2 rounded-xl bg-sky-800 text-white text-xs font-extrabold">5 menit</button>' +
+                  '<button type="button" id="bellSimulationCancel" data-action="simulasi-bel-batal" class="px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-extrabold disabled:opacity-50" disabled>Batalkan</button>' +
+                '</div>' +
+                '<button type="button" id="bellSimulationPermission" data-action="simulasi-bel-izin" class="px-3 py-2 rounded-xl bg-amber-100 text-amber-950 text-xs font-extrabold" hidden>Buka izin Alarm &amp; pengingat</button>' +
+                '<p id="bellSimulationStatus" role="status" class="text-[11px] font-semibold text-sky-950">Memeriksa status simulasi…</p>' +
+                '<p class="text-[10px] text-slate-600">Hanya satu simulasi aktif; memilih jeda baru menggantikan tes sebelumnya.</p>' +
+              '</div>' :
+              '<p class="text-[11px] text-slate-600">Simulasi layar mati tersedia di APK Android terbaru.</p>') +
             (!isKaldikKbmActiveForDate(todayIso) ? '<p class="text-[11px] font-semibold text-amber-800">Kaldik: KBM tidak aktif hari ini; daftar ini hanya acuan jadwal.</p>' : '') +
             (tl.events && tl.events.length
               ? tl.events.map(function (ev, idx) {
@@ -1845,6 +1910,7 @@
             : '');
 
         openSubModal("Bel Madrasah & Pergantian Jam Pelajaran", "Acuan Jam KBM MIN 4 Batang Hari • " + dayName, html);
+        refreshBellSimulationStatus_();
       }
 
       function esc(str) {
@@ -20614,6 +20680,16 @@ function openF4Preview(reportType) {
             checkDailyBellReminders("MULAI_KBM_JUMAT");
           } else if (act === "tes-bunyi-pergantian-jam") {
             checkDailyBellReminders("PERGANTIAN_JAM_TEST");
+          } else if (act === "simulasi-bel-1") {
+            handleBellSimulation_(1);
+          } else if (act === "simulasi-bel-3") {
+            handleBellSimulation_(3);
+          } else if (act === "simulasi-bel-5") {
+            handleBellSimulation_(5);
+          } else if (act === "simulasi-bel-batal") {
+            handleBellSimulation_(0);
+          } else if (act === "simulasi-bel-izin") {
+            if (window.AndroidBell && typeof window.AndroidBell.openSimulationAlarmPermission === "function") window.AndroidBell.openSimulationAlarmPermission();
           } else if (act === "tes-bunyi-isoma-selesai") {
             checkDailyBellReminders("SELESAI_ISOMA");
           } else if (act === "toggle-pengingat-aktif") {

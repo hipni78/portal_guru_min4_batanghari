@@ -30,6 +30,8 @@ public class BellAlarmReceiver extends BroadcastReceiver {
     private static final String CHANNEL_ID = "min4_school_bells_v4";
 
     @Override public void onReceive(Context context, Intent intent) {
+        final boolean simulation = BellSimulation.isSimulation(intent);
+        if (simulation && !BellSimulation.consume(context, intent)) return;
         final String title = valueOr(intent == null ? null : intent.getStringExtra("title"),
             "Pengingat MIN 4 Batang Hari");
         final String message = valueOr(intent == null ? null : intent.getStringExtra("message"),
@@ -50,6 +52,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
             else context.startService(audio);
         } catch (RuntimeException ex) {
             android.util.Log.e("MIN4Bell", "Tidak dapat memulai layanan audio", ex);
+            if (simulation) BellSimulation.audioFailed(context);
         }
         // Isi ulang jendela alarm setelah bel jadwal (bukan pengujian manual).
         if (id.startsWith("school-")) NativeBellScheduler.restore(context);
@@ -164,6 +167,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
     }
 
     static String buildFullNarration(String id, String title, String message) {
+        if ("PERGANTIAN_JAM_SIMULASI".equals(id)) return "Assalamualaikum warahmatullahi wabarakatuh. Ini hanya simulasi bel pergantian jam pelajaran pada HP ini. Bukan pengumuman kegiatan madrasah. Waalaikumsalam warahmatullahi wabarakatuh.";
         if (id != null && id.startsWith("SPECIAL_")) return valueOr(message, "Pengumuman khusus MIN 4 Batang Hari.");
         String key = reminderKey(id);
         String script;
