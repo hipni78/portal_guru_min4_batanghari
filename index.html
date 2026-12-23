@@ -1096,7 +1096,42 @@
         return fallbackVal;
       }
 
+      // A single school-wide bell per adjacent, occupied JP boundary.
+      // Use the full synced jadwalList, not the selected teacher's timetable.
+      // Existing masuk/istirahat/ISOMA/pulang events take precedence.
       function getDailyBellTimeline(dayName) {
+        var tl = getDailyBellBaseTimeline_(dayName);
+        if (!tl.isKbm || !Array.isArray(tl.events)) return tl;
+        var list = state && Array.isArray(state.jadwalList) ? state.jadwalList : [];
+        var max = getMaxJamForDay(tl.dayName);
+        var occupied = Object.create(null);
+        list.forEach(function(row) {
+          if (!row || row.hari !== tl.dayName) return;
+          var start = Number(row.jamKeMulai), count = Number(row.jtm);
+          if (!Number.isInteger(start) || !Number.isInteger(count) || start < 1 || count < 1 || start + count - 1 > max) return;
+          for (var slot = start; slot < start + count; slot++) occupied[slot] = true;
+        });
+        var usedTimes = Object.create(null);
+        tl.events.forEach(function(ev){ usedTimes[ev.timeStr] = true; });
+        for (var jp = 2; jp <= max; jp++) {
+          if (!occupied[jp-1] || !occupied[jp]) continue;
+          var prevEnd = computeJamStrByDay(tl.dayName, jp-1, 1).split(" - ")[1];
+          var time = computeJamStrByDay(tl.dayName, jp, 1).split(" - ")[0];
+          if (time !== prevEnd || !/^\d{2}:\d{2}$/.test(time) || usedTimes[time]) continue;
+          usedTimes[time] = true;
+          tl.events.push({
+            id: "PERGANTIAN_JAM_" + jp,
+            timeStr: time,
+            title: "Pergantian Jam Pelajaran",
+            desc: "Pukul " + time + " WIB — memasuki jam pelajaran ke-" + jp + ".",
+            narration: "Perhatian, perhatian. Waktu pergantian jam pelajaran. Bapak dan Ibu guru serta peserta didik dimohon melanjutkan pembelajaran sesuai jadwal."
+          });
+        }
+        tl.events.sort(function(a,b){ return a.timeStr.localeCompare(b.timeStr); });
+        return tl;
+      }
+
+      function getDailyBellBaseTimeline_(dayName) {
         var dName = dayName || getDayNameIndo(getTodayISO());
         if (HARI_LIST.indexOf(dName) === -1) {
           return {
@@ -1260,9 +1295,9 @@
         };
       }
 
-            function buildChimeWavDataUri() {
+            function buildChimeWavDataUri(isTransition) {
         var sampleRate = 22050;
-        var durationSec = 0.75;
+        var durationSec = isTransition ? 0.65 : 0.75;
         var numSamples = Math.floor(sampleRate * durationSec);
         var dataSize = numSamples * 2;
         var buf = new ArrayBuffer(44 + dataSize);
@@ -1287,7 +1322,10 @@
         writeStr(36, "data");
         view.setUint32(40, dataSize, true);
 
-        var tones = [
+        var tones = isTransition ? [
+          { start: 0.00, end: 0.24, freq: 880 },
+          { start: 0.38, end: 0.62, freq: 880 }
+        ] : [
           { start: 0.00, end: 0.22, freq: 659.25 },
           { start: 0.24, end: 0.46, freq: 783.99 },
           { start: 0.48, end: 0.74, freq: 1046.50 }
@@ -1318,20 +1356,28 @@
       }
 
       var CHIME_WAV_DATA_URI = null;
-      function getChimeWavDataUri() {
+      var TRANSITION_WAV_DATA_URI = null;
+      function getChimeWavDataUri(isTransition) {
+        if (isTransition) {
+          if (!TRANSITION_WAV_DATA_URI) {
+            try { TRANSITION_WAV_DATA_URI = buildChimeWavDataUri(true); } catch (err) { TRANSITION_WAV_DATA_URI = ''; }
+          }
+          return TRANSITION_WAV_DATA_URI;
+        }
         if (!CHIME_WAV_DATA_URI) {
           try { CHIME_WAV_DATA_URI = buildChimeWavDataUri(); } catch (eW) { CHIME_WAV_DATA_URI = ''; }
         }
         return CHIME_WAV_DATA_URI;
       }
 
-      function playReminderChimeAndVoice(spokenText) {
+      function playReminderChimeAndVoice(spokenText, eventId) {
+        var isTransition = /^PERGANTIAN_JAM/.test(String(eventId || ""));
         if (!state || !state.pengingatWaktu) return;
         var playedAudio = false;
 
         if (state.pengingatWaktu.soundEnabled !== false) {
           try {
-            var audioEl = new Audio(getChimeWavDataUri());
+            var audioEl = new Audio(getChimeWavDataUri(isTransition));
             audioEl.volume = 0.9;
             var pAud = audioEl.play();
             if (pAud && typeof pAud.then === "function") {
@@ -1343,7 +1389,7 @@
 
           try {
             var AC = window.AudioContext || window.webkitAudioContext;
-            if (AC) {
+            if (AC && !isTransition) {
               if (!window.__min4BellCtx || window.__min4BellCtx.state === "closed") {
                 window.__min4BellCtx = new AC();
               }
@@ -1392,9 +1438,9 @@
             };
             var existingVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
             if (!existingVoices || !existingVoices.length) {
-              setTimeout(speakNow, 180);
+              setTimeout(speakNow, isTransition && state.pengingatWaktu.soundEnabled !== false ? 700 : 180);
             } else {
-              setTimeout(speakNow, playedAudio ? 450 : 80);
+              setTimeout(speakNow, isTransition && state.pengingatWaktu.soundEnabled !== false ? 700 : (playedAudio ? 450 : 80));
             }
           } catch (eSpk) {}
         }
@@ -1418,6 +1464,15 @@
                 : (timeline.isKbm ? timeline : getDailyBellTimeline("Senin")));
           var selectedEv = typeof forceTestEvent === "string" && testTl.events
             ? testTl.events.find(function(ev){return ev.id === forceTestEvent;}) : null;
+          // Tes lokal tetap tersedia walaupun hari ini libur/tidak ada slot aktif.
+          var transitionTest = forceTestEvent === "PERGANTIAN_JAM_TEST";
+          if (transitionTest) selectedEv = {
+            id: "PERGANTIAN_JAM_TEST",
+            title: "Tes Pergantian Jam Pelajaran",
+            timeStr: getNowHHMM(),
+            desc: "Ini adalah tes bel pergantian jam pelajaran.",
+            narration: "Perhatian, perhatian. Ini adalah tes bel pergantian jam pelajaran."
+          };
           var sampleEv = selectedEv || (testTl.events && testTl.events[0]) || {
             title: "Waktu Masuk Pelajaran",
             timeStr: (state.jamConfig && state.jamConfig.jamMulai) || "07:30",
@@ -1434,7 +1489,7 @@
             if (window.AndroidBell && typeof window.AndroidBell.testNow === "function") {
               window.AndroidBell.testNow();
             } else {
-              playReminderChimeAndVoice(sampleEv.narration || (sampleEv.title + " pukul " + sampleEv.timeStr + " WIB."));
+              playReminderChimeAndVoice(sampleEv.narration || (sampleEv.title + " pukul " + sampleEv.timeStr + " WIB."), sampleEv.id);
             }
           }
           return;
@@ -1458,7 +1513,7 @@
               state.pengingatWaktu.lastTriggeredKey = trigKey;
               saveState();
               showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
-              playReminderChimeAndVoice(ev.narration || (ev.title + " pukul " + ev.timeStr + " WIB."));
+              playReminderChimeAndVoice(ev.narration || (ev.title + " pukul " + ev.timeStr + " WIB."), ev.id);
             }
           }
         }
@@ -1479,9 +1534,11 @@
           }
           var now = new Date(Date.now() + 7 * 3600000), items = [];
           var hari = ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+          var timelines = Object.create(null);
           for (var offset = 0; offset < 180; offset++) {
             var d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset));
-            var timeline = getDailyBellTimeline(hari[d.getUTCDay()]);
+            var day = hari[d.getUTCDay()];
+            var timeline = timelines[day] || (timelines[day] = getDailyBellTimeline(day));
             if (!timeline || !timeline.isKbm || !Array.isArray(timeline.events)) continue;
             var iso = d.toISOString().slice(0,10);
             if (!isKaldikKbmActiveForDate(iso)) continue;
@@ -1764,6 +1821,9 @@
           '</div>' +
           '<div class="space-y-2">' +
             '<p class="text-xs font-black text-slate-800 uppercase">Daftar Waktu Penting (' + esc(dayName) + ')</p>' +
+            '<p class="text-[11px] text-slate-600">Pergantian JP mengikuti jadwal induk yang tersimpan. Satu bel untuk seluruh rombel; saat libur bel otomatis tidak berbunyi.</p>' +
+            '<button type="button" data-action="tes-bunyi-pergantian-jam" class="px-3 py-1.5 rounded-lg bg-emerald-900 text-white text-xs font-extrabold">▶ Tes Bel Pergantian Jam</button>' +
+            (!isKaldikKbmActiveForDate(todayIso) ? '<p class="text-[11px] font-semibold text-amber-800">Kaldik: KBM tidak aktif hari ini; daftar ini hanya acuan jadwal.</p>' : '') +
             (tl.events && tl.events.length
               ? tl.events.map(function (ev, idx) {
                   return '<div class="p-3 rounded-2xl bg-white border border-slate-200 flex items-center justify-between gap-3">' +
@@ -1784,7 +1844,7 @@
               '</div>')
             : '');
 
-        openSubModal("Pengingat Waktu Masuk, Istirahat & Pulang", "Acuan Jam KBM MIN 4 Batang Hari • " + dayName, html);
+        openSubModal("Bel Madrasah & Pergantian Jam Pelajaran", "Acuan Jam KBM MIN 4 Batang Hari • " + dayName, html);
       }
 
       function esc(str) {
@@ -12515,6 +12575,7 @@ function buildFormattedWaAnnouncementText(pgmObj) {
           state.jadwalUpdatedAt = cloudTs || Date.now();
           if (cloud.jadwalRevision) state.jadwalRevision = cloud.jadwalRevision;
           saveState();
+          syncNativeBellSchedule();
           renderDashboard();
           refreshMainMenuCardsByRole();
           if (uiState.activeModal) renderModalContent(uiState.activeModal);
@@ -20551,6 +20612,8 @@ function openF4Preview(reportType) {
             checkDailyBellReminders("YASINAN_BERSAMA");
           } else if (act === "tes-bunyi-kbm-jumat") {
             checkDailyBellReminders("MULAI_KBM_JUMAT");
+          } else if (act === "tes-bunyi-pergantian-jam") {
+            checkDailyBellReminders("PERGANTIAN_JAM_TEST");
           } else if (act === "tes-bunyi-isoma-selesai") {
             checkDailyBellReminders("SELESAI_ISOMA");
           } else if (act === "toggle-pengingat-aktif") {

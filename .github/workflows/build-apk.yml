@@ -97,6 +97,7 @@ jobs:
         run: |
           python3 -c 'import json; x=json.load(open("app/google-services.json")); assert x["project_info"]["project_id"]=="portal-guru-min4-dev"; assert any(c["client_info"]["android_client_info"]["package_name"]=="com.min4batanghari.portal.dev" for c in x["client"])'
           node ../tools/test_special_bell_dev.cjs
+          node ../tools/test_school_bell_dev.cjs
 
       - name: Build signed DEV APK
         env:

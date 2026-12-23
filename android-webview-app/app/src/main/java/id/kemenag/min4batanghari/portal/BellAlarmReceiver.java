@@ -108,7 +108,7 @@ public class BellAlarmReceiver extends BroadcastReceiver {
         if (id.contains("YASIN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,380},{ToneGenerator.TONE_PROP_ACK,420},{ToneGenerator.TONE_PROP_BEEP2,620}};
         if (id.contains("UPACARA")) return new int[][]{{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_PROMPT,650}};
         if (id.contains("KEGIATAN_KEAGAMAAN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,400},{ToneGenerator.TONE_PROP_ACK,400},{ToneGenerator.TONE_PROP_PROMPT,620}};
-        if (id.contains("PERGANTIAN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_ACK,240},{ToneGenerator.TONE_PROP_BEEP2,240}};
+        if (id.contains("PERGANTIAN")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP2,240},{ToneGenerator.TONE_PROP_BEEP2,240}};
         if (id.contains("SELESAI_ISOMA")) return new int[][]{{ToneGenerator.TONE_PROP_PROMPT,260},{ToneGenerator.TONE_PROP_ACK,260},{ToneGenerator.TONE_PROP_BEEP2,480}};
         if (id.contains("ISTIRAHAT_2") || id.contains("ISOMA")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP,320},{ToneGenerator.TONE_PROP_ACK,320},{ToneGenerator.TONE_PROP_PROMPT,560}};
         if (id.contains("SELESAI_ISTIRAHAT")) return new int[][]{{ToneGenerator.TONE_PROP_BEEP2,250},{ToneGenerator.TONE_PROP_ACK,250},{ToneGenerator.TONE_PROP_PROMPT,480}};
