@@ -2149,11 +2149,15 @@ function bkAccess_(account) {
       (account.ptkId === "KM-01" && account.role === "kepala")) return "read";
   return "";
 }
+function bkSemesterActive_(st) {
+  var s=(st||{}).settings||{};
+  return String(s.tahunPelajaran||'').replace(/\s/g,'').replace('-','/')==='2026/2027' && String(s.semester||'').trim().toLowerCase()==='genap';
+}
 function bkAssignment_(st) {
   var s=(st||{}).settings||{}, pt=(st.guruList||[]).find(function(x){return x&&x.id==="GR-10";});
   var year=String(s.tahunPelajaran||"").replace(/\s/g,"").replace("-","/");
   var from=String(s.kaldikGenapMulai||""),to=String(s.kaldikGenapSelesai||"");
-  var valid=year==="2026/2027"&&/^2027-\d{2}-\d{2}$/.test(from)&&/^2027-\d{2}-\d{2}$/.test(to)&&from<=to&&!!pt&&pt.waliKelas==="2C"&&
+  var valid=bkSemesterActive_(st)&&/^2027-\d{2}-\d{2}$/.test(from)&&/^2027-\d{2}-\d{2}$/.test(to)&&from<=to&&!!pt&&pt.waliKelas==="2C"&&
     (Array.isArray(pt.tugasTambahan)?pt.tugasTambahan:[]).some(function(x){return /bimbingan dan konseling.*senin/i.test(String(x));});
   var clash=(st.jadwalList||[]).some(function(j){return j&&j.pengampuId==="GR-10"&&j.hari==="Senin";});
   return {valid:valid&&!clash,from:from,to:to,clash:clash};
@@ -2177,7 +2181,9 @@ function handleBkJournal_(op,p) {
   var session=requirePortalSession_(p.token), access=bkAccess_(session&&session.account);
   if(!access)return {ok:false,error:"Akses BK ditolak. Gunakan akun yang berwenang."};
   if(op!=="ambilJurnalBK"&&op!=="simpanJurnalBK")return {ok:false,error:"Operasi BK tidak dikenal."};
-  var st=readFullPortalState_()||{}, assignment=bkAssignment_(st);
+  var st=readFullPortalState_()||{};
+  if(!bkSemesterActive_(st))return {ok:false,error:"Layanan BK hanya tersedia pada Semester Genap TP 2026/2027."};
+  var assignment=bkAssignment_(st);
   var today=Utilities.formatDate(new Date(),"Asia/Jakarta","yyyy-MM-dd");
   var props=PropertiesService.getScriptProperties();
   if(op==="simpanJurnalBK") {
@@ -2198,6 +2204,7 @@ function handleBkJournal_(op,p) {
     try{return JSON.parse(all[k]);}catch(ignore){return null;}
   }).filter(function(r){return r&&BK_TYPES_.indexOf(r.type)!==-1&&/^2027-\d{2}-\d{2}$/.test(r.date)&&
     bkInt_(r.sessions,1,50)!==null&&bkInt_(r.minutes,1,480)!==null&&bkInt_(r.followup,0,r.sessions)!==null;})
+    .map(function(r){return {date:r.date,type:r.type,sessions:Number(r.sessions),minutes:Number(r.minutes),followup:Number(r.followup)};})
     .sort(function(a,b){return a.date.localeCompare(b.date)||a.type.localeCompare(b.type);});
   // Only counters and fixed categories; no student identifiers, class, or case notes.
   var totals={sessions:0,minutes:0,followup:0};rows.forEach(function(r){totals.sessions+=r.sessions;totals.minutes+=r.minutes;totals.followup+=r.followup;});

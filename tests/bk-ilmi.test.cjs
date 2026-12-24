@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const st={settings:{tahunPelajaran:'2026/2027',kaldikGenapMulai:'2027-01-04',kaldikGenapSelesai:'2027-06-19',kaldikSatGenapMulai:'2027-05-24',kaldikSatGenapSelesai:'2027-06-05',kaldikLiburMulai:'2027-03-08',kaldikLiburSelesai:'2027-03-12'},guruList:[{id:'GR-10',waliKelas:'2C',tugasTambahan:['Layanan Bimbingan dan Konseling (Senin)']}],jadwalList:[{pengampuId:'GR-10',hari:'Selasa'}]};
+const st={settings:{tahunPelajaran:'2026/2027',semester:'Genap',kaldikGenapMulai:'2027-01-04',kaldikGenapSelesai:'2027-06-19',kaldikSatGenapMulai:'2027-05-24',kaldikSatGenapSelesai:'2027-06-05',kaldikLiburMulai:'2027-03-08',kaldikLiburSelesai:'2027-03-12'},guruList:[{id:'GR-10',waliKelas:'2C',tugasTambahan:['Layanan Bimbingan dan Konseling (Senin)']}],jadwalList:[{pengampuId:'GR-10',hari:'Selasa'}]};
 const initial=JSON.stringify(st);
 const accounts={ilmi:{ptkId:'GR-10',role:'guru'},waka:{ptkId:'GR-08',role:'wakakur'},kepala:{ptkId:'KM-01',role:'kepala'},other:{ptkId:'GR-11',role:'guru'},fake:{ptkId:'GR-10',role:'wakakur'},must:{ptkId:'GR-10',role:'guru',mustChange:true}};
 const data={}; let today='2027-06-19';
@@ -8,6 +8,8 @@ vm.createContext(sandbox);vm.runInContext(fs.readFileSync(require('node:path').j
 const call=(op,token,p={})=>sandbox.handleBkJournal_(op,{...p,token});
 const save={date:'2027-01-04',type:'Bimbingan pribadi',sessions:3,minutes:40,followup:1};
 assert.equal(call('ambilJurnalBK','ilmi').ok,true);
+st.settings.semester='Ganjil';assert.equal(call('ambilJurnalBK','ilmi').ok,false);st.settings.semester='Genap';
+st.settings.tahunPelajaran='2027/2028';assert.equal(call('ambilJurnalBK','ilmi').ok,false);st.settings.tahunPelajaran='2026/2027';
 for(const token of ['other','fake','must','bad'])assert.equal(call('ambilJurnalBK',token).ok,false);
 for(const token of ['waka','kepala','other'])assert.equal(call('simpanJurnalBK',token,save).ok,false);
 assert.equal(call('simpanJurnalBK','ilmi',save).ok,true);

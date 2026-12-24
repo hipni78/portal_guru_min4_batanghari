@@ -14713,7 +14713,12 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       }
 
       // BK is a special non-teaching duty, never a lesson or automatic JTM.
+      function bkSemesterActive_(){
+        var s=state.settings||{};
+        return String(s.tahunPelajaran||'').replace(/\s/g,'').replace('-','/')==='2026/2027' && String(s.semester||'').trim().toLowerCase()==='genap';
+      }
       function bkAccountAccess_(){
+        if(!bkSemesterActive_())return '';
         var a=window.__portalAuthAccount;if(!a||a.mustChangePassword||String(a.ptkId)!==String(state.activePtkId))return "";
         if(a.ptkId==="GR-10"&&a.role==="guru")return "write";
         if(a.ptkId==="GR-08"&&a.role==="wakakur"||a.ptkId==="KM-01"&&a.role==="kepala")return "read";
@@ -14721,7 +14726,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       }
       function bkPlan_(){
         var st=state.settings||{},pt=(state.guruList||[]).find(function(x){return x&&x.id==="GR-10";});
-        return String(st.tahunPelajaran||"").replace(/\s/g,"").replace("-","/")==="2026/2027"&&pt&&pt.waliKelas==="2C"&&
+        return bkSemesterActive_()&&pt&&pt.waliKelas==="2C"&&
           (pt.tugasTambahan||[]).some(function(x){return /bimbingan dan konseling.*senin/i.test(String(x));})&&
           !(state.jadwalList||[]).some(function(j){return j&&j.pengampuId==="GR-10"&&j.hari==="Senin";});
       }
