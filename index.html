@@ -80,6 +80,20 @@
     #f4PreviewModal[data-admin-f4="true"] #btnToggleFilterBar,
     #f4PreviewModal[data-admin-f4="true"] [data-action="download-f4-html"] {display:none!important;}
     #f4PreviewModal[data-admin-f4="true"] #f4PrintZone {padding:15mm!important;}
+    /* Jadwal Keseluruhan: tampilkan halaman PDF final, bukan tabel HTML yang dipaginasi ulang. */
+    #f4PreviewModal[data-admin-pdf-preview="true"] #f4ScrollViewport {
+      display:block; padding:0!important; overflow:hidden; min-height:0;
+    }
+    #f4PreviewModal[data-admin-pdf-preview="true"] #f4PrintZone {
+      width:100%!important; height:100%!important; min-height:0!important; padding:0!important;
+      margin:0!important; transform:none!important; box-shadow:none; overflow:hidden; background:#fff;
+    }
+    #f4PreviewModal[data-admin-pdf-preview="true"] #f4PrintZone iframe {
+      display:block; width:100%; height:100%; border:0;
+    }
+    #f4PreviewModal[data-admin-pdf-preview="true"] [data-action^="zoom-f4-"],
+    #f4PreviewModal[data-admin-pdf-preview="true"] #f4ZoomLabel,
+    #f4PreviewModal[data-admin-pdf-preview="true"] #f4ZoomLabelMobile {display:none!important;}
     @media print {#f4PreviewModal[data-admin-f4="true"] #f4PrintZone {padding:0!important;} }
     .f4-sheet * { font-family: 'Times New Roman', Times, serif !important; }
     /* ADAPTIVE RESPONSIVE ENGINE: HP (<768px), TABLET (768-1023px), LAPTOP/DESKTOP (>=1024px) */
@@ -24199,7 +24213,7 @@ function openF4Preview(reportType) {
             if(!chunks.length)throw Error("Logo tidak lengkap.");
             logoId=stream("/Type /XObject /Subtype /Image /Width "+lw+" /Height "+lh+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 3 /BitsPerComponent 8 /Columns "+lw+" >>",join(chunks));
           }
-          var y=M, widths=p.widths.map(function(v){return CW*v/100;});
+          var y=M, matrix=p.key==="jadwalKeseluruhan",widths=p.widths.map(function(v){return CW*v/100;});
           function newPage(){current={commands:[],images:{}};pages.push(current);y=M;}
           function block(v,size,strong,x,w,align,leading){var l=splitText(v,size,strong,w);l.forEach(function(t){txt(t,x,y,size,strong,align,w);y+=leading||size+3;});}
           newPage();
@@ -24210,18 +24224,18 @@ function openF4Preview(reportType) {
             block(v,size,i<3,M+side,CW-2*side,"center",size+2);
           });
           y=Math.max(y,kopStart+70)+5;line(M,y,M+CW,y,1.3);y+=9;
-          block(p.title,13.5,true,M,CW,"center",16);y+=6;
+          block(p.title,13.5,true,M,CW,"center",16);y+=matrix?4:6;
           p.meta.forEach(function(m){
             var labelWidth=p.admin?112:93,offset=labelWidth+16;
             var values=splitText(m[1],10.5,false,CW-offset-5);
             txt(m[0],M,y,10.5,false,"left",labelWidth);txt(":",M+labelWidth,y,10.5,false,"center",12);
-            values.forEach(function(v){txt(v,M+offset,y,10.5,false,"left",CW-offset);y+=13;});
+            values.forEach(function(v){txt(v,M+offset,y,10.5,false,"left",CW-offset);y+=matrix?12:13;});
           });
-          y+=8;
-          var fs=p.compact?7.5:10,lhText=p.rows.some(function(r){return r.some(function(v){return !isVector(clean(v));});})?fs*1.5:fs*1.23,pad=p.compact?2:4;
+          y+=matrix?5:8;
+          var fs=p.compact?7.5:10,lhText=p.rows.some(function(r){return r.some(function(v){return !isVector(clean(v));});})?fs*1.5:fs*(matrix?1.13:1.23),pad=p.compact?(matrix?1.2:2):4,minRowHeight=matrix?14:19;
           function rowLines(row,strong,mark){return row.map(function(v,i){return splitText(v,fs,strong||!!(mark&&i===mark.dayColumn),widths[i]-pad*2);});}
           function tableChunk(lines,from,count,strong,mark){
-            var hh=Math.max(19,count*lhText+pad*2),x=M;
+            var hh=Math.max(minRowHeight,count*lhText+pad*2),x=M;
             lines.forEach(function(vals,i){
               var fill=scheduleCellFill(mark,i);
                var tint=fill?fill.match(/../g).map(function(v){return f(parseInt(v,16)/255);}).join(" "):false;
@@ -24234,28 +24248,40 @@ function openF4Preview(reportType) {
           }
           function tableHeader(){var h=rowLines(p.headers,true),n=Math.max.apply(null,h.map(function(l){return l.length;}));tableChunk(h,0,n,true);}
           function continuation(){
-            newPage();block(p.title+" — LANJUTAN",11,true,M,CW,"center",14);y+=7;tableHeader();
+            newPage();block(p.title+" — LANJUTAN",11,true,M,CW,"center",14);y+=matrix?5:7;tableHeader();
           }
           tableHeader();
           if(!p.rows.length){rect(M,y,CW,26,false);txt("Belum ada data sesuai akun atau filter.",M,y+7,10,false,"center",CW);y+=26;}
           p.rows.forEach(function(row,index){
-            var mark=scheduleRowMark(p,index),lines=rowLines(row,false,mark),total=Math.max.apply(null,lines.map(function(l){return l.length;})),from=0,full=Math.max(19,total*lhText+pad*2);
+            var mark=scheduleRowMark(p,index),lines=rowLines(row,false,mark),total=Math.max.apply(null,lines.map(function(l){return l.length;})),from=0,full=Math.max(minRowHeight,total*lhText+pad*2);
             if(y+full>limit&&full<limit-M-70)continuation();
             while(from<total){
               var cap=Math.floor((limit-y-pad*2)/lhText);
-              if(cap<1||limit-y<19){continuation();continue;}
+              if(cap<1||limit-y<minRowHeight){continuation();continue;}
               var count=Math.min(total-from,cap);tableChunk(lines,from,count,false,mark);from+=count;
               if(from<total)continuation();
             }
           });
+          var summaries=splitText(p.summary,10,true,CW),sigH=matrix?Math.max(102,80+12*Math.max(splitText(p.kepala,10.5,true,CW/2-10).length,splitText(p.guru,10.5,true,CW/2-10).length)):102;
           if(p.legend&&p.legend.length){
-            var groups=teacherLegendGroups(p),groupW=CW/groups,codeW=32,legendSize=9;
-            function legendHead(){y+=8;block("KETERANGAN KODE & WARNA GURU",10,true,M,CW,"left",14);y+=3;}
-            if(y+44>limit)newPage();legendHead();
+            var groups=matrix&&p.headers.length>=12?4:teacherLegendGroups(p),groupW=CW/groups,codeW=32,legendSize=9;
+            var legendHeadH=matrix?21:25;
+            function legendHead(){y+=matrix?5:8;block("KETERANGAN KODE & WARNA GURU",10,true,M,CW,"left",14);y+=matrix?2:3;}
+            var legendRows=[];
             for(var i=0;i<p.legend.length;i+=groups){
-              var entries=p.legend.slice(i,i+groups),labels=entries.map(function(e){return splitText(e.name,legendSize,false,groupW-codeW-12);});
-              var hh=Math.max(20,Math.max.apply(null,labels.map(function(a){return a.length;}))*12+6);
-              if(y+hh>limit){newPage();legendHead();}
+              var es=p.legend.slice(i,i+groups),ls=es.map(function(e){return splitText(e.name,legendSize,false,groupW-codeW-12);});
+              legendRows.push({entries:es,labels:ls,height:Math.max(matrix?18:20,Math.max.apply(null,ls.map(function(a){return a.length;}))*12+6)});
+            }
+            // Usahakan legenda, ringkasan dan tanda tangan berada pada halaman yang sama.
+            var tailH=12+summaries.length*13+sigH;
+            var legendH=legendHeadH+legendRows.reduce(function(n,r){return n+r.height;},0);
+            if(matrix&&legendH+tailH<=limit-M&&y+legendH+tailH>limit)newPage();
+            else if(y+44>limit)newPage();
+            legendHead();
+            for(var i=0;i<legendRows.length;i++){
+              var entries=legendRows[i].entries,labels=legendRows[i].labels,hh=legendRows[i].height;
+              var reserve=matrix&&i===legendRows.length-1&&legendHeadH+hh+tailH<=limit-M?tailH:0;
+              if(y+hh+reserve>limit){newPage();legendHead();}
               entries.forEach(function(e,j){
                 var x=M+j*groupW,tint=e.bg.match(/../g).map(function(v){return f(parseInt(v,16)/255);}).join(" ");
                 rect(x,y,codeW,hh,tint);txt(e.code,x,y+(hh-legendSize)/2-1,legendSize,true,"center",codeW);
@@ -24264,7 +24290,6 @@ function openF4Preview(reportType) {
               y+=hh;
             }
           }
-          var summaries=splitText(p.summary,10,true,CW), sigH=102;
           if(y+12+summaries.length*13+sigH>limit){newPage();block(p.title+" — REKAP",11,true,M,CW,"center",14);}
           y+=8;
           summaries.forEach(function(v){if(y+14>limit){newPage();}txt(v,M,y,10,true,"left",CW);y+=13;});
@@ -24499,7 +24524,15 @@ function openF4Preview(reportType) {
           if(p.headers.length!==p.widths.length||p.rows.some(function(r){return r.length!==p.headers.length;}))throw Error("Struktur tabel laporan tidak sesuai.");
           return p;
         }
+        function clearAdminMatrixPdf(){
+          var modal=document.getElementById("f4PreviewModal"),zone=document.getElementById("f4PrintZone");
+          if(modal&&modal.hasAttribute("data-admin-pdf-preview")){
+            modal.removeAttribute("data-admin-pdf-preview");if(zone)zone.replaceChildren();
+          }
+          if(adminF4&&adminF4.pdfView){URL.revokeObjectURL(adminF4.pdfView.url);delete adminF4.pdfView;}
+        }
         function clearAdminF4(){
+          clearAdminMatrixPdf();
           var modal=document.getElementById("f4PreviewModal");if(modal)modal.removeAttribute("data-admin-f4");
           if(adminF4&&adminF4.previous){var v=adminF4.previous;uiState.f4PaperSize=v.paper;uiState.f4Orientation=v.orientation;uiState.f4Zoom=v.zoom;uiState.f4AutoFit=v.fit;}
           adminF4=null;
@@ -24530,17 +24563,49 @@ function openF4Preview(reportType) {
           // F4 is the standard; landscape is forced for the 17-rombel matrix.
           a+=adminSelect("paper","Kertas",adminOption("F4","F4 (215 × 330 mm)",f.paper)+adminOption("A4","A4 (210 × 297 mm)",f.paper));
           if(t!=="jadwalKeseluruhan")a+=adminSelect("landscape","Orientasi",adminOption("false","Portrait",String(f.landscape))+adminOption("true","Landscape",String(f.landscape)));
-          host.innerHTML='<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">'+a+'</div><div class="flex flex-wrap gap-2 mt-2"><button data-admin-export="pdf" class="bg-amber-400 text-emerald-950 px-3 py-1.5 rounded-lg text-xs font-black">Unduh PDF</button><button data-admin-export="docx" class="bg-white text-blue-900 px-3 py-1.5 rounded-lg text-xs font-bold">Word (.docx)</button><button data-admin-export="xlsx" class="bg-white text-emerald-900 px-3 py-1.5 rounded-lg text-xs font-bold">Excel (.xlsx)</button><button data-admin-export="reset" class="border border-emerald-300 text-white px-3 py-1.5 rounded-lg text-xs">Reset Filter</button></div>';
+          host.innerHTML='<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">'+a+'</div><div class="flex flex-wrap gap-2 mt-2"><button data-admin-export="pdf" class="bg-amber-400 text-emerald-950 px-3 py-1.5 rounded-lg text-xs font-black">Unduh PDF</button><button data-admin-export="docx" class="bg-white text-blue-900 px-3 py-1.5 rounded-lg text-xs font-bold">Word (.docx)</button><button data-admin-export="xlsx" class="bg-white text-emerald-900 px-3 py-1.5 rounded-lg text-xs font-bold">Excel (.xlsx)</button><button data-admin-export="reset" class="border border-emerald-300 text-white px-3 py-1.5 rounded-lg text-xs">Reset Filter</button></div>'+(adminF4.pdfView?'<p class="text-[11px] text-emerald-100 mt-2">Pratinjau dan unduhan memakai PDF yang sama. Cetak melalui ikon printer pada penampil PDF; pilih ukuran kertas yang sama, warna dan skala 100% (ukuran aktual).</p>':"");
+        }
+        function validateAdminF4(){
+          if(!adminF4||!adminF4Access()||!sameId(adminF4.accountId,state.activePtkId)){clearAdminF4();throw Error("Akun telah berubah. Buka ulang menu laporan.");}
         }
         function showAdminF4(){
-          if(!adminF4||!adminF4Access()||!sameId(adminF4.accountId,state.activePtkId)){clearAdminF4();throw Error("Akun telah berubah. Buka ulang menu laporan.");}
+          validateAdminF4();
           var p=buildAdminF4(adminF4.filters),modal=document.getElementById("f4PreviewModal"),zone=document.getElementById("f4PrintZone"),title=document.getElementById("f4ModalTitle");
-          uiState.f4PaperSize=p.paper;uiState.f4Orientation=p.landscape?"landscape":"portrait";uiState.f4AutoFit=true;uiState.f4Html=renderPrint(p);uiState.f4Title=p.title;
-          if(zone)zone.innerHTML=uiState.f4Html;if(title)title.textContent=p.title;
+          clearAdminMatrixPdf();
+          uiState.f4PaperSize=p.paper;uiState.f4Orientation=p.landscape?"landscape":"portrait";uiState.f4AutoFit=true;uiState.f4Title=p.title;
+          // Khusus portal web: PDF yang sudah dipaginasi menjadi satu sumber untuk lihat, cetak dan simpan.
+          if(p.key==="jadwalKeseluruhan"&&!window.PortalDocumentExport&&modal&&zone){
+            var bytes=makePdf(p),url=URL.createObjectURL(new Blob([bytes],{type:MIME_PDF}));
+            adminF4.pdfView={model:p,bytes:bytes,url:url};
+            modal.setAttribute("data-admin-pdf-preview","true");uiState.f4Html="";
+            zone.replaceChildren();
+            if(navigator.pdfViewerEnabled!==false){
+              var frame=document.createElement("iframe");frame.title="Pratinjau PDF Jadwal Keseluruhan";frame.src=url+"#view=FitH";zone.appendChild(frame);
+            }else{
+              var msg=document.createElement("p");msg.className="p-4 text-sm";msg.textContent="Penampil PDF tidak tersedia di browser ini. Gunakan Cetak untuk membuka PDF atau Unduh PDF untuk membukanya dengan aplikasi pembaca PDF.";zone.appendChild(msg);
+            }
+          }else{
+            uiState.f4Html=renderPrint(p);if(zone)zone.innerHTML=uiState.f4Html;
+          }
+          if(title)title.textContent=p.title;
           if(modal){modal.setAttribute("data-admin-f4","true");modal.classList.remove("hidden");modal.classList.add("flex");}
           renderAdminFilters();applyPaperLayout();return p;
         }
-        window.printAdminF4=function(){try{showAdminF4();window.print();}catch(e){showToast("Cetak belum berhasil: "+e.message,"error");}};
+        function adminOutputModel(){
+          validateAdminF4();
+          return adminF4.pdfView?adminF4.pdfView.model:showAdminF4();
+        }
+        window.printAdminF4=function(){
+          try{
+            adminOutputModel();
+            if(adminF4.pdfView){
+              // Penampil PDF browser menjalankan cetak dokumen asli, tanpa pemenggalan HTML ulang.
+              var tab=window.open("about:blank","_blank");
+              if(!tab){showToast("Tab PDF diblokir. Gunakan ikon printer di pratinjau PDF atau Unduh PDF.","warn");return;}
+              tab.opener=null;tab.location.href=adminF4.pdfView.url;
+            }else window.print();
+          }catch(e){showToast("Cetak belum berhasil: "+e.message,"error");}
+        };
         window.openAdminF4Report=function(type){
           try{if(!adminF4Access())throw Error("Akses laporan dibatasi.");restoreGuruExportPreview_();clearAdminF4();
             adminF4={accountId:state.activePtkId,filters:newAdminFilters(type),previous:{paper:uiState.f4PaperSize,orientation:uiState.f4Orientation,zoom:uiState.f4Zoom,fit:uiState.f4AutoFit}};showAdminF4();
@@ -24569,7 +24634,7 @@ function openF4Preview(reportType) {
           var b=e.target&&e.target.closest&&e.target.closest("[data-admin-export]");if(!b||!adminF4)return;
           e.preventDefault();e.stopImmediatePropagation();
           try{var key=b.getAttribute("data-admin-export");if(key==="reset"){adminF4.filters=newAdminFilters(adminF4.filters.type);showAdminF4();return;}
-            var p=showAdminF4();if(key==="pdf")downloadOffice(makePdf(p),MIME_PDF,p.fileBase+".pdf");else if(key==="docx")downloadOffice(makeDocx(p),MIME_DOCX,p.fileBase+".docx");else if(key==="xlsx")downloadOffice(makeXlsx(p),MIME_XLSX,p.fileBase+".xlsx");
+            var p=adminOutputModel();if(key==="pdf")downloadOffice(adminF4.pdfView?adminF4.pdfView.bytes:makePdf(p),MIME_PDF,p.fileBase+".pdf");else if(key==="docx")downloadOffice(makeDocx(p),MIME_DOCX,p.fileBase+".docx");else if(key==="xlsx")downloadOffice(makeXlsx(p),MIME_XLSX,p.fileBase+".xlsx");
           }catch(err){showToast("Unduhan belum berhasil: "+err.message,"error");}
         },true);
 
