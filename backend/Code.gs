@@ -219,6 +219,7 @@ function doPost(e) {
       // Bridge POST + JSONP: samakan pola respons dengan panel admin agar
       // browser GitHub Pages dapat menerima hasil operasi menu lintas-origin.
       var menuBridgeId = String(payload.bridgeRequestId);
+      if (/^(ambil|simpan)JurnalBK$/.test(String(payload.operation||"")) && !/^gmenu_bk_[0-9a-f]{48}$/.test(menuBridgeId)) return jsonResponse_({ok:false,error:"Kunci permintaan BK tidak valid."});
       if (!/^[A-Za-z0-9_-]{24,100}$/.test(menuBridgeId)) {
         return jsonResponse_({ ok:false, error:"ID permintaan menu tidak valid." });
       }
@@ -1963,6 +1964,7 @@ function handleGuruMenuRequest_(payload) {
   p.token=payload.token;
   try {
     if(["ambilEmailGuru","simpanEmailGuru","daftarEmailGuru"].indexOf(op)!==-1) return handleProfileEmail_(op,p);
+    if(op==="ambilJurnalBK"||op==="simpanJurnalBK") return handleBkJournal_(op,p);
     var result;
     var ctxRole=String((requirePortalSession_(payload.token)||{}).account?.role||"");
     if(ctxRole==="tendik" && ["simpanSkpBukti","ambilSkpBukti"].indexOf(op)===-1) throw new Error("Akun Tendik hanya dapat menggunakan menu Bukti Dukung SKP.");
@@ -2134,4 +2136,72 @@ function specialBellAck_(p){
     if(!d||d.proofHash!==authTokenHash_(proof)||!e||Date.now()-e.at>10*60000||e.targets.indexOf(device)===-1)return {ok:false};
     e.received=e.received||{};e.received[device]=Date.now();props.setProperty(key,JSON.stringify(e));return {ok:true};
   }finally{lock.releaseLock();}
+}
+
+// BK GENAP 2026/2027: aggregate operational journal only. Never store student identifiers,
+// case narratives, or records in the link-shared spreadsheet / full portal sync.
+var BK_TYPES_ = ["Bimbingan pribadi","Bimbingan sosial","Bimbingan belajar","Konseling individual","Konsultasi","Administrasi BK"];
+var BK_PREFIX_ = "MIN4_BK_GENAP_2027_GR10_";
+function bkAccess_(account) {
+  if (!account || account.mustChange) return "";
+  if (account.ptkId === "GR-10" && account.role === "guru") return "write";
+  if ((account.ptkId === "GR-08" && account.role === "wakakur") ||
+      (account.ptkId === "KM-01" && account.role === "kepala")) return "read";
+  return "";
+}
+function bkAssignment_(st) {
+  var s=(st||{}).settings||{}, pt=(st.guruList||[]).find(function(x){return x&&x.id==="GR-10";});
+  var year=String(s.tahunPelajaran||"").replace(/\s/g,"").replace("-","/");
+  var from=String(s.kaldikGenapMulai||""),to=String(s.kaldikGenapSelesai||"");
+  var valid=year==="2026/2027"&&/^2027-\d{2}-\d{2}$/.test(from)&&/^2027-\d{2}-\d{2}$/.test(to)&&from<=to&&!!pt&&pt.waliKelas==="2C"&&
+    (Array.isArray(pt.tugasTambahan)?pt.tugasTambahan:[]).some(function(x){return /bimbingan dan konseling.*senin/i.test(String(x));});
+  var clash=(st.jadwalList||[]).some(function(j){return j&&j.pengampuId==="GR-10"&&j.hari==="Senin";});
+  return {valid:valid&&!clash,from:from,to:to,clash:clash};
+}
+function bkDateAllowed_(date, st, assignment, today) {
+  if(!assignment.valid||!/^2027-\d{2}-\d{2}$/.test(date)||date<assignment.from||date>assignment.to||date>today)return false;
+  var d=new Date(date+"T00:00:00Z");
+  if(!isFinite(d.getTime())||d.toISOString().slice(0,10)!==date||d.getUTCDay()!==1)return false;
+  var s=st.settings||{};
+  // Same published holiday exclusions already used by the Genap rotation.
+  if(["2027-03-08","2027-03-15","2027-05-17"].indexOf(date)!==-1)return false;
+  return ![[s.kaldikLiburMulai,s.kaldikLiburSelesai],[s.kaldikLiburGanjilMulai,s.kaldikLiburGanjilSelesai],
+    [s.kaldikLiburGenapMulai,s.kaldikLiburGenapSelesai],[s.kaldikSatGenapMulai,s.kaldikSatGenapSelesai]]
+    .some(function(r){return r[0]&&r[1]&&date>=r[0]&&date<=r[1];});
+}
+function bkInt_(v,min,max) {
+  if(v===""||v===null||v===undefined)return null;
+  var n=Number(v);return Number.isInteger(n)&&n>=min&&n<=max?n:null;
+}
+function handleBkJournal_(op,p) {
+  var session=requirePortalSession_(p.token), access=bkAccess_(session&&session.account);
+  if(!access)return {ok:false,error:"Akses BK ditolak. Gunakan akun yang berwenang."};
+  if(op!=="ambilJurnalBK"&&op!=="simpanJurnalBK")return {ok:false,error:"Operasi BK tidak dikenal."};
+  var st=readFullPortalState_()||{}, assignment=bkAssignment_(st);
+  var today=Utilities.formatDate(new Date(),"Asia/Jakarta","yyyy-MM-dd");
+  var props=PropertiesService.getScriptProperties();
+  if(op==="simpanJurnalBK") {
+    if(access!=="write")return {ok:false,error:"Hanya Ibu Ilmi dapat mencatat realisasi."};
+    if(Object.keys(p).some(function(k){return ["token","date","type","sessions","minutes","followup"].indexOf(k)===-1;}))
+      return {ok:false,error:"Jurnal BK tidak menerima data pribadi atau narasi kasus."};
+    var date=String(p.date||""),type=String(p.type||""),kind=BK_TYPES_.indexOf(type),
+      sessions=bkInt_(p.sessions,1,50),minutes=bkInt_(p.minutes,1,480),followup=bkInt_(p.followup,0,50);
+    if(!bkDateAllowed_(date,st,assignment,today))return {ok:false,error:"Tanggal bukan Senin efektif Genap yang sudah berlangsung, atau tugas cloud belum sesuai."};
+    if(kind<0||sessions===null||minutes===null||followup===null||followup>sessions)return {ok:false,error:"Periksa jenis, jumlah layanan, durasi dan tindak lanjut."};
+    var key=BK_PREFIX_+date+"_"+kind,lock=LockService.getScriptLock();lock.waitLock(20000);
+    try {
+      // One aggregate row per date/type; resubmission updates rather than duplicates.
+      props.setProperty(key,JSON.stringify({date:date,type:type,sessions:sessions,minutes:minutes,followup:followup}));
+    }finally{lock.releaseLock();}
+  }
+  var all=props.getProperties(), rows=Object.keys(all).filter(function(k){return k.indexOf(BK_PREFIX_)===0;}).map(function(k){
+    try{return JSON.parse(all[k]);}catch(ignore){return null;}
+  }).filter(function(r){return r&&BK_TYPES_.indexOf(r.type)!==-1&&/^2027-\d{2}-\d{2}$/.test(r.date)&&
+    bkInt_(r.sessions,1,50)!==null&&bkInt_(r.minutes,1,480)!==null&&bkInt_(r.followup,0,r.sessions)!==null;})
+    .sort(function(a,b){return a.date.localeCompare(b.date)||a.type.localeCompare(b.type);});
+  // Only counters and fixed categories; no student identifiers, class, or case notes.
+  var totals={sessions:0,minutes:0,followup:0};rows.forEach(function(r){totals.sessions+=r.sessions;totals.minutes+=r.minutes;totals.followup+=r.followup;});
+  var dates=[];
+  if(assignment.valid)for(var d=new Date(assignment.from+"T00:00:00Z");isFinite(d.getTime())&&d.toISOString().slice(0,10)<=assignment.to;d.setUTCDate(d.getUTCDate()+1)){var iso=d.toISOString().slice(0,10);if(bkDateAllowed_(iso,st,assignment,today))dates.push(iso);}
+  return {ok:true,version:"BK-1",access:access,assignment:assignment,today:today,dates:dates,rows:rows,totals:totals};
 }

@@ -571,6 +571,11 @@
           <div class="icon-3d-badge bg-gradient-to-br from-amber-500 to-orange-800 text-white flex items-center justify-center"><span class="text-2xl">📝</span></div>
           <span class="font-extrabold text-slate-800">Remedial &amp; KKTP</span>
         </button>
+        <button type="button" data-open-modal="bkIlmi" class="glossy-menu-card hidden rounded-2xl flex flex-col items-center text-center">
+          <span class="text-2xl" aria-hidden="true">🤝</span>
+          <span class="font-extrabold text-slate-800">Layanan BK</span>
+          <span class="text-xs text-slate-500">Jurnal dan rekap Senin</span>
+        </button>
         <button type="button" data-open-modal="bukuKasus" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-rose-500 to-red-800 text-white flex items-center justify-center"><span class="text-2xl">📒</span></div>
           <span class="font-extrabold text-slate-800">Buku Kasus</span>
@@ -11317,6 +11322,7 @@
       ];
 
       function isMenuAllowedForRole(modalId, ptkEntry) {
+        if(modalId==="bkIlmi")return !!bkAccountAccess_();
         if (!modalId) return true;
         var entry = ptkEntry || findPtkById(state.activePtkId);
         var roleKey = getRoleKeyOfPtk(entry);
@@ -14706,6 +14712,51 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
         });});
       }
 
+      // BK is a special non-teaching duty, never a lesson or automatic JTM.
+      function bkAccountAccess_(){
+        var a=window.__portalAuthAccount;if(!a||a.mustChangePassword||String(a.ptkId)!==String(state.activePtkId))return "";
+        if(a.ptkId==="GR-10"&&a.role==="guru")return "write";
+        if(a.ptkId==="GR-08"&&a.role==="wakakur"||a.ptkId==="KM-01"&&a.role==="kepala")return "read";
+        return "";
+      }
+      function bkPlan_(){
+        var st=state.settings||{},pt=(state.guruList||[]).find(function(x){return x&&x.id==="GR-10";});
+        return String(st.tahunPelajaran||"").replace(/\s/g,"").replace("-","/")==="2026/2027"&&pt&&pt.waliKelas==="2C"&&
+          (pt.tugasTambahan||[]).some(function(x){return /bimbingan dan konseling.*senin/i.test(String(x));})&&
+          !(state.jadwalList||[]).some(function(j){return j&&j.pengampuId==="GR-10"&&j.hari==="Senin";});
+      }
+      function renderBK_(title,sub,body){
+        var access=bkAccountAccess_(), types=["Bimbingan pribadi","Bimbingan sosial","Bimbingan belajar","Konseling individual","Konsultasi","Administrasi BK"];
+        title.textContent="Layanan Bimbingan dan Konseling";
+        sub.textContent="Ilmi Amaliyah • Senin efektif • Genap TP 2026/2027";
+        if(!access){body.textContent="Akses BK dibatasi.";return;}
+        body.innerHTML='<div id="bkPanel" class="space-y-3"><div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm"><b>Penugasan khusus setiap Senin</b><p>Wali kelas 2C dan jadwal Selasa–Jumat tetap. BK tidak dihitung sebagai JTM mengajar.</p></div><p class="text-xs text-slate-600">Jurnal hanya mencatat jenis, jumlah, durasi dan jumlah tindak lanjut. Jangan masukkan nama siswa atau isi konseling. Catatan kasus rahasia dikelola terpisah oleh petugas berwenang.</p><p id="bkStatus" role="status" class="text-xs font-bold">Memeriksa cloud…</p><div id="bkEntry"></div><div class="flex gap-2 flex-wrap"><button type="button" id="bkReload" class="rounded-lg border px-3 py-2 text-xs font-bold">Muat ulang cloud</button><button type="button" id="bkPrint" disabled class="rounded-lg bg-emerald-800 text-white px-3 py-2 text-xs font-bold disabled:opacity-40">Cetak / unduh PDF rekap</button></div><div id="bkRows"></div></div>';
+        var panel=body.querySelector("#bkPanel"),status=panel.querySelector("#bkStatus"),entry=panel.querySelector("#bkEntry"),rows=panel.querySelector("#bkRows"),pdf=panel.querySelector("#bkPrint"),current=null;
+        var accountId=state.activePtkId,token=sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")||"";
+        function alive(){return panel.isConnected&&uiState.activeModal==="bkIlmi"&&bkAccountAccess_()===access&&state.activePtkId===accountId&&sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN")===token;}
+        function receive(res){
+          if(!alive())return;
+          current=null;pdf.disabled=true;entry.replaceChildren();rows.replaceChildren();
+          if(!res||!res.ok||res.version!=="BK-1"||res.access!==access){status.textContent=res&&res.error||"Layanan BK cloud belum tersedia. Tidak ada data yang disimpan lokal.";return;}
+          status.textContent=res.assignment.valid?"Cloud terhubung • penugasan terverifikasi":"Penugasan cloud tidak sesuai atau ada bentrok Senin. Hubungi Wakakur.";
+          current=res;pdf.disabled=false;
+          if(access==="write"&&res.assignment.valid){
+            entry.innerHTML='<form id="bkForm" class="grid grid-cols-2 gap-2 rounded-xl border p-3"><label class="text-xs font-bold">Tanggal Senin<select name="date" required class="w-full border rounded-lg p-2"><option value="">Pilih tanggal</option></select></label><label class="text-xs font-bold">Jenis layanan<select name="type" required class="w-full border rounded-lg p-2">'+types.map(function(t){return '<option>'+esc(t)+'</option>';}).join("")+'</select></label><label class="text-xs font-bold">Jumlah layanan<input name="sessions" type="number" min="1" max="50" required class="w-full border rounded-lg p-2"></label><label class="text-xs font-bold">Durasi total (menit)<input name="minutes" type="number" min="1" max="480" required class="w-full border rounded-lg p-2"></label><label class="text-xs font-bold">Jumlah perlu tindak lanjut<input name="followup" type="number" min="0" max="50" value="0" required class="w-full border rounded-lg p-2"></label><button class="rounded-lg bg-emerald-800 text-white text-xs font-bold p-2">Simpan / perbarui jurnal</button></form><p class="text-[10px]">Satu rekap per tanggal dan jenis. Simpan ulang memperbarui rekap tersebut.</p>';
+            var form=entry.querySelector("form"),select=form.elements.date;
+            (res.dates||[]).forEach(function(iso){var opt=document.createElement("option");opt.value=iso;opt.textContent=iso;select.appendChild(opt);});
+            function prefill(){var r=res.rows.find(function(x){return x.date===select.value&&x.type===form.elements.type.value;});form.elements.sessions.value=r?r.sessions:"";form.elements.minutes.value=r?r.minutes:"";form.elements.followup.value=r?r.followup:0;}
+            select.onchange=prefill;form.elements.type.onchange=prefill;
+            form.onsubmit=function(ev){ev.preventDefault();if(!alive())return;var b=form.querySelector("button");b.disabled=true;status.textContent="Menyimpan ke cloud…";var data=Object.fromEntries(new FormData(form));portalGuruMenuCall("simpanJurnalBK",data,function(r){if(!alive())return;b.disabled=false;if(r&&r.ok)receive(r);else status.textContent=r&&r.error||"Simpan belum terverifikasi. Muat ulang cloud sebelum mencoba lagi.";});};
+          }
+          var t=res.totals;
+          rows.innerHTML='<div class="grid grid-cols-3 gap-2 text-center text-xs">'+[["Layanan",t.sessions],["Menit",t.minutes],["Tindak lanjut",t.followup]].map(function(x){return '<div class="rounded-lg border bg-slate-50 p-2"><b>'+esc(x[1])+'</b><p>'+esc(x[0])+'</p></div>';}).join("")+'</div><div class="overflow-x-auto mt-2"><table class="w-full text-xs border-collapse"><thead class="bg-emerald-900 text-white"><tr><th class="p-2">Tanggal</th><th>Jenis</th><th>Jumlah</th><th>Menit</th><th>Tindak lanjut</th></tr></thead><tbody>'+res.rows.map(function(r){return '<tr class="border-b"><td class="p-2">'+esc(r.date)+'</td><td>'+esc(r.type)+'</td><td>'+esc(r.sessions)+'</td><td>'+esc(r.minutes)+'</td><td>'+esc(r.followup)+'</td></tr>';}).join("")+'</tbody></table></div>'+(res.rows.length?"":"<p class='text-xs p-2'>Belum ada realisasi BK tercatat.</p>");
+        }
+        function load(){if(!alive())return;current=null;pdf.disabled=true;entry.replaceChildren();rows.replaceChildren();status.textContent="Memeriksa cloud…";portalGuruMenuCall("ambilJurnalBK",{},receive);}
+        panel.querySelector("#bkReload").onclick=load;
+        pdf.onclick=function(){if(alive()&&current&&typeof window.printBkReport_==="function")window.printBkReport_(current);};
+        load();
+      }
+
       function renderModalContent(modalId) {
         var titleEl = document.getElementById("modalTitle");
         var subEl = document.getElementById("modalSubtitle");
@@ -14716,6 +14767,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           bd.classList.add("flex");
         }
         if (!bodyEl) return;
+        if(modalId==="bkIlmi"){renderBK_(titleEl,subEl,bodyEl);return;}
 
         if (modalId === "unduhanGuru") {
           if (typeof window.openUnduhanGuruModal === "function") {
@@ -14957,6 +15009,9 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             '</tr>';
           });
           kuHtml += '</tbody></table></div>';
+          if(state.activePtkId==="GR-10"&&bkAccountAccess_()==="write"&&bkPlan_()&&(fDayKu==="ALL"||fDayKu==="Senin")){
+            kuHtml='<div class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm"><b>Senin — Layanan BK (Genap 2026/2027)</b><p>Tugas khusus pada Senin efektif, bukan JTM mengajar.</p><button type="button" data-open-modal="bkIlmi" class="mt-2 rounded-lg bg-emerald-800 text-white px-3 py-2 text-xs font-bold">Buka jurnal BK</button></div>'+kuHtml;
+          }
           bodyEl.innerHTML = kuHtml;
           return;
         }
@@ -23853,12 +23908,12 @@ function openF4Preview(reportType) {
         };
 
         window.portalGuruMenuCall = function(operation,data,callback){
-          var done=callback||function(){}, allowed=["simpanPerangkatAjar","ambilPerangkatAjar","simpanRemedial","ambilRemedial","simpanBukuKasus","ambilBukuKasus","simpanSkpBukti","ambilSkpBukti","ambilEmailGuru","simpanEmailGuru","daftarEmailGuru"];
+          var done=callback||function(){}, allowed=["ambilJurnalBK","simpanJurnalBK","simpanPerangkatAjar","ambilPerangkatAjar","simpanRemedial","ambilRemedial","simpanBukuKasus","ambilBukuKasus","simpanSkpBukti","ambilSkpBukti","ambilEmailGuru","simpanEmailGuru","daftarEmailGuru"];
           if(allowed.indexOf(String(operation||""))===-1){done({ok:false,error:"Operasi menu tidak diizinkan."});return;}
           var requestId="gmenu_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
           // Email memakai kunci hasil acak kriptografis; jalur SKP lama tetap utuh.
-          if(["ambilEmailGuru","simpanEmailGuru","daftarEmailGuru"].indexOf(operation)!==-1){
-            try{var entropy=new Uint8Array(24);window.crypto.getRandomValues(entropy);requestId="gmenu_email_"+Array.from(entropy,function(v){return v.toString(16).padStart(2,"0");}).join("");}
+          if(["ambilEmailGuru","simpanEmailGuru","daftarEmailGuru","ambilJurnalBK","simpanJurnalBK"].indexOf(operation)!==-1){
+            try{var entropy=new Uint8Array(24);window.crypto.getRandomValues(entropy);requestId=(/JurnalBK$/.test(operation)?"gmenu_bk_":"gmenu_email_")+Array.from(entropy,function(v){return v.toString(16).padStart(2,"0");}).join("");}
             catch(e){done({ok:false,error:"Perangkat tidak menyediakan keamanan permintaan email."});return;}
           }
           var callbackName="portalGuruMenuCb_"+requestId.replace(/[^A-Za-z0-9_$]/g,"");
@@ -24922,6 +24977,12 @@ function openF4Preview(reportType) {
           }catch(err){showToast("Unduhan belum berhasil: "+err.message,"error");}
         },true);
 
+        window.printBkReport_=function(data){
+          if(!bkAccountAccess_()||!data||data.version!=="BK-1"||data.access!==bkAccountAccess_())return;
+          var st=state.settings||{},g=(state.guruList||[]).find(function(x){return x&&x.id==="GR-10";});if(!g)return;
+          var p={accountId:state.activePtkId,key:"bkIlmi",title:"REKAP REALISASI LAYANAN BIMBINGAN DAN KONSELING",fileBase:"Rekap_BK_Ilmi_Genap_2026_2027_"+getTodayISO(),paper:"A4",landscape:false,signingDate:documentSigningDateWib(),school:shown(st.namaMadrasah),address:clean(st.alamatMadrasah),logo:logoData(),guru:shown(g.nama),nip:shown(g.nip),kepala:shown(st.namaKepala),nipKepala:shown(st.nipKepala),meta:[["Petugas",shown(g.nama)],["Tahun Pelajaran","2026/2027"],["Semester","Genap"],["Penugasan","Senin efektif"]],headers:["No","Tanggal","Jenis layanan","Jumlah","Menit","Tindak lanjut"],widths:[6,19,35,12,12,16],left:[2],rows:data.rows.map(function(r,i){return [i+1,r.date,r.type,r.sessions,r.minutes,r.followup];}),summary:"Jumlah layanan: "+data.totals.sessions+"; durasi: "+data.totals.minutes+" menit; perlu tindak lanjut: "+data.totals.followup+". Rekap agregat tanpa data siswa. Bukan penetapan ekuivalensi JTM."};
+          downloadOffice(makePdf(p),MIME_PDF,p.fileBase+".pdf");
+        };
         window.openUnduhanGuruModal=renderModal;
         window.downloadGuruPdf=function(){
           try{
