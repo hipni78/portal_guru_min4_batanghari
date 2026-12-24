@@ -10120,6 +10120,7 @@
                         "kokuJtm": 1
             }
 ],
+          _piketFortunaGenap2026Applied: true,
           jadwalPiketDetail: {
             "sudirmanPagi": {
               "Senin": ["GR-05", "GR-11"],
@@ -10132,9 +10133,9 @@
             "fortunaPagi": {
               "Senin": ["GR-16", "GR-10", "GR-07"],
               "Selasa": ["GR-24", "GR-22", "GR-13"],
-              "Rabu": ["GR-06", "GR-02"],
+              "Rabu": ["GR-06", "GR-02", "GR-12"],
               "Kamis": ["GR-15", "GR-01", "GR-04"],
-              "Jumat": ["GR-21", "GR-03"],
+              "Jumat": ["GR-21", "GR-03", "GR-23"],
               "Sabtu": []
             },
             "sudirmanSore": {
@@ -10149,9 +10150,9 @@
           jadwalPiket: {
             "Senin": ["GR-05", "GR-11", "GR-16", "GR-10", "GR-07", "TK-01", "TK-03"],
             "Selasa": ["GR-08", "GR-25", "GR-24", "GR-22", "GR-13", "TK-04", "TK-02", "GR-19"],
-            "Rabu": ["GR-09", "GR-20", "GR-06", "GR-02", "TK-05", "TK-02"],
+            "Rabu": ["GR-09", "GR-20", "GR-06", "GR-02", "TK-05", "TK-02", "GR-12"],
             "Kamis": ["GR-17", "GR-26", "GR-15", "GR-01", "GR-04", "TK-03", "TK-04", "GR-28"],
-            "Jumat": ["GR-28", "GR-19", "GR-21", "GR-03", "GR-17", "GR-22", "TK-01", "TK-05"],
+            "Jumat": ["GR-28", "GR-19", "GR-21", "GR-03", "GR-17", "GR-22", "TK-01", "TK-05", "GR-23"],
             "Sabtu": []
           },
           penggantiJadwal: {},
@@ -10569,6 +10570,23 @@
         f4Html: ""
       };
 
+      // Penambahan sekali pada data lokal yang sudah tersimpan; tidak menimpa petugas lain.
+      function ensurePiketFortunaGenap2026(s) {
+        if(!s||!s.settings||String(s.settings.tahunPelajaran||"").replace(/\s/g,"").replace("-","/")!=="2026/2027"||s._piketFortunaGenap2026Applied)return false;
+        if(!s.jadwalPiketDetail||typeof s.jadwalPiketDetail!=="object")return false;
+        var group=s.jadwalPiketDetail.fortunaPagi;
+        if(!group||typeof group!=="object")return false;
+        var changed=false;
+        [["Rabu","GR-12"],["Jumat","GR-23"]].forEach(function(pair){
+          var day=pair[0],id=pair[1];
+          if(!Array.isArray(group[day]))group[day]=[];
+          if(group[day].indexOf(id)===-1){group[day].push(id);changed=true;}
+          if(s.jadwalPiket&&Array.isArray(s.jadwalPiket[day])&&s.jadwalPiket[day].indexOf(id)===-1)s.jadwalPiket[day].push(id);
+        });
+        s._piketFortunaGenap2026Applied=true;
+        return changed;
+      }
+
       function loadState() {
         var base = buildDefaultState();
         try {
@@ -10726,6 +10744,7 @@
             base.guruList = (base.guruList || []).filter(function (g) {
               return g && g.id !== "GR-27" && String(g.nama || "").trim() !== "";
             });
+            base._piketFortunaGenap2026Applied=parsed._piketFortunaGenap2026Applied===true;
             if (parsed.jadwalPiketDetail && typeof parsed.jadwalPiketDetail === "object") {
               base.jadwalPiketDetail = {
                 sudirmanPagi: Object.assign({}, base.jadwalPiketDetail.sudirmanPagi, parsed.jadwalPiketDetail.sudirmanPagi || {}),
@@ -10777,11 +10796,13 @@
           }
         } catch (err) {}
         ensureHolilaKesiswaanGenap(base);
+        ensurePiketFortunaGenap2026(base);
         return base;
       }
 
       function saveState() {
         ensureHolilaKesiswaanGenap(state);
+        ensurePiketFortunaGenap2026(state);
         alignScheduleClockFields_(state);
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -21165,7 +21186,7 @@ function openF4Preview(reportType) {
             state.jadwalPiket = defJp.jadwalPiket;
             saveState();
             renderModalContent("piketGuru");
-            showToast("Jadwal piket resmi Semester Ganjil TP 2026/2027 dipulihkan.", "success");
+            showToast("Jadwal piket bawaan TP 2026/2027 dipulihkan.", "success");
           } else if (act === "tambah-piket-hari") {
             var hSelEl = document.getElementById("selectPiketHari");
             var kelSelEl = document.getElementById("selectPiketKelompok");
