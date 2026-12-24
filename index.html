@@ -14713,6 +14713,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
       }
 
       // BK is a special non-teaching duty, never a lesson or automatic JTM.
+      // BK Genap 2026/2027: approved DEV web publication with cloud backend v43.
       function bkSemesterActive_(){
         var s=state.settings||{};
         return String(s.tahunPelajaran||'').replace(/\s/g,'').replace('-','/')==='2026/2027' && String(s.semester||'').trim().toLowerCase()==='genap';
