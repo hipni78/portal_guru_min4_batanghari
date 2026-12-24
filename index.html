@@ -18547,7 +18547,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
 
         allPtk.forEach(function (p, idx) {
           var cleanName = String(p.nama || "").replace(/,.*$/, "").trim();
-          var lowName = cleanName.toLowerCase();
+          var lowName = cleanName.toLowerCase().replace(/\s+/g, " ");
           var code = "";
           Object.keys(MIN4_KNOWN_GURU_CODES).forEach(function (k) {
             if (!code && lowName.indexOf(k) !== -1) {
@@ -18574,7 +18574,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var entry = {
             id: p.id,
             code: code,
-            nama: p.nama,
+            // Nama resmi khusus keterangan jadwal; tidak mengubah profil PTK.
+            nama: /^hendrik pratama\b/.test(lowName) ? "Hendrik Pratama, S.Pd.I." : p.nama,
             bg: pal.bg,
             fg: pal.fg
           };
@@ -24487,7 +24488,7 @@ function openF4Preview(reportType) {
             }));
             if(t==="jadwalKeseluruhan"){
               // One compact column per rombel. Stable codes + full legend preserve the grid across formats.
-              var codes=buildPtkCodeAndColorMap().byId,used={},grid={};p.cellPaint={};
+              var codeMapInfo=buildPtkCodeAndColorMap(),codes=codeMapInfo.byId,used={},grid={};p.cellPaint={};
               schedule.forEach(function(j){for(var s=Number(j.jamKeMulai);s<Number(j.jamKeMulai)+amount(j);s++){var key=j.hari+"|"+s+"|"+j.kelas;(grid[key]||(grid[key]=[])).push(j);}});
               p.headers=["Hari","Jam","Waktu"].concat(cls);p.widths=[6,4,10].concat(cls.map(function(){return 80/cls.length;}));p.compact=true;p.landscape=true;
               ["Senin","Selasa","Rabu","Kamis","Jumat"].forEach(function(d){
@@ -24508,6 +24509,12 @@ function openF4Preview(reportType) {
                 }
                 if(d!=="Jumat"&&prevEnd==="13:40")nonKbm("13:40 - 14:00","EKSTRAKURIKULER");
               });
+              // HK tetap terdaftar dalam legenda jadwal induk walau belum punya blok KBM.
+              // Ambil dari PTK aktif yang sebenarnya; jangan membuat jadwal atau akun baru.
+              if(f.kelas==="ALL"){
+                var hk=codeMapInfo.legendList.find(function(inf){return inf.code==="HK"&&/^hendrik pratama\b/i.test(inf.nama);});
+                if(hk)used[hk.code]={code:hk.code,name:shown(hk.nama),bg:teacherReportColor(hk)};
+              }
               p.legend=Object.keys(used).sort().map(function(code){return used[code];});
               p.summary="Jadwal induk: "+schedule.length+" blok, "+schedule.reduce(function(n,j){return n+amount(j);},0)+" JTM."+(p.legend.length?" Keterangan kode guru tersedia pada legenda warna.":"");
             }else{
