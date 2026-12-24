@@ -876,6 +876,7 @@
         "Kepala Madrasah": 24,
         "Waka Kurikulum": 12,
         "Waka Kesiswaan": 12,
+        "Koordinator Bidang Kesiswaan": null,
         "Waka Sarpras": 12,
         "Waka Humas": 12,
         "Kepala Perpustakaan": 12,
@@ -883,6 +884,35 @@
         "Pembina Pramuka / Ekskul": 2,
         "Operator RDM / EMIS": 4
       };
+
+      // Tugas koordinasi ini belum memiliki ekuivalensi JTM yang ditetapkan.
+      function tugasTambahanJtmLabel(tugas) {
+        var n = TUGAS_JTM_MAP[tugas];
+        return typeof n === "number" ? " (+" + n + " JTM)" : " (ekuiv. belum ditetapkan)";
+      }
+
+      function isHolilaKesiswaanProfile(g) {
+        return !!g && String(g.id || "").trim() === "GR-09" && /^HOLILA(?:[\s,]|$)/i.test(String(g.nama || "").trim());
+      }
+
+      // Tambahan penugasan 2026/2027; tidak mengubah wali kelas, mapel, jadwal, atau JTM.
+      // Pertahankan penugasan yang belum dikonfirmasi melalui tarik cloud; perubahan manual
+      // berikutnya oleh admin tetap dihormati. Sinkron cloud dilakukan lewat penyimpanan profil biasa.
+      function ensureHolilaKesiswaanGenap(s) {
+        if (!s || !s.settings || String(s.settings.tahunPelajaran || "") !== "2026/2027") return false;
+        var g = (s.guruList || []).find(isHolilaKesiswaanProfile);
+        if (!g || g._holilaKesiswaanGenap2026 === "edited") return false;
+        var duties = Array.isArray(g.tugasTambahan) ? g.tugasTambahan.slice() :
+          String(g.tugasTambahan || "").split(",").map(function(t){return t.trim();}).filter(Boolean);
+        var label = "Koordinator Bidang Kesiswaan";
+        if (duties.some(function(t){return String(t).trim().toLowerCase() === label.toLowerCase();})) return false;
+        duties.push(label);
+        g.tugasTambahan = duties;
+        return true;
+      }
+      function markHolilaKesiswaanEdited(g) {
+        if (isHolilaKesiswaanProfile(g)) g._holilaKesiswaanGenap2026 = "edited";
+      }
 
       var PILAR_KBC_LIST = [
         "Cinta Allah & Rasul-Nya",
@@ -5936,7 +5966,7 @@
                                     "Seni Budaya"
                         ],
                         "waliKelas": "1A",
-                        "tugasTambahan": [],
+                        "tugasTambahan": ["Koordinator Bidang Kesiswaan"],
                         "noWa": "6282282134626",
                         "photo": ""
             },
@@ -10745,10 +10775,12 @@
             base.syncMeta = Object.assign({}, base.syncMeta, parsed.syncMeta || {});
           }
         } catch (err) {}
+        ensureHolilaKesiswaanGenap(base);
         return base;
       }
 
       function saveState() {
+        ensureHolilaKesiswaanGenap(state);
         alignScheduleClockFields_(state);
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -14208,6 +14240,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           g.waliKelas = waliVal;
           g.mapel = mapelArr;
           g.tugasTambahan = tugasArr;
+          markHolilaKesiswaanEdited(g);
           g._editedAt = nowTs;
           g._mapelEdited = true;
           recObj = g;
@@ -14376,7 +14409,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
             Object.keys(TUGAS_JTM_MAP).map(function (t) {
               var chk = activeTugas.indexOf(t) !== -1;
               return '<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold">' +
-                '<input type="checkbox" name="tugasTambahan" value="' + esc(t) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(t) + ' (+' + TUGAS_JTM_MAP[t] + ' JTM)</span>' +
+                '<input type="checkbox" name="tugasTambahan" value="' + esc(t) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(t) + esc(tugasTambahanJtmLabel(t)) + '</span>' +
               '</label>';
             }).join("") +
           '</div>' +
@@ -18110,7 +18143,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               Object.keys(TUGAS_JTM_MAP).map(function (t) {
                 var chk = (g.tugasTambahan || []).indexOf(t) !== -1;
                 return '<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold">' +
-                  '<input type="checkbox" name="tugasTambahan" value="' + esc(t) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(t) + ' (+' + TUGAS_JTM_MAP[t] + ' JTM)</span>' +
+                  '<input type="checkbox" name="tugasTambahan" value="' + esc(t) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(t) + esc(tugasTambahanJtmLabel(t)) + '</span>' +
                 '</label>';
               }).join("") +
             '</div>' +
@@ -18191,7 +18224,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               Object.keys(TUGAS_JTM_MAP).map(function (tg) {
                 var chk = (t.tugasTambahan || []).indexOf(tg) !== -1;
                 return '<label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold">' +
-                  '<input type="checkbox" name="tugasTambahan" value="' + esc(tg) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(tg) + ' (+' + TUGAS_JTM_MAP[tg] + ' JTM)</span>' +
+                  '<input type="checkbox" name="tugasTambahan" value="' + esc(tg) + '"' + (chk ? " checked" : "") + ' /><span>' + esc(tg) + esc(tugasTambahanJtmLabel(tg)) + '</span>' +
                 '</label>';
               }).join("") +
             '</div>' +
@@ -21650,6 +21683,7 @@ function openF4Preview(reportType) {
             noWa: String((waEl ? waEl.value : fd.get("noWa")) || "").trim(),
             photo: existingG ? (existingG.photo || "") : ""
           };
+          markHolilaKesiswaanEdited(updatedGuru);
           if (isNewG) {
             state.guruList.push(updatedGuru);
           } else if (existingG) {
@@ -24429,7 +24463,7 @@ function openF4Preview(reportType) {
               var pt=staff.find(function(x){return x&&sameId(x.id,r.ptkId);})||{};
               var tasks=Array.isArray(r.tugasTambahan)?r.tugasTambahan.filter(Boolean):[];
               var eq=tasks.reduce(function(n,k){return n+(Number(TUGAS_JTM_MAP[k])||0);},0),wali=r.ptkType==="guru"&&r.waliKelas?WALI_KELAS_EKUIVALENSI_JTM:0;
-              var taskList=(r.waliKelas?["Wali kelas "+r.waliKelas+" ("+wali+" JTM)"]:[]).concat(tasks.map(function(k){return clean(k)+(Object.prototype.hasOwnProperty.call(TUGAS_JTM_MAP,k)?" ("+(Number(TUGAS_JTM_MAP[k])||0)+" JTM)":" (ekuiv. belum ditetapkan)");}));
+              var taskList=(r.waliKelas?["Wali kelas "+r.waliKelas+" ("+wali+" JTM)"]:[]).concat(tasks.map(function(k){return clean(k)+(typeof TUGAS_JTM_MAP[k]==="number"?" ("+TUGAS_JTM_MAP[k]+" JTM)":" (ekuiv. belum ditetapkan)");}));
               var role=r.ptkType==="tendik"?(shown(pt.jabatan)+(r.jenisGuru==="Tendik Rangkap Mengajar"?" / Rangkap Mengajar":"")):shown(r.jenisGuru);
               return {r:r,role:role,tasks:taskList,ekuiv:wali+eq};
             }
