@@ -15333,6 +15333,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="flex flex-wrap items-center gap-1.5">' +
                 '<input type="text" data-tugas-search="1" value="' + esc(uiState.pembagianTugasSearch || "") + '" placeholder="Cari nama / mapel / kelas..." class="rounded-xl border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold" />' +
                 '<button type="button" data-action="buka-editor-jadwal-dari-tugas" class="px-2.5 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-[10.5px] font-extrabold">📅 Kelola Jadwal</button>' +
+                '<button type="button" data-print-f4="pembagianTugasGenap" class="px-2.5 py-1 rounded-xl bg-emerald-800 text-white text-[10.5px] font-extrabold">🖨 Pembagian Tugas Genap</button>' +
+                '<button type="button" data-print-f4="tugasTambahanGenap" class="px-2.5 py-1 rounded-xl bg-emerald-800 text-white text-[10.5px] font-extrabold">🖨 Tugas Tambahan Genap</button>' +
               '</div>' +
             '</div>' +
 
@@ -17466,6 +17468,18 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<p class="text-sm font-black text-indigo-900">🖨 Cetak Jadwal Keseluruhan</p>' +
               '<p class="text-xs text-slate-500">Jadwal KBM lengkap seluruh PTK & rombel (1A - 6B)</p>' +
             '</button>' +
+            '<button type="button" data-print-f4="pembagianTugasGenap" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
+              '<p class="text-sm font-black text-emerald-900">🖨 Rincian Pembagian Tugas Guru dan Tendik</p>' +
+              '<p class="text-xs text-slate-500">Semester Genap • profil, mapel, rombel, tugas dan JTM</p>' +
+            '</button>' +
+            '<button type="button" data-print-f4="tugasTambahanGenap" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
+              '<p class="text-sm font-black text-emerald-900">🖨 Guru dengan Tugas Tambahan</p>' +
+              '<p class="text-xs text-slate-500">Semester Genap • wali kelas, tugas tambahan dan ekuivalensi</p>' +
+            '</button>' +
+            '<button type="button" data-print-f4="guruPiketGenap" class="p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 bg-white text-left space-y-1">' +
+              '<p class="text-sm font-black text-emerald-900">🖨 Guru Piket dan Tendik</p>' +
+              '<p class="text-xs text-slate-500">Semester Genap • jadwal piket mingguan Sudirman dan Fortuna</p>' +
+            '</button>' +
           '</div>';
           return;
         } else if (modalId === "piketGuru") {
@@ -17528,7 +17542,8 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<div>' +
                   '<h4 class="text-xs sm:text-sm font-black text-amber-950">🛡️ Jadwal Piket Guru & PLO (' + esc(pHari) + ', ' + esc(pTgl) + ')</h4>' +
-                  '<p class="text-[11px] font-semibold text-amber-900/80">Sesuai SK Jadwal Piket Semester Ganjil TP 2026/2027 MIN 4 Batang Hari</p>' +
+                  '<p class="text-[11px] font-semibold text-amber-900/80">Jadwal piket tersimpan • Semester portal: ' + esc(state.settings.semester || "-") + ' • TP ' + esc(state.settings.tahunPelajaran || "-") + '</p>' +
+                  (_isPiketAdmin && isMenuAllowedForRole("cetakF4", _curPtk) ? '<button type="button" data-print-f4="guruPiketGenap" class="mt-2 px-2.5 py-1 rounded-xl bg-emerald-800 text-white text-[10.5px] font-extrabold">🖨 Cetak Jadwal Piket Genap (Mingguan)</button>' : '') +
                 '</div>' +
                 '<div class="flex items-center gap-1.5">' +
                   '<label class="text-[11px] font-extrabold text-slate-700">Tanggal:</label>' +
@@ -20445,7 +20460,7 @@ function openF4Preview(reportType) {
         var printF4Btn = target.closest("[data-print-f4]");
         if (printF4Btn) {
           var rType = printF4Btn.getAttribute("data-print-f4");
-          if (uiState.activeModal === "cetakF4" && typeof window.openAdminF4Report === "function") {
+          if ((uiState.activeModal === "cetakF4" || ["pembagianTugasGenap","tugasTambahanGenap","guruPiketGenap"].indexOf(rType)!==-1) && typeof window.openAdminF4Report === "function") {
             window.openAdminF4Report(rType);return;
           }
           if (rType === "pantauAbsen") {
@@ -24253,8 +24268,11 @@ function openF4Preview(reportType) {
           }
           tableHeader();
           if(!p.rows.length){rect(M,y,CW,26,false);txt("Belum ada data sesuai akun atau filter.",M,y+7,10,false,"center",CW);y+=26;}
+          var summaries=splitText(p.summary,10,true,CW),sigH=matrix?Math.max(102,80+12*Math.max(splitText(p.kepala,10.5,true,CW/2-10).length,splitText(p.guru,10.5,true,CW/2-10).length)):102;
           p.rows.forEach(function(row,index){
             var mark=scheduleRowMark(p,index),lines=rowLines(row,false,mark),total=Math.max.apply(null,lines.map(function(l){return l.length;})),from=0,full=Math.max(minRowHeight,total*lhText+pad*2);
+            var reserve=isAdminPersonnelReport(p.key)&&index===p.rows.length-1?12+summaries.length*13+sigH:0;
+            if(reserve&&full+reserve<=limit-M-70&&y+full+reserve>limit)continuation();
             if(y+full>limit&&full<limit-M-70)continuation();
             while(from<total){
               var cap=Math.floor((limit-y-pad*2)/lhText);
@@ -24263,7 +24281,7 @@ function openF4Preview(reportType) {
               if(from<total)continuation();
             }
           });
-          var summaries=splitText(p.summary,10,true,CW),sigH=matrix?Math.max(102,80+12*Math.max(splitText(p.kepala,10.5,true,CW/2-10).length,splitText(p.guru,10.5,true,CW/2-10).length)):102;
+
           if(p.legend&&p.legend.length){
             var groups=matrix&&p.headers.length>=12?4:teacherLegendGroups(p),groupW=CW/groups,codeW=32,legendSize=9;
             var legendHeadH=matrix?21:25;
@@ -24349,7 +24367,8 @@ function openF4Preview(reportType) {
         }
         // Admin reports have independent, read-only filters; they never change teacher preferences or cloud data.
         var adminF4 = null;
-        var ADMIN_REPORTS={presensiGuru:"Daftar Hadir Mengajar Guru",presensiSiswa:"Rekap Presensi Siswa Rombel",nilaiRdm:"DKN / Nilai RDM",jurnalKbc:"Jurnal KBC & Panca Cinta",jadwalGuruMapel:"Jadwal Guru Mapel",jadwalPerKelas:"Jadwal Per Kelas",jadwalGuruKelas:"Jadwal Guru Kelas",jadwalKeseluruhan:"Jadwal Keseluruhan"};
+        var ADMIN_REPORTS={presensiGuru:"Daftar Hadir Mengajar Guru",presensiSiswa:"Rekap Presensi Siswa Rombel",nilaiRdm:"DKN / Nilai RDM",jurnalKbc:"Jurnal KBC & Panca Cinta",jadwalGuruMapel:"Jadwal Guru Mapel",jadwalPerKelas:"Jadwal Per Kelas",jadwalGuruKelas:"Jadwal Guru Kelas",jadwalKeseluruhan:"Jadwal Keseluruhan",pembagianTugasGenap:"Rincian Pembagian Tugas Guru dan Tendik",tugasTambahanGenap:"Guru dengan Tugas Tambahan",guruPiketGenap:"Guru Piket dan Tendik"};
+        function isAdminPersonnelReport(type){return ["pembagianTugasGenap","tugasTambahanGenap","guruPiketGenap"].indexOf(type)!==-1;}
         function adminF4Access(){var g=activeGuru();return !!g&&isMenuAllowedForRole("cetakF4",findPtkById(g.id));}
         function isAdminAttendance(type){return type==="presensiGuru"||type==="presensiSiswa";}
         function adminSemesterRange(semester,st){
@@ -24369,8 +24388,68 @@ function openF4Preview(reportType) {
           return f;
         }
         function newAdminFilters(type){
-          var f={type:type,kelas:type==="nilaiRdm"?(ROMBEL_LIST.indexOf(uiState.rdmKelas)!==-1?uiState.rdmKelas:ROMBEL_LIST[0]):"ALL",guru:"ALL",mapel:type==="nilaiRdm"?(MAPEL_LIST.indexOf(uiState.rdmMapel)!==-1?uiState.rdmMapel:MAPEL_LIST[0]):"ALL",month:getTodayISO().slice(0,7),date:getTodayISO(),period:"month",nilai:"REKAP",jurnal:"ALL",guruMode:"detail",paper:"F4",landscape:["presensiGuru","nilaiRdm","jurnalKbc","jadwalKeseluruhan"].indexOf(type)!==-1};
+          var f={type:type,kelas:type==="nilaiRdm"?(ROMBEL_LIST.indexOf(uiState.rdmKelas)!==-1?uiState.rdmKelas:ROMBEL_LIST[0]):"ALL",guru:"ALL",mapel:type==="nilaiRdm"?(MAPEL_LIST.indexOf(uiState.rdmMapel)!==-1?uiState.rdmMapel:MAPEL_LIST[0]):"ALL",month:getTodayISO().slice(0,7),date:getTodayISO(),period:"month",nilai:"REKAP",jurnal:"ALL",guruMode:"detail",paper:"F4",landscape:isAdminPersonnelReport(type)||["presensiGuru","nilaiRdm","jurnalKbc","jadwalKeseluruhan"].indexOf(type)!==-1};
           return isAdminAttendance(type)?setAttendanceSemester(f,(state.settings||{}).semester):f;
+        }
+        // Laporan rencana/penugasan Genap memakai data aktif portal, bukan arsip historis atau SK yang tidak tersedia.
+        function fillAdminPersonnelReport(p,f,staff,st){
+          var t=f.type,genapRange=adminSemesterRange("Genap",st),genapActive=clean(st.semester).trim().toLowerCase()==="genap";
+          p.meta=[["Tahun Pelajaran",shown(st.tahunPelajaran)],["Semester","Genap"],["Periode",genapRange?adminDateLabel(genapRange.start)+" s.d. "+adminDateLabel(genapRange.end):"Belum ditetapkan pada Kalender Pendidikan"]];
+          p.fileBase="Laporan_"+safeName(t)+"_Semester_Genap_"+safeName(st.tahunPelajaran)+"_"+getTodayISO();
+          if(!genapActive){
+            p.title="DRAF - "+p.title;p.fileBase="DRAF_"+p.fileBase;
+            p.meta.push(["Status Data","Rancangan Semester Genap. Semester aktif portal: "+shown(st.semester)+". Verifikasi dan sesuaikan penugasan sebelum digunakan."]);
+          }else p.meta.push(["Status Data","Data aktif portal Semester Genap; cocokkan dengan SK pembagian tugas/piket yang berlaku."]);
+          if(genapRange&&getTodayISO()<genapRange.start)p.meta.push(["Status Kaldik","Semester Genap belum dimulai; laporan merupakan rencana penugasan."]);
+          if(t==="guruPiketGenap"){
+            var piket=state.jadwalPiketDetail||{},days=["Senin","Selasa","Rabu","Kamis","Jumat"],seen={},assignments=0,missing=0;
+            var groups=["sudirmanPagi","fortunaPagi","sudirmanSore"];
+            p.meta.push(["Sumber","Jadwal piket aktif tersimpan; belum ada arsip piket khusus semester."]);
+            p.headers=["No","Hari","Sudirman Pagi\n07.00 - 13.40 WIB","Fortuna Pagi\n07.00 - 13.40 WIB","Sudirman Sore\n13.40 - 15.30 WIB"];p.widths=[4,10,28,28,30];p.left=[2,3,4];p.dayColumn=1;
+            p.rows=days.map(function(day,i){
+              return [i+1,day].concat(groups.map(function(group){
+                var data=piket[group]&&piket[group][day];
+                if(!Array.isArray(data))return "Belum diatur";
+                var ids=Array.from(new Set(data.map(function(id){return clean(id).trim();}).filter(Boolean)));
+                if(!ids.length)return "Tidak ada petugas tercatat";
+                return ids.map(function(id,n){
+                  assignments++;seen[id]=true;
+                  var pt=staff.find(function(x){return x&&sameId(x.id,id);});
+                  if(!pt){missing++;return (n+1)+". ID "+id+" (nama belum ditemukan)";}
+                  var tendik=(state.tendikList||[]).some(function(x){return x&&sameId(x.id,id);});
+                  return (n+1)+". "+shown(pt.nama)+(tendik?" (Tendik)":"");
+                }).join("\n");
+              }));
+            });
+            p.summary="Jumlah PTK terjadwal: "+Object.keys(seen).length+"; penempatan piket per minggu: "+assignments+". Sumber: jadwal piket aktif, bukan bukti realisasi atau SK.";
+            if(missing)p.summary+=" Ada "+missing+" penempatan dengan nama PTK belum ditemukan.";
+          }else{
+            var taskRows=buildSyncedPembagianTugasRows();
+            function descriptions(r){
+              var pt=staff.find(function(x){return x&&sameId(x.id,r.ptkId);})||{};
+              var tasks=Array.isArray(r.tugasTambahan)?r.tugasTambahan.filter(Boolean):[];
+              var eq=tasks.reduce(function(n,k){return n+(Number(TUGAS_JTM_MAP[k])||0);},0),wali=r.ptkType==="guru"&&r.waliKelas?WALI_KELAS_EKUIVALENSI_JTM:0;
+              var taskList=(r.waliKelas?["Wali kelas "+r.waliKelas+" ("+wali+" JTM)"]:[]).concat(tasks.map(function(k){return clean(k)+(Object.prototype.hasOwnProperty.call(TUGAS_JTM_MAP,k)?" ("+(Number(TUGAS_JTM_MAP[k])||0)+" JTM)":" (ekuiv. belum ditetapkan)");}));
+              var role=r.ptkType==="tendik"?(shown(pt.jabatan)+(r.jenisGuru==="Tendik Rangkap Mengajar"?" / Rangkap Mengajar":"")):shown(r.jenisGuru);
+              return {r:r,role:role,tasks:taskList,ekuiv:wali+eq};
+            }
+            var detail=taskRows.map(descriptions);
+            if(t==="tugasTambahanGenap"){
+              detail=detail.filter(function(x){return x.r.ptkType==="guru"&&x.tasks.length>0;});
+              p.headers=["No","Nama Guru / NIP","Status / Jabatan","Tugas Tambahan dan Ekuiv.","JTM Mengajar","JTM Ekuiv.","Total JTM"];p.widths=[4,25,15,30,9,8,9];p.left=[1,2,3];
+              p.rows=detail.map(function(x,i){var r=x.r;return [i+1,shown(r.nama)+"\nNIP. "+shown(r.nip),shown(r.statusPegawai)+" / "+x.role,x.tasks.join("\n"),r.jtmJadwal,x.ekuiv,r.jtmTotal];});
+              p.summary="Guru dengan penugasan tambahan (termasuk wali kelas): "+detail.length+".";
+            }else{
+              p.headers=["No","Nama PTK / NIP","Status / Jabatan","Mata Pelajaran","Rombel","Tugas Tambahan","JTM Mengajar","JTM Ekuiv.","Total JTM"];p.widths=[4,20,13,15,11,16,7,7,7];p.left=[1,2,3,4,5];
+              p.rows=detail.map(function(x,i){var r=x.r;return [i+1,shown(r.nama)+"\nNIP. "+shown(r.nip),shown(r.statusPegawai)+" / "+x.role,shown(r.mapelList.join(", ")),shown(r.kelasList.join(", ")),shown(x.tasks.join("\n")),r.jtmJadwal,x.ekuiv,r.jtmTotal];});
+              var guruN=detail.filter(function(x){return x.r.ptkType==="guru";}).length;
+              p.summary="Jumlah PTK: "+detail.length+" ("+guruN+" guru, "+(detail.length-guruN)+" tendik).";
+            }
+            p.summary+=" Total JTM mengajar: "+detail.reduce(function(n,x){return n+(Number(x.r.jtmJadwal)||0);},0)+"; ekuivalensi: "+detail.reduce(function(n,x){return n+x.ekuiv;},0)+". Ekuivalensi mengikuti konfigurasi Portal Guru, bukan penetapan kelayakan TPG.";
+          }
+          if(!genapActive)p.summary+=" Draf: periksa data Genap sebelum penetapan.";
+          p.meta.push(["Penandatangan",p.guru],["NIP",p.nip]);
+          return p;
         }
         function buildAdminF4(f){
           if(!adminF4Access())throw Error("Menu laporan resmi khusus Wakakur dan Kepala Madrasah.");
@@ -24403,6 +24482,11 @@ function openF4Preview(reportType) {
           }
           var p={accountId:g.id,key:t,title:ADMIN_REPORTS[t].toUpperCase(),fileBase:"Laporan_"+safeName(t)+"_"+safeName(f.kelas)+"_"+getTodayISO(),school:shown(st.namaMadrasah),address:clean(st.alamatMadrasah),logo:logoData(),guru:shown(g.nama),nip:shown(g.nip),kepala:shown(st.namaKepala),nipKepala:shown(st.nipKepala),signingDate:documentSigningDateWib(),signerRole:getRoleKeyOfPtk(findPtkById(g.id))==="WAKAKUR"?"Waka Kurikulum":"Penyusun Laporan",paper:f.paper,landscape:!!f.landscape,meta:[["Tahun Pelajaran",shown(st.tahunPelajaran)],["Semester",dateSemester()]],headers:[],widths:[],left:[],rows:[],summary:"",admin:true};
           if(!/email\s*:/i.test(p.address))p.address+=" • Email: min4batangharijambi@gmail.com";
+          if(isAdminPersonnelReport(t)){
+            fillAdminPersonnelReport(p,f,staff,st);
+            if(p.headers.length!==p.widths.length||p.rows.some(function(r){return r.length!==p.headers.length;}))throw Error("Struktur tabel laporan tidak sesuai.");
+            return p;
+          }
           p.meta.push(["Rombel",f.kelas==="ALL"?"Semua "+cls.length+" rombel":"Kelas "+f.kelas]);
           if(dated)p.meta.push(["Periode",f.period==="day"?(attendance?adminDateLabel(f.date):f.date):(f.period==="semester"||f.period==="all")?(range?adminDateLabel(range.start)+" s.d. "+adminDateLabel(range.end):"Semua catatan tersimpan"):formatMonthIndo(f.month)]);
           if(attendance){
@@ -24549,10 +24633,11 @@ function openF4Preview(reportType) {
         function adminControl(label,inner){return '<label class="block text-[11px] font-bold text-emerald-100">'+label+inner+'</label>';}
         function adminSelect(key,label,opts){return adminControl(label,'<select data-admin-filter="'+key+'" class="block w-full bg-white text-slate-900 rounded-lg py-1 px-2 text-xs">'+opts+'</select>');}
         function renderAdminFilters(){
-          var f=adminF4.filters,host=document.getElementById("adminF4FilterBar"),t=f.type,dated=t.indexOf("jadwal")!==0&&t!=="nilaiRdm",showGuru=["presensiGuru","jurnalKbc","jadwalGuruMapel","jadwalGuruKelas"].indexOf(t)!==-1;
+          var f=adminF4.filters,host=document.getElementById("adminF4FilterBar"),t=f.type,personnel=isAdminPersonnelReport(t),dated=!personnel&&t.indexOf("jadwal")!==0&&t!=="nilaiRdm",showGuru=["presensiGuru","jurnalKbc","jadwalGuruMapel","jadwalGuruKelas"].indexOf(t)!==-1;
           if(!host)return;
           var a=adminSelect("type","Jenis Laporan",Object.keys(ADMIN_REPORTS).map(function(k){return adminOption(k,ADMIN_REPORTS[k],t);}).join(""));
-          a+=adminSelect("kelas","Rombel",(t!=="nilaiRdm"?adminOption("ALL","Semua Rombel",f.kelas):"")+ROMBEL_LIST.map(function(k){return adminOption(k,"Kelas "+k,f.kelas);}).join(""));
+          if(personnel)a+=adminControl("Semester",'<span class="block rounded-lg bg-white text-slate-900 px-2 py-1 text-xs font-bold">Genap</span>');
+          else a+=adminSelect("kelas","Rombel",(t!=="nilaiRdm"?adminOption("ALL","Semua Rombel",f.kelas):"")+ROMBEL_LIST.map(function(k){return adminOption(k,"Kelas "+k,f.kelas);}).join(""));
           if(showGuru)a+=adminSelect("guru","Guru / PTK",adminOption("ALL","Semua Guru",f.guru)+(state.guruList||[]).concat(state.tendikList||[]).map(function(g){return adminOption(g.id,g.nama,f.guru);}).join(""));
           if(t==="presensiGuru")a+=adminSelect("guruMode","Tampilan",adminOption("detail","Rincian per Sesi",f.guruMode)+adminOption("rekap","Rekap per PTK",f.guruMode));
           if(t==="jurnalKbc"||t==="nilaiRdm")a+=adminSelect("mapel","Mata Pelajaran",(t==="jurnalKbc"?adminOption("ALL","Semua Mapel",f.mapel):"")+MAPEL_LIST.map(function(m){return adminOption(m,m,f.mapel);}).join(""));
@@ -24581,13 +24666,13 @@ function openF4Preview(reportType) {
           clearAdminMatrixPdf();
           uiState.f4PaperSize=p.paper;uiState.f4Orientation=p.landscape?"landscape":"portrait";uiState.f4AutoFit=true;uiState.f4Title=p.title;
           // Khusus portal web: PDF yang sudah dipaginasi menjadi satu sumber untuk lihat, cetak dan simpan.
-          if(p.key==="jadwalKeseluruhan"&&!window.PortalDocumentExport&&modal&&zone){
+          if((p.key==="jadwalKeseluruhan"||isAdminPersonnelReport(p.key))&&!window.PortalDocumentExport&&modal&&zone){
             var bytes=makePdf(p),url=URL.createObjectURL(new Blob([bytes],{type:MIME_PDF}));
             adminF4.pdfView={model:p,bytes:bytes,url:url};
             modal.setAttribute("data-admin-pdf-preview","true");uiState.f4Html="";
             zone.replaceChildren();
             if(navigator.pdfViewerEnabled!==false){
-              var frame=document.createElement("iframe");frame.title="Pratinjau PDF Jadwal Keseluruhan";frame.src=url+"#view=FitH";zone.appendChild(frame);
+              var frame=document.createElement("iframe");frame.title="Pratinjau PDF "+p.title;frame.src=url+"#view=FitH";zone.appendChild(frame);
             }else{
               var msg=document.createElement("p");msg.className="p-4 text-sm";msg.textContent="Penampil PDF tidak tersedia di browser ini. Gunakan Cetak untuk membuka PDF atau Unduh PDF untuk membukanya dengan aplikasi pembaca PDF.";zone.appendChild(msg);
             }
