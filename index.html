@@ -10121,6 +10121,7 @@
             }
 ],
           _piketFortunaGenap2026Applied: true,
+          _piketFortunaGenap2026Revision: 2,
           jadwalPiketDetail: {
             "sudirmanPagi": {
               "Senin": ["GR-05", "GR-11"],
@@ -10453,6 +10454,8 @@
               restrictedSwitchPin: resolvedPinMerge,
               activePtkId: resolvedActivePtkId,
               settings: mergedSettings,
+              // Penanda migrasi harus mengikuti snapshot piket yang diterima, bukan mengikuti cache lokal.
+              _piketFortunaGenap2026Revision: piketFortunaRevisionForCloud(state, srcData),
               jamConfig: mergedJam,
               fullAccessPtkIds: mergedFullAccessIds,
               guruList: nextGuru,
@@ -10570,9 +10573,14 @@
         f4Html: ""
       };
 
-      // Penambahan sekali pada data lokal yang sudah tersimpan; tidak menimpa petugas lain.
+      // Revisi 2 memulihkan roster lama yang masuk lagi melalui cloud meski penanda lama sudah true.
+      // Setelah revisi diterapkan, perubahan piket oleh admin tetap dihormati pada snapshot tersebut.
+      function piketFortunaRevisionForCloud(local, incoming) {
+        var snapshot=incoming&&incoming.jadwalPiketDetail;
+        return Number(snapshot&&typeof snapshot==="object"?incoming._piketFortunaGenap2026Revision:local&&local._piketFortunaGenap2026Revision)||0;
+      }
       function ensurePiketFortunaGenap2026(s) {
-        if(!s||!s.settings||String(s.settings.tahunPelajaran||"").replace(/\s/g,"").replace("-","/")!=="2026/2027"||s._piketFortunaGenap2026Applied)return false;
+        if(!s||!s.settings||String(s.settings.tahunPelajaran||"").replace(/\s/g,"").replace("-","/")!=="2026/2027"||Number(s._piketFortunaGenap2026Revision)>=2)return false;
         if(!s.jadwalPiketDetail||typeof s.jadwalPiketDetail!=="object")return false;
         var group=s.jadwalPiketDetail.fortunaPagi;
         if(!group||typeof group!=="object")return false;
@@ -10584,7 +10592,14 @@
           if(s.jadwalPiket&&Array.isArray(s.jadwalPiket[day])&&s.jadwalPiket[day].indexOf(id)===-1)s.jadwalPiket[day].push(id);
         });
         s._piketFortunaGenap2026Applied=true;
+        s._piketFortunaGenap2026Revision=2;
         return changed;
+      }
+
+      // Jadwal harian, pratinjau dan seluruh format cetak memakai data piket yang sama.
+      function piketDetailForDisplay() {
+        if(ensurePiketFortunaGenap2026(state))saveState();
+        return state.jadwalPiketDetail||buildDefaultState().jadwalPiketDetail;
       }
 
       function loadState() {
@@ -10745,6 +10760,7 @@
               return g && g.id !== "GR-27" && String(g.nama || "").trim() !== "";
             });
             base._piketFortunaGenap2026Applied=parsed._piketFortunaGenap2026Applied===true;
+            base._piketFortunaGenap2026Revision=Number(parsed._piketFortunaGenap2026Revision)||0;
             if (parsed.jadwalPiketDetail && typeof parsed.jadwalPiketDetail === "object") {
               base.jadwalPiketDetail = {
                 sudirmanPagi: Object.assign({}, base.jadwalPiketDetail.sudirmanPagi, parsed.jadwalPiketDetail.sudirmanPagi || {}),
@@ -17616,8 +17632,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
           var selPenggantiId = uiState.piketPenggantiId || "";
           var selAlasan = uiState.piketAlasan || "Izin";
 
-          var defDetail = buildDefaultState().jadwalPiketDetail;
-          var jpDetail = state.jadwalPiketDetail || defDetail;
+          var jpDetail = piketDetailForDisplay();
 
           var daySchedules = (state.jadwalList || []).filter(function (jd) {
             return jd && jd.hari === editHari;
@@ -19632,8 +19647,7 @@ function openF4Preview(reportType) {
         } else if (activeType === "piketPengganti") {
           var fPiketTgl = uiState.piketDate || getTodayISO();
           var fPiketHari = getDayNameIndo(fPiketTgl);
-          var defDet = buildDefaultState().jadwalPiketDetail;
-          var detObj = state.jadwalPiketDetail || defDet;
+          var detObj = piketDetailForDisplay();
 
           title = "JADWAL PIKET GURU & PLO + DAFTAR PENGGANTI (" + esc(fPiketHari.toUpperCase()) + " • " + esc(fPiketTgl) + ")";
 
@@ -19819,7 +19833,7 @@ function openF4Preview(reportType) {
                   } else if (activeRepType === "piketPengganti") {
                     var pkSigTgl = uiState.piketDate || getTodayISO();
                     var pkSigHari = getDayNameIndo(pkSigTgl);
-                    var pkDetSig = state.jadwalPiketDetail || buildDefaultState().jadwalPiketDetail;
+                    var pkDetSig = piketDetailForDisplay();
                     var pkCandidateIds = []
                       .concat((pkDetSig.sudirmanPagi && pkDetSig.sudirmanPagi[pkSigHari]) || [])
                       .concat((pkDetSig.fortunaPagi && pkDetSig.fortunaPagi[pkSigHari]) || [])
@@ -24564,7 +24578,7 @@ function openF4Preview(reportType) {
             if(plan.notScheduled.length)p.summary+=" Belum mendapat giliran: "+plan.notScheduled.join("; ")+".";
             p.summary+=" Jadwal rencana, bukan catatan realisasi. Periksa agenda ujian madrasah, Ramadan dan kegiatan lokal; gunakan pengecualian pada Kaldik bila perlu.";
           }else if(t==="guruPiketGenap"){
-            var piket=state.jadwalPiketDetail||{},days=["Senin","Selasa","Rabu","Kamis","Jumat"],seen={},assignments=0,missing=0;
+            var piket=piketDetailForDisplay(),days=["Senin","Selasa","Rabu","Kamis","Jumat"],seen={},assignments=0,missing=0;
             var groups=["sudirmanPagi","fortunaPagi","sudirmanSore"];
             p.meta.push(["Sumber","Jadwal piket aktif tersimpan; belum ada arsip piket khusus semester."]);
             p.headers=["No","Hari","Sudirman Pagi\n07.00 - 13.40 WIB","Fortuna Pagi\n07.00 - 13.40 WIB","Sudirman Sore\n13.40 - 15.30 WIB"];p.widths=[4,10,28,28,30];p.left=[2,3,4];p.dayColumn=1;
