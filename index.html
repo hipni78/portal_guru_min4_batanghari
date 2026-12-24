@@ -876,7 +876,7 @@
         "Kepala Madrasah": 24,
         "Waka Kurikulum": 12,
         "Waka Kesiswaan": 12,
-        "Koordinator Bidang Kesiswaan": null,
+        "Koordinator Bidang Kesiswaan": 12,
         "Waka Sarpras": 12,
         "Waka Humas": 12,
         "Kepala Perpustakaan": 12,
@@ -885,7 +885,7 @@
         "Operator RDM / EMIS": 4
       };
 
-      // Tugas koordinasi ini belum memiliki ekuivalensi JTM yang ditetapkan.
+      // Ekuivalensi Koordinator Bidang Kesiswaan ditetapkan 12 JP oleh Wakakur.
       function tugasTambahanJtmLabel(tugas) {
         var n = TUGAS_JTM_MAP[tugas];
         return typeof n === "number" ? " (+" + n + " JTM)" : " (ekuiv. belum ditetapkan)";
