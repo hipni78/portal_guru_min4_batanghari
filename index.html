@@ -10311,9 +10311,13 @@
           return cur;
         }
 
-        return fetch(pullUrl, { method: "GET", cache: "no-store" })
+        var pullFetchOptions = { method: "GET", cache: "no-store" };
+        if (opts.autoRequest && opts.autoRequest.controller) pullFetchOptions.signal = opts.autoRequest.controller.signal;
+        return fetch(pullUrl, pullFetchOptions)
           .then(function (r) { return r.text(); })
           .then(function (txt) {
+            // Never apply an automatic response after logout/account change/timeout.
+            if (opts.autoRequest && !isCurrentAutomaticCloudPull_(opts.autoRequest)) return;
             var parsed = null;
             try { parsed = JSON.parse(txt); } catch (eP) { parsed = null; }
             var srcData = unwrapCloudPayload(parsed || txt);
@@ -10524,6 +10528,89 @@
             if (!isSilent) showToast("Gagal menarik data dari Sheet (periksa URL / akses deployment GAS: Anyone).", "error");
           });
       }
+
+      // STARTUP PERFORMANCE: one background pull, only after server-verified login.
+      // Manual pull, merging, cloud addresses and authentication remain unchanged.
+      var portalStartupSession_ = null;
+      var automaticCloudTimer_ = null;
+      var automaticCloudPull_ = null;
+      var lastAutomaticCloudStart_ = null;
+      var startupVersionTimer_ = null;
+      var startupVersionChecked_ = false;
+      var AUTO_CLOUD_MIN_GAP_MS = 8000;
+      var AUTO_CLOUD_TIMEOUT_MS = 30000;
+
+      function startupSessionIsCurrent_(session) {
+        return !!session && session === portalStartupSession_ &&
+          window.__portalAuthAccount === session.account &&
+          !session.account.mustChangePassword &&
+          String(state.activePtkId || "") === String(session.account.ptkId || "");
+      }
+      function isCurrentAutomaticCloudPull_(request) {
+        return automaticCloudPull_ === request && startupSessionIsCurrent_(request.session);
+      }
+      function stopPortalStartupSync_() {
+        portalStartupSession_ = null;
+        if (automaticCloudTimer_ !== null) clearTimeout(automaticCloudTimer_);
+        if (startupVersionTimer_ !== null) clearTimeout(startupVersionTimer_);
+        automaticCloudTimer_ = null;
+        startupVersionTimer_ = null;
+        lastAutomaticCloudStart_ = null;
+        var request = automaticCloudPull_;
+        automaticCloudPull_ = null;
+        if (request) {
+          if (request.timeout !== null) clearTimeout(request.timeout);
+          if (request.controller) request.controller.abort();
+        }
+      }
+      function queueAutomaticCloudPull_(delay) {
+        var session = portalStartupSession_;
+        if (!startupSessionIsCurrent_(session) || document.hidden ||
+            automaticCloudTimer_ !== null || automaticCloudPull_) return false;
+        if (lastAutomaticCloudStart_ !== null &&
+            Date.now() - lastAutomaticCloudStart_ < AUTO_CLOUD_MIN_GAP_MS) return false;
+        automaticCloudTimer_ = setTimeout(function () {
+          automaticCloudTimer_ = null;
+          if (!startupSessionIsCurrent_(session) || document.hidden || automaticCloudPull_) return;
+          lastAutomaticCloudStart_ = Date.now();
+          var request = { session: session, controller: typeof AbortController === "function" ? new AbortController() : null, timeout: null };
+          automaticCloudPull_ = request;
+          function finish() {
+            if (request.timeout !== null) clearTimeout(request.timeout);
+            if (automaticCloudPull_ === request) automaticCloudPull_ = null;
+          }
+          request.timeout = setTimeout(function () {
+            // Free the scheduler even if the transport hangs; a late result is discarded.
+            finish();
+            if (request.controller) request.controller.abort();
+          }, AUTO_CLOUD_TIMEOUT_MS);
+          try {
+            Promise.resolve(syncFromCloud({ silent: true, autoRequest: request })).then(finish, finish);
+          } catch (err) { finish(); }
+        }, Math.max(0, Number(delay) || 0));
+        return true;
+      }
+      function scheduleStartupVersionCheck_() {
+        var session = portalStartupSession_;
+        if (startupVersionChecked_ || startupVersionTimer_ !== null ||
+            !startupSessionIsCurrent_(session) || document.hidden) return;
+        startupVersionTimer_ = setTimeout(function () {
+          startupVersionTimer_ = null;
+          if (!startupSessionIsCurrent_(session) || document.hidden || startupVersionChecked_) return;
+          startupVersionChecked_ = true;
+          try { checkServerVersionUpdate({ silent: true, forceShow: false }); } catch (err) {}
+        }, 3000);
+      }
+      function startPortalStartupSync_(account) {
+        if (!account || window.__portalAuthAccount !== account || account.mustChangePassword) return;
+        if (!portalStartupSession_ || portalStartupSession_.account !== account) {
+          stopPortalStartupSync_();
+          portalStartupSession_ = { account: account };
+        }
+        queueAutomaticCloudPull_(350);
+        scheduleStartupVersionCheck_();
+      }
+      // END STARTUP PERFORMANCE.
 
       var state = loadState();
       alignScheduleClockFields_(state);
@@ -12797,26 +12884,13 @@ function buildFormattedWaAnnouncementText(pgmObj) {
       // Wakakur menarik pembaruan operasional guru berkala; tidak berjalan saat tab tersembunyi/ada input aktif.
       if (!window.__min4WakaAutoPullStarted) {
         window.__min4WakaAutoPullStarted = true;
-        window.__min4WakaPullBusy = false;
         setInterval(function() {
           if (!state || document.hidden || String(state.activePtkId || "") !== "GR-08") return;
           var activeEl = document.activeElement;
           if (activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName)) return;
-          if (window.__min4WakaPullBusy) return;
-          var authToken = "";
-          try { authToken = sessionStorage.getItem("MIN4_PORTAL_AUTH_TOKEN") || ""; } catch (eToken) {}
-          if (!authToken) return;
-          window.__min4WakaPullBusy = true;
-          try {
-            var pullResult = syncFromCloud({ silent:true });
-            if (pullResult && typeof pullResult.finally === "function") {
-              pullResult.finally(function(){ window.__min4WakaPullBusy = false; });
-            } else {
-              window.__min4WakaPullBusy = false;
-            }
-          } catch (errPull) {
-            window.__min4WakaPullBusy = false;
-          }
+          var account = window.__portalAuthAccount;
+          if (!account || account.ptkId !== "GR-08" || account.role !== "wakakur") return;
+          queueAutomaticCloudPull_(0);
         }, 30000);
       }
 
@@ -22401,11 +22475,10 @@ function openF4Preview(reportType) {
       if (authGateLogo) authGateLogo.src = LOGO_KEMENAG_URI;
       updateLiveClock();
       setInterval(updateLiveClock, 1000);
-      renderDashboard();
+      // Dashboard is rendered by the verified login result, not behind the login gate.
       setTimeout(function () {
         try { checkScheduleAlertsAndNotify(true); } catch (eAlert) {}
         /* runScheduledWaAnnouncements otomatis dimatikan agar tidak kirim berulang */
-        try { syncFromCloud({ silent: true }); } catch (ePullInit) {}
       }, 600);
       setInterval(function () {
         try { if (typeof refreshMainMenuCardsByRole === 'function') refreshMainMenuCardsByRole(); } catch (eRmc) {}
@@ -22416,7 +22489,8 @@ function openF4Preview(reportType) {
       document.addEventListener("visibilitychange", function () {
         if (!document.hidden) {
           syncAutoCurrentDateIfRolledOver(false);
-          try { syncFromCloud({ silent: true }); } catch (eVis) {}
+          queueAutomaticCloudPull_(200);
+          scheduleStartupVersionCheck_();
         }
       });
       window.addEventListener("focus", function () {
@@ -23812,11 +23886,12 @@ function openF4Preview(reportType) {
         function notifyAuthPeer_(){
           if(!nativeReady||!authPeer)return;
           try{
-            authPeer.postMessage({type:"PORTAL_AUTH_DEVICE_CONFIG",available:nativeAvailable},authPeerOrigin);
+            authPeer.postMessage({type:"PORTAL_AUTH_DEVICE_CONFIG",available:nativeAvailable,resumePending:!!token&&!resumeSent},authPeerOrigin);
             if(token&&!resumeSent){resumeSent=true;authPeer.postMessage({type:"PORTAL_AUTH_RESUME",token:token},authPeerOrigin);}
           }catch(ignore){}
         }
         function clearRememberedPortalSession_(){
+          stopPortalStartupSync_();
           specialBellLogout_();
           token="";rememberCancelled=true;
           try{sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN");}catch(ignore){}
@@ -24018,6 +24093,8 @@ function openF4Preview(reportType) {
             console.error("Portal login berhasil, tetapi render dashboard mengalami kendala:", eRenderAuth);
             showToast("Login berhasil. Ada kendala saat memperbarui tampilan; muat ulang halaman jika perlu.", "warning");
           }
+          // First background update starts once the verified dashboard has been rendered.
+          startPortalStartupSync_(account);
         });
         // Handler logout dipasang melalui delegasi dokumen di bawah agar tetap aktif
         // walaupun kartu profil dirender ulang oleh dashboard.
@@ -24073,28 +24150,6 @@ function openF4Preview(reportType) {
         }).then(function () {finishLocalLogout_(true);}).catch(function () {finishLocalLogout_(false);});
       }, true);
 
-            // Fallback safety check for menu cards & dashboard schedule + auto-sync cloud
-      try {
-        if (typeof renderHomeToday === "function") {
-          renderHomeToday();
-        }
-        if (typeof refreshMainMenuCardsByRole === "function") {
-          refreshMainMenuCardsByRole();
-          setTimeout(refreshMainMenuCardsByRole, 120);
-        }
-        if (typeof syncFromCloud === "function") {
-          setTimeout(function () {
-            try { syncFromCloud({ silent: true }); } catch (eAutoPull) {}
-          }, 450);
-        }
-        if (typeof checkServerVersionUpdate === "function") {
-          setTimeout(function () {
-            try { checkServerVersionUpdate({ silent: true, forceShow: false }); } catch (eVer) {}
-          }, 900);
-        }
-      } catch (errInit) {
-        console.error("Init fallback error:", errInit);
-      }
       // UNDuhan Guru: diletakkan dalam bootPortalApp agar membaca state akun yang sebenarnya.
       (function initGuruDocumentExports_() {
         "use strict";

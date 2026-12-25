@@ -1317,7 +1317,19 @@ function buildPortalLoginChoices_(st) {
 }
 function portalLoginChoices_() {
   try{
-    return {ok:true,choices:buildPortalLoginChoices_(readFullPortalState_())};
+    var cache=null, key="PORTAL_LOGIN_CHOICES_PUBLIC_V1";
+    try{
+      cache=CacheService.getScriptCache();
+      var cached=cache.get(key);
+      if(cached){
+        var decoded=JSON.parse(cached);
+        if(Array.isArray(decoded)&&decoded.length)return {ok:true,choices:decoded};
+      }
+    }catch(ignore){}
+    var choices=buildPortalLoginChoices_(readFullPortalState_());
+    // Daftar publik saja, maksimal 30 detik; tidak untuk otorisasi/login.
+    try{if(cache&&choices.length)cache.put(key,JSON.stringify(choices),30);}catch(ignore){}
+    return {ok:true,choices:choices};
   }catch(err){
     // Form login manual tetap tersedia bila data GTK atau cloud belum tersedia.
     return {ok:false,error:"Daftar GTK belum tersedia. Masukkan ID PTK/username secara manual."};
@@ -1446,7 +1458,7 @@ function loginPortalAccount_(p) {
       sh.getRange(a.row,10,1,2).setValues([[failures,until]]);
       return {ok:false,error:until?"Terlalu banyak percobaan. Akun dikunci 15 menit.":"Kata sandi salah."};
     }
-    authAccountSheet_().getRange(a.row,10,1,2).setValues([[0,0]]);
+    if(a.failures!==0||a.lockUntil!==0)authAccountSheet_().getRange(a.row,10,1,2).setValues([[0,0]]);
     var rememberDevice=p.rememberDevice===true&&!a.mustChange;
     var token=authNewToken_(), hash=authTokenHash_(token), created=new Date(now), expires=new Date(now+(rememberDevice?AUTH_REMEMBER_HOURS:AUTH_SESSION_HOURS)*3600000);
     authSessionSheet_().appendRow([hash,a.ptkId,a.role,created,expires,"",created]);
@@ -1458,13 +1470,27 @@ function loginPortalAccount_(p) {
 function requirePortalSession_(token) {
   token=String(token||"").trim();if(!token)return null;
   var hash=authTokenHash_(token), sh=authSessionSheet_(), n=sh.getLastRow();if(n<2)return null;
-  var rows=sh.getRange(2,1,n-1,7).getValues(), now=Date.now();
-  for(var i=rows.length-1;i>=0;i--){
-    var r=rows[i], expiry=new Date(r[4]).getTime();
+  var matches=[];
+  try{
+    var hits=sh.getRange(2,1,n-1,1).createTextFinder(hash).matchEntireCell(true).matchCase(true).useRegularExpression(false).findAll();
+    var rowNumbers=hits.map(function(hit){return hit.getRow();}).sort(function(a,b){return b-a;});
+    for(var j=0;j<rowNumbers.length;j++){
+      var rn=rowNumbers[j];
+      matches.push({row:rn,values:sh.getRange(rn,1,1,7).getValues()[0]});
+    }
+  }catch(err){
+    // Fallback kompatibilitas, tetap baca data otorisasi terbaru.
+    matches=[];
+    var rows=sh.getRange(2,1,n-1,7).getValues();
+    for(var i=rows.length-1;i>=0;i--)if(String(rows[i][0])===hash)matches.push({row:i+2,values:rows[i]});
+  }
+  var now=Date.now();
+  for(var k=0;k<matches.length;k++){
+    var r=matches[k].values, expiry=new Date(r[4]).getTime();
     if(String(r[0])===hash && !r[5] && expiry>now){
       var a=authRows_().filter(function(x){return x.ptkId===String(r[1]);})[0];
       if(!a||!a.active||a.role!==String(r[2]))return null;
-      sh.getRange(i+2,7).setValue(new Date());
+      sh.getRange(matches[k].row,7).setValue(new Date());
       return {tokenHash:hash,account:a,expiresAt:new Date(expiry).toISOString(),rememberDevice:!a.mustChange&&expiry-new Date(r[3]).getTime()>AUTH_SESSION_HOURS*3600000};
     }
   }

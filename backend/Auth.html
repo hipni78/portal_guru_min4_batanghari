@@ -128,7 +128,26 @@
   try{var savedId=localStorage.getItem("min4RememberLoginId");if(savedId){el("loginId").value=savedId;el("rememberLoginId").checked=true;}}catch(ignore){}
   el("rememberLoginId").addEventListener("change",function(){if(!this.checked){try{localStorage.removeItem("min4RememberLoginId");}catch(ignore){}}});
   // Pilihan akun hanya mengisi ID; autentikasi tetap menggunakan sandi server.
-  var choicesReady=false, choicesLoading=false;
+  var choicesReady=false, choicesLoading=false, choicesTimer=null, authPriority=false;
+  function cancelQuickAccounts_(){
+    if(choicesTimer!==null){clearTimeout(choicesTimer);choicesTimer=null;}
+  }
+  function quickAccountsOnDemand_(){
+    if(choicesReady||choicesLoading)return;
+    el("quickAccountStatus").textContent="Ketik ID PTK atau muat daftar GTK.";
+    el("quickAccountRetry").classList.remove("hidden");
+  }
+  function scheduleQuickAccounts_(delay){
+    if(choicesReady||choicesLoading||authPriority)return;
+    cancelQuickAccounts_();
+    choicesTimer=setTimeout(function(){choicesTimer=null;loadQuickAccounts_();},delay);
+  }
+  function prioritizeAuth_(){
+    authPriority=true;cancelQuickAccounts_();quickAccountsOnDemand_();
+  }
+  function releaseAuthPriority_(){
+    authPriority=false;scheduleQuickAccounts_(0);
+  }
   var roleLabels={kepala:"Kepala Madrasah",wakakur:"Waka Kurikulum",guru:"Guru",tendik:"Tenaga Kependidikan"};
   function syncQuickAccount_(){
     var select=el("quickAccount"), id=el("loginId").value.trim().toLowerCase(), found="";
@@ -161,7 +180,8 @@
     syncQuickAccount_();
   }
   function loadQuickAccounts_(){
-    if(choicesLoading)return;
+    cancelQuickAccounts_();
+    if(choicesLoading||authPriority||busy)return;
     choicesLoading=true;choicesReady=false;
     el("quickAccount").disabled=true;
     el("quickAccountStatus").textContent="Memuat daftar GTK...";
@@ -180,7 +200,10 @@
     el("loginPassword").focus();
   });
   el("loginId").addEventListener("input",syncQuickAccount_);
-  el("quickAccountRetry").addEventListener("click",loadQuickAccounts_);
+  el("quickAccountRetry").addEventListener("click",function(){
+    if(busy)return;
+    authPriority=false;loadQuickAccounts_();
+  });
   function message(id,text,ok){var n=el(id);n.className="msg "+(ok?"ok":"error");n.textContent=text;}
   function show(panel){["loginPanel","changePanel"].forEach(function(id){el(id).classList.toggle("hidden",id!==panel);});}
   function setRunButtonsDisabled_(disabled){
@@ -220,14 +243,15 @@
     el("loginPassword").value="";
   }
   function afterAuth(res){
-    if(!res||!res.ok){message("loginMsg",res&&res.error||"Login gagal.",false);return;}
+    if(!res||!res.ok){message("loginMsg",res&&res.error||"Login gagal.",false);releaseAuthPriority_();return;}
     try{if(el("rememberLoginId").checked)localStorage.setItem("min4RememberLoginId",el("loginId").value.trim());else localStorage.removeItem("min4RememberLoginId");}catch(ignore){}
     token=res.token||"";
-    if(!token){message("loginMsg","Server tidak mengembalikan token sesi.",false);return;}
+    if(!token){message("loginMsg","Server tidak mengembalikan token sesi.",false);releaseAuthPriority_();return;}
     if(res.account&&res.account.mustChangePassword){show("changePanel");return;}
     publish(res.account,res);
   }
   el("loginBtn").addEventListener("click",function(){
+    prioritizeAuth_();
     message("loginMsg","Memeriksa akun...",true);
     run("auth_login",{login:el("loginId").value.trim(),password:el("loginPassword").value,rememberDevice:deviceRememberAvailable&&el("rememberDevice").checked},afterAuth);
   });
@@ -267,7 +291,9 @@
   window.addEventListener("hashchange",handleAdminHashRequest_);
   var isAdminHashRequest=String(window.location.hash||"").indexOf("#PORTAL_AUTH_ADMIN_REQUEST=")===0;
   handleAdminHashRequest_();
-  if(!isAdminHashRequest)loadQuickAccounts_();
+  // Tunggu handshake perangkat supaya resume tidak bersaing dengan snapshot GTK.
+  // Fallback untuk host lama/standalone; login manual tetap tersedia.
+  if(!isAdminHashRequest){quickAccountsOnDemand_();scheduleQuickAccounts_(1800);}
   window.addEventListener("message",function(e){
     if(!e.data||typeof e.data!=="object")return;
     if(e.source!==parent&&e.source!==window.top)return;
@@ -292,6 +318,7 @@
           el("loginId").value="";
           syncQuickAccount_();
           message("loginMsg","Anda telah keluar. Silakan masuk dengan akun lain.",true);
+          releaseAuthPriority_();
         }else{
           window.top.postMessage({type:"PORTAL_AUTH_LOGOUT_RESULT",ok:false,error:res&&res.error||"Sesi gagal diakhiri."},"*");
         }
@@ -302,14 +329,17 @@
       deviceRememberAvailable=e.data.available===true;
       el("rememberDeviceWrap").classList.toggle("hidden",!deviceRememberAvailable);
       if(!deviceRememberAvailable)el("rememberDevice").checked=false;
+      if(e.data.resumePending===true)prioritizeAuth_();
+      else if(!isAdminHashRequest)scheduleQuickAccounts_(350);
       return;
     }
     if(e.data.type!=="PORTAL_AUTH_RESUME"||!e.data.token)return;
+    prioritizeAuth_();
     message("loginMsg","Memeriksa sesi perangkat...",true);
     run("auth_me",{token:String(e.data.token)},function(res){
       if(res&&res.ok&&res.account&&!res.account.mustChangePassword){token=String(e.data.token);publish(res.account,res);}
-      else if(res&&res.transportError){message("loginMsg","Koneksi terputus. Buka ulang aplikasi untuk mencoba sesi tersimpan.",false);window.top.postMessage({type:"PORTAL_AUTH_RETRY"},"*");}
-      else{message("loginMsg","Sesi telah berakhir. Silakan masuk kembali.",false);window.top.postMessage({type:"PORTAL_AUTH_INVALID"},"*");}
+      else if(res&&res.transportError){message("loginMsg","Koneksi terputus. Buka ulang aplikasi untuk mencoba sesi tersimpan.",false);window.top.postMessage({type:"PORTAL_AUTH_RETRY"},"*");releaseAuthPriority_();}
+      else{message("loginMsg","Sesi telah berakhir. Silakan masuk kembali.",false);window.top.postMessage({type:"PORTAL_AUTH_INVALID"},"*");releaseAuthPriority_();}
     });
   });
   if(!isAdminHashRequest)window.top.postMessage({type:"PORTAL_AUTH_READY"},"*");
