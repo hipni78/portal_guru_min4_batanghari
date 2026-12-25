@@ -1,0 +1,78 @@
+name: Publish approved DEV 14987 optional update
+on:
+  push:
+    branches:
+      - portal-laptop-responsive-dev-20261219
+    paths:
+      - .github/workflows/publish-dev-14987-test.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-min4-dev-14987
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: "51286166183"
+      SOURCE_SHA: "718ea0e6f034ea3ddf8bd5763c0231cc030dab11"
+      TAG: "portal-min4-dev-14987"
+    steps:
+      - name: Verify successful DEV source build
+        shell: bash
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" > run.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "portal-laptop-responsive-dev-20261219" and .conclusion == "success"' run.json
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag already exists; refusing to overwrite."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: Portal-Guru-MIN4-DEV-update
+          run-id: 51286166183
+          github-token: ${{ github.token }}
+          path: update
+      - name: Verify optional update metadata and exact APK bytes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile, io
+          p=pathlib.Path("update")
+          apk=(p/"Portal-Guru-MIN4-Batang-Hari.apk").read_bytes()
+          m=json.loads((p/"portal-min4-dev-update.json").read_text())
+          assert m["channel"]=="dev"
+          assert m["packageName"]=="com.min4batanghari.portal.dev"
+          assert m["versionCode"]==14987 and m["versionName"]=="14.9.87-DEV"
+          assert m["mandatory"] is False
+          assert m["sizeBytes"]==len(apk)==3796087
+          assert m["sha256"]==hashlib.sha256(apk).hexdigest()=="8ad254bf50a5689a0fcb71244f1c4b3a71684ba53bc80af2bf489bd7931c4e65"
+          assert m["apkUrl"]=="https://github.com/hipni78/portal_guru_min4_batanghari/releases/download/portal-min4-dev-14987/Portal-Guru-MIN4-Batang-Hari.apk"
+          with zipfile.ZipFile(io.BytesIO(apk)) as z:
+              assert z.testzip() is None
+              html=z.read("assets/index.html").decode("utf-8")
+              assert "14.9.87-DEV" in html and "YASINAN_BERSAMA" in html and "MULAI_KBM_JUMAT" in html and "12:40" in html
+              assert '3: ["09:30", "10:00"], 4: ["10:00", "10:30"], 5: ["10:30", "11:00"]' in html
+              assert "MAX_SPECIAL_BELL_CHARS=3000" in html and "sBellCount" in html and "inferSpecialBellTone_" in html
+              assert "sBellDeleteTest" in html and "sBellDeleteAll" in html and "auth_special_bell_delete_history" in html
+              assert "classes.dex" in z.namelist()
+              dex=b''.join(z.read(n) for n in z.namelist() if n.startswith('classes') and n.endswith('.dex'))
+              assert b'Kesiapan Notifikasi' in dex and b'lastDeliveryDelayMs' in dex
+          print("Verified exact signed build, optional DEV update.", m["sizeBytes"], m["sha256"])
+          PY
+      - name: Publish approved optional prerelease
+        shell: bash
+        run: |
+          gh release create "$TAG" update/Portal-Guru-MIN4-Batang-Hari.apk update/portal-min4-dev-update.json --target "$SOURCE_SHA" --title "Portal Guru MIN4 14.9.87-DEV (Bel Khusus dan Riwayat)" --notes "Pembaruan DEV opsional: pengelolaan riwayat Bel Khusus (satu per satu, tes, semua) khusus Wakakur dengan konfirmasi. Firebase DEV mendukung pilihan guru, tendik, semua serta tes ke HP Wakakur; hanya perangkat aktif terdaftar. Bel reguler dan kalender pendidikan tidak diubah. Jeda notifikasi antarperangkat masih mungkin terjadi. Bukan rilis stabil." --prerelease --latest=false
+      - name: Verify publicly discoverable release
+        shell: bash
+        run: |
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets,url | jq -e '.isDraft == false and .isPrerelease == true and .tagName == "portal-min4-dev-14987" and ([.assets[].name] | index("Portal-Guru-MIN4-Batang-Hari.apk") != null) and ([.assets[].name] | index("portal-min4-dev-update.json") != null)'

@@ -1315,6 +1315,10 @@
         if (!evList.length) return;
 
         if (state.pengingatWaktu.enabled === false) return;
+        // Pada APK Android, AlarmManager native menjadi satu-satunya pemutar
+        // bel dan narasi. Hindari notifikasi/suara kedua dari timer WebView.
+        if (window.AndroidBell && typeof window.AndroidBell.platform === "function"
+            && window.AndroidBell.platform() === "android-native-alarm") return;
         var nowHm = getNowHHMM();
         for (var i = 0; i < evList.length; i++) {
           var ev = evList[i];

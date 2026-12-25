@@ -3,8 +3,21 @@ name: Build Android APK - Portal Guru MIN 4
 
 on:
   push:
-    branches: ["main", "pengembangan-bel-otomatis-v1", "integrasi-azan-audio-background-v14-9-59-dev"]
+    branches: ["main", "pengembangan-bel-otomatis-v1", "integrasi-azan-audio-background-v14-9-59-dev", "portal-laptop-responsive-dev-20261219"]
   workflow_dispatch:
+    inputs:
+      prepare_dev_release:
+        description: "Siapkan draft GitHub Release DEV (belum dipublikasikan)"
+        type: boolean
+        default: false
+      mandatory:
+        description: "Pembaruan wajib setelah release dipublikasikan"
+        type: boolean
+        default: false
+      notes:
+        description: "Catatan pembaruan"
+        type: string
+        default: "Pembaruan Portal Guru MIN4 DEV."
 
 jobs:
   build-apk:
@@ -59,6 +72,10 @@ jobs:
             cp "../index.html" "app/src/main/assets/index.html"
           fi
 
+      - name: Stamp DEV APK header version
+        if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+        run: python3 tools/stamp_dev_version.py stamp app/build.gradle app/src/main/assets/index.html
+
       - name: Prepare permanent DEV signing key
         shell: bash
         env:
@@ -73,6 +90,18 @@ jobs:
           fi
           echo "$MIN4_DEV_KEYSTORE_BASE64" | base64 --decode > app/min4-dev-release.jks
           test -s app/min4-dev-release.jks
+
+      - name: Verify Firebase DEV config and isolated special bell tests
+        if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+        shell: bash
+        run: |
+          python3 -c 'import json; x=json.load(open("app/google-services.json")); assert x["project_info"]["project_id"]=="portal-guru-min4-dev"; assert any(c["client_info"]["android_client_info"]["package_name"]=="com.min4batanghari.portal.dev" for c in x["client"])'
+          node ../tools/test_special_bell_dev.cjs
+          node ../tools/test_school_bell_dev.cjs
+          node ../tools/test_bell_simulation_dev.cjs
+          node ../tools/test_presensi_libur_dev.cjs
+          node ../tools/test_pantau_libur_dev.cjs
+          node ../tools/test_guru_exports_dev.cjs
 
       - name: Build signed DEV APK
         env:
@@ -94,3 +123,69 @@ jobs:
           name: Portal-Guru-MIN4-Batang-Hari
           path: android-webview-app/app/build/outputs/apk/release/Portal-Guru-MIN4-Batang-Hari.apk
           if-no-files-found: error
+
+      - name: Set up Android tools for DEV metadata
+        if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "build-tools;34.0.0"
+
+      - name: Generate DEV update metadata
+        if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+        shell: bash
+        env:
+          MANDATORY: ${{ inputs.mandatory && 'true' || 'false' }}
+          NOTES: ${{ inputs.notes || 'Pembaruan Portal Guru MIN4 DEV.' }}
+        run: |
+          TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0"
+          test -x "$TOOLS/aapt"
+          test -x "$TOOLS/apksigner"
+          APK_DIR="app/build/outputs/apk/release"
+          python3 -m unittest discover -s tools -v
+          python3 tools/dev_update_metadata.py "$APK_DIR/Portal-Guru-MIN4-Batang-Hari.apk" "$APK_DIR/portal-min4-dev-update.json" --aapt "$TOOLS/aapt" --apksigner "$TOOLS/apksigner" --mandatory "$MANDATORY" --notes "$NOTES"
+
+      - name: Verify DEV APK header against actual version
+        if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+        run: python3 tools/stamp_dev_version.py verify app/build/outputs/apk/release/Portal-Guru-MIN4-Batang-Hari.apk app/build/outputs/apk/release/portal-min4-dev-update.json
+
+      - name: Upload DEV update bundle
+        if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Portal-Guru-MIN4-DEV-update
+          path: |
+            android-webview-app/app/build/outputs/apk/release/Portal-Guru-MIN4-Batang-Hari.apk
+            android-webview-app/app/build/outputs/apk/release/portal-min4-dev-update.json
+          if-no-files-found: error
+
+  prepare-dev-release:
+    if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219' && github.event_name == 'workflow_dispatch' && inputs.prepare_dev_release
+    needs: build-apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Portal-Guru-MIN4-DEV-update
+          path: update
+      - name: Prepare unpublished DEV release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          CODE=$(jq -er '.versionCode' update/portal-min4-dev-update.json)
+          VERSION=$(jq -er '.versionName' update/portal-min4-dev-update.json)
+          TAG="portal-min4-dev-$CODE"
+          # Never overwrite a release or tag with the same versionCode.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release already exists. Increase versionCode before another release."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag already exists. Refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$TAG" update/Portal-Guru-MIN4-Batang-Hari.apk update/portal-min4-dev-update.json --target "$COMMIT_SHA" --title "Portal Guru MIN4 $VERSION" --notes "DEV — periksa APK dan metadata, lalu publish secara manual." --draft --prerelease

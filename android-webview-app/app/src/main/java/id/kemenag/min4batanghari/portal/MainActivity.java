@@ -43,11 +43,16 @@ import java.util.List;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
+    private SkpDriveAndroid skpDrive;
+    private GuruDocumentExportBridge guruDocumentExport;
+    private ApkUpdater apkUpdater;
     private static final int PERM_REQUEST_CODE = 101;
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
     private static final String KEY_CACHED_HTML = "cached_server_html";
     private static final String KEY_CACHED_VER = "cached_server_version";
-    private static final String CURRENT_VERSION = "14.9.64-DEV";
+    private static final String CURRENT_VERSION = "14.9.87-DEV";
+    private static final String KEY_READINESS_PROMPT = "special_bell_readiness_14986";
+    private boolean readinessShowing;
 
     private PermissionRequest pendingWebPermissionRequest;
 
@@ -76,11 +81,23 @@ public class MainActivity extends AppCompatActivity {
 
         // Jangan meminta izin kamera/mikrofon sebelum Activity dan WebView siap.
         webView = new WebView(this);
+        // The WebView fills the available content area; update prompts are native dialogs.
         setContentView(webView);
+        apkUpdater = new ApkUpdater(this);
         webView.addJavascriptInterface(new NativeBellBridge(this), "AndroidBell");
+        guruDocumentExport = new GuruDocumentExportBridge(this, webView);
+        // Restrict the new Drive flow to the DEV bundled portal. Existing WebView state stays intact.
+        skpDrive = new SkpDriveAndroid(this, webView);
+        new RememberedPortalSession(this, webView);
+        new SpecialBellBridge(this, webView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
+        // Enable native two-finger pinch zoom without floating zoom buttons.
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
+        settings.setUseWideViewPort(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
@@ -95,6 +112,30 @@ public class MainActivity extends AppCompatActivity {
         }
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (isBundledPortal(url) && isBundledPortal(view.getUrl())) {
+                    view.evaluateJavascript(
+                        "(function(){var a=document.getElementById('portalAppSettingsLink');if(a)a.removeAttribute('hidden');})()", null);
+                }
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                if (request != null && "min4portal".equals(request.getUrl().getScheme())) {
+                    // Consume the internal URL, but only open settings for a real
+                    // user tap in the bundled portal's main frame.
+                    if (request.isForMainFrame() && request.hasGesture()
+                        && isBundledPortal(view.getUrl())
+                        && "min4portal://app-settings".equals(request.getUrl().toString())) {
+                        showAppSettings();
+                    }
+                    return true;
+                }
+                return super.shouldOverrideUrlLoading(view, request);
+            }
+
             @Override
             public void onReceivedError(
                 WebView view,
@@ -166,6 +207,126 @@ public class MainActivity extends AppCompatActivity {
 
         // Pemeriksaan jaringan berjalan setelah tampilan siap.
         checkServerUpdateInBackground();
+    }
+
+    private static boolean isBundledPortal(String url) {
+        return "file:///android_asset/index.html".equals(url);
+    }
+
+    private void showAppSettings() {
+        if (isFinishing() || isDestroyed() || apkUpdater == null) return;
+        new AlertDialog.Builder(this)
+            .setTitle("Pengaturan aplikasi")
+            .setMessage("Portal Guru MIN 4 Batang Hari\nVersi terpasang: " + CURRENT_VERSION
+                + "\n\nPembaruan diperiksa otomatis ketika aplikasi dibuka dan secara berkala saat digunakan.")
+            .setPositiveButton("Cek pembaruan APK", (d, which) -> {
+                if (apkUpdater != null) apkUpdater.manualCheck();
+            })
+            .setNeutralButton("Kesiapan notifikasi", (d, which) -> showNotificationReadiness(false))
+            .setNegativeButton("Tutup", null)
+            .show();
+    }
+
+    private boolean bellNotificationsAllowed() {
+        if (!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) return false;
+        if (Build.VERSION.SDK_INT >= 26) {
+            android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+            if (nm != null) {
+                android.app.NotificationChannel bell = nm.getNotificationChannel("min4_school_bells_v4");
+                if (bell != null && bell.getImportance() == android.app.NotificationManager.IMPORTANCE_NONE) return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean bellBatteryUnrestricted() {
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        return pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private boolean bellVolumeReady() {
+        android.media.AudioManager audio = getSystemService(android.media.AudioManager.class);
+        return audio != null && audio.getStreamVolume(android.media.AudioManager.STREAM_ALARM) > 0;
+    }
+
+    // Called only after authenticated server registration has succeeded (all roles).
+    void onSpecialBellBound() {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || !hasWindowFocus() || readinessShowing) return;
+            SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            if (prefs.getBoolean(KEY_READINESS_PROMPT, false)) return;
+            if (bellNotificationsAllowed() && bellBatteryUnrestricted() && bellVolumeReady()) return;
+            prefs.edit().putBoolean(KEY_READINESS_PROMPT, true).apply();
+            showNotificationReadiness(true);
+        });
+    }
+
+    private void openBellSystemSetting(Intent intent) {
+        try { startActivity(intent); }
+        catch (RuntimeException ex) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException ignored) {
+                android.widget.Toast.makeText(this, "Buka pengaturan aplikasi Portal Guru MIN4.", android.widget.Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private void showNotificationReadiness(boolean automatic) {
+        if (isFinishing() || isDestroyed() || readinessShowing) return;
+        SharedPreferences p = SpecialBellBridge.prefs(this);
+        long now = System.currentTimeMillis();
+        boolean registered = !p.getString("ptk", "").isEmpty() && p.getLong("expiresAt", 0) > now;
+        boolean notifications = bellNotificationsAllowed(), battery = bellBatteryUnrestricted(), volume = bellVolumeReady();
+        boolean firebase = !com.google.firebase.FirebaseApp.getApps(this).isEmpty();
+        long lastReceived = p.getLong("lastReceivedAt", 0);
+        long lastDelay = p.getLong("lastDeliveryDelayMs", -1);
+        String summary = (firebase ? "✓ Firebase dikonfigurasi" : "⚠ Firebase belum dikonfigurasi")
+            + "\n" + (registered ? "✓ Perangkat terdaftar" : "⚠ Login dan tunggu registrasi perangkat")
+            + "\n" + (notifications ? "✓ Notifikasi diizinkan" : "⚠ Notifikasi perlu diizinkan")
+            + "\n" + (battery ? "✓ Pengecualian baterai Android aktif" : "⚠ Optimasi baterai Android masih aktif")
+            + "\n" + (volume ? "✓ Volume alarm tersedia" : "⚠ Volume alarm nol")
+            + (lastReceived > 0 ? "\n\nPenerimaan terakhir: " + new java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.getDefault()).format(new java.util.Date(lastReceived)) : "")
+            + (lastReceived > 0 && lastDelay >= 0 && lastDelay <= 300000 ? "\nPerkiraan jeda: " + (lastDelay / 1000.0) + " detik (jam HP dan server harus sesuai)." : "")
+            + "\n\nIzinkan pengaturan yang diperlukan agar bel mendesak dapat berbunyi saat layar terkunci. Pengecualian baterai dapat meningkatkan konsumsi daya. Beberapa merek punya pembatasan tambahan; tidak menjamin semua pesan tiba serentak.";
+        readinessShowing = true;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle("Kesiapan Notifikasi")
+            .setMessage(summary)
+            .setPositiveButton(!notifications ? "Izinkan notifikasi" : !battery ? "Atur baterai" : !volume ? "Atur suara" : "Pengaturan HP", (d, which) -> {
+                if (!notifications) {
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        && ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.POST_NOTIFICATIONS)) {
+                        ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 202);
+                    } else if (Build.VERSION.SDK_INT >= 26) {
+                        openBellSystemSetting(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } else {
+                        openBellSystemSetting(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                    }
+                } else if (!battery) {
+                    openBellSystemSetting(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())));
+                } else if (!volume) {
+                    openBellSystemSetting(new Intent(Settings.ACTION_SOUND_SETTINGS));
+                } else {
+                    openBellSystemSetting(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName())));
+                }
+            })
+            .setNeutralButton("Tes suara lokal", (d, which) -> {
+                Intent test = new Intent(this, BellAlarmReceiver.class);
+                test.putExtra("id", "SPECIAL_UMUM_READINESS_TEST");
+                test.putExtra("title", "Tes suara lokal MIN4");
+                test.putExtra("message", "Ini adalah pengujian suara Portal Guru MIN 4 Batang Hari pada perangkat ini saja.");
+                new BellAlarmReceiver().onReceive(this, test);
+            })
+            .setNegativeButton(automatic ? "Nanti" : "Tutup", null)
+            .create();
+        dialog.setOnDismissListener(d -> readinessShowing = false);
+        dialog.show();
     }
 
     private void requestExactAlarmAccessIfNeeded() {
@@ -308,6 +469,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadBundledOrCachedFallback() {
         if (webView == null) return;
+        if (CURRENT_VERSION.contains("-DEV")) { webView.loadUrl("file:///android_asset/index.html"); return; }
 
         SharedPreferences prefs =
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
@@ -486,6 +648,25 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (apkUpdater != null) apkUpdater.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (apkUpdater != null) apkUpdater.pause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (guruDocumentExport != null && guruDocumentExport.handleResult(requestCode, resultCode, data)) return;
+        if (apkUpdater != null) apkUpdater.result(requestCode, resultCode);
+    }
+
+    @Override
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
@@ -496,6 +677,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (apkUpdater != null) { apkUpdater.destroy(); apkUpdater = null; }
+        if (skpDrive != null) { skpDrive.destroy(); skpDrive = null; }
+        if (guruDocumentExport != null) { guruDocumentExport.destroy(); guruDocumentExport = null; }
         if (pendingWebPermissionRequest != null) {
             pendingWebPermissionRequest.deny();
             pendingWebPermissionRequest = null;
