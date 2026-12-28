@@ -23910,7 +23910,7 @@ function openF4Preview(reportType) {
         });
         window.__portalAuthAdminPending = {};
         window.portalAuthAdminCall = function(action,payload,callback){
-          var special=/^auth_special_bell_(register|unregister|status|send|history)$/.test(String(action||""));
+          var special=/^auth_special_bell_(register|unregister|status|send|history|delete_history)$/.test(String(action||""));
           var done=callback||function(){}, allowed=special||/^auth_admin_(list|login_history|create|reset|toggle)$/.test(String(action||""));
           if(!allowed){done({ok:false,error:"Aksi admin tidak diizinkan."});return;}
           var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
