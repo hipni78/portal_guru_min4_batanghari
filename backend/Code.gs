@@ -184,7 +184,7 @@ function doPost(e) {
     }
     // PORTAL_AUTH_ADMIN_BRIDGE — jembatan POST + JSONP untuk UI lintas-origin.
     // Kunci hasil acak hanya dipakai sekali; token dan payload tetap di badan POST.
-    if ((/^auth_admin_(list|login_history|create|reset|toggle)$/.test(action) || /^auth_special_bell_(register|unregister|status|send|history|delete_history)$/.test(action)) && payload.bridgeRequestId) {
+    if ((/^auth_admin_(list|login_history|create|reset|toggle|unlock)$/.test(action) || /^auth_special_bell_(register|unregister|status|send|history|delete_history)$/.test(action)) && payload.bridgeRequestId) {
       var bridgeId = String(payload.bridgeRequestId);
       if (!/^[A-Za-z0-9_-]{24,80}$/.test(bridgeId)) {
         return jsonResponse_({ ok:false, error:"ID permintaan admin tidak valid." });
@@ -1259,7 +1259,7 @@ var AUTH_LOCK_MINUTES = 15;
  */
 function portalAuthBridge(action, payload) {
   var startedAt = Date.now();
-  var allowed = ["auth_bootstrap", "auth_login_choices", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_login_history", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle"];
+  var allowed = ["auth_bootstrap", "auth_login_choices", "auth_login", "auth_me", "auth_logout", "auth_change_password", "auth_admin_list", "auth_admin_login_history", "auth_admin_create", "auth_admin_reset", "auth_admin_toggle", "auth_admin_unlock"];
   action = String(action || "").trim();
   if (allowed.indexOf(action) === -1) return { ok:false, error:"Aksi autentikasi tidak diizinkan." };
   payload = payload && typeof payload === "object" ? payload : {};
@@ -1288,6 +1288,7 @@ function handlePortalAuthAction_(action, p) {
   if (action === "auth_admin_create") return createPortalAccount_(session, p);
   if (action === "auth_admin_reset") return resetPortalAccountPassword_(session, p);
   if (action === "auth_admin_toggle") return togglePortalAccount_(session, p);
+  if (action === "auth_admin_unlock") return unlockPortalAccount_(session, p);
   return { ok:false, error:"Aksi autentikasi tidak dikenal." };
 }
 
@@ -1454,7 +1455,7 @@ function loginPortalAccount_(p) {
     if(a.lockUntil>now) return {ok:false,error:"Akun dikunci sementara karena terlalu banyak percobaan. Coba lagi nanti."};
     var candidate=authPbkdf2_(password,a.salt);
     if(candidate!==a.hash){
-      var sh=authAccountSheet_(), failures=a.failures+1, until=failures>=AUTH_MAX_FAILURES?now+AUTH_LOCK_MINUTES*60000:0;
+      var sh=authAccountSheet_(), failures=(a.lockUntil>0&&a.lockUntil<=now?0:a.failures)+1, until=failures>=AUTH_MAX_FAILURES?now+AUTH_LOCK_MINUTES*60000:0;
       sh.getRange(a.row,10,1,2).setValues([[failures,until]]);
       return {ok:false,error:until?"Terlalu banyak percobaan. Akun dikunci 15 menit.":"Kata sandi salah."};
     }
@@ -1515,7 +1516,7 @@ function changePortalPassword_(session,p) {
     var a=live.account, now=Date.now(), sh=authAccountSheet_();
     if(a.lockUntil>now)return {ok:false,error:"Akun terkunci sementara. Coba kembali setelah 15 menit."};
     if(authPbkdf2_(old,a.salt)!==a.hash){
-      var failures=a.failures+1, until=failures>=AUTH_MAX_FAILURES?now+AUTH_LOCK_MINUTES*60000:0;
+      var failures=(a.lockUntil>0&&a.lockUntil<=now?0:a.failures)+1, until=failures>=AUTH_MAX_FAILURES?now+AUTH_LOCK_MINUTES*60000:0;
       sh.getRange(a.row,10,1,2).setValues([[failures,until]]);
       return {ok:false,error:until?"Terlalu banyak percobaan. Akun dikunci 15 menit.":"Kata sandi lama tidak cocok."};
     }
@@ -1570,7 +1571,33 @@ function getPortalLoginHistory_(session, p) {
 
 function listPortalAccounts_(session) {
   if(session.account.role!=="wakakur"&&session.account.role!=="kepala")return {ok:false,error:"Tidak memiliki hak melihat daftar akun."};
-  return {ok:true,accounts:authRows_().map(publicPortalAccount_)};
+  var now=Date.now();
+  return {ok:true,accounts:authRows_().map(function(a){
+    var out=publicPortalAccount_(a);
+    out.locked=a.active&&a.lockUntil>now;
+    out.lockRemainingMinutes=out.locked?Math.ceil((a.lockUntil-now)/60000):0;
+    out.failedAttempts=a.lockUntil>0&&a.lockUntil<=now?0:a.failures;
+    return out;
+  })};
+}
+function unlockPortalAccount_(session,p) {
+  if(!session||!session.account||session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat membuka kunci akun."};
+  if(!p||p.confirm!==true)return {ok:false,error:"Konfirmasi buka kunci diperlukan."};
+  var id=String(p.ptkId||"").trim();
+  if(!id||id==="GR-08"||id==="KM-01")return {ok:false,error:"Akun pengelola utama tidak dapat dibuka melalui menu ini."};
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    var live=requirePortalSession_(p.token);
+    if(!live||live.account.role!=="wakakur"||live.account.ptkId!==session.account.ptkId||live.account.mustChange)return {ok:false,error:"Sesi Wakakur tidak valid. Silakan login kembali."};
+    var matches=authRows_().filter(function(x){return x.ptkId===id;});
+    if(matches.length!==1||!matches[0].active||["guru","tendik"].indexOf(matches[0].role)===-1)return {ok:false,error:"Akun aktif guru/tendik tidak ditemukan."};
+    var a=matches[0];
+    if(a.lockUntil<=Date.now())return {ok:true,ptkId:id,changed:false,message:"Akun sudah tidak terkunci."};
+    // Hanya FAILED_ATTEMPTS dan LOCK_UNTIL. Jangan menyentuh sandi, status, atau sesi target.
+    authAccountSheet_().getRange(a.row,10,1,2).setValues([[0,0]]);
+    Logger.log("PORTAL_ACCOUNT_UNLOCK actor="+live.account.ptkId+" target="+id+" at="+new Date().toISOString());
+    return {ok:true,ptkId:id,changed:true,message:"Kunci akun dibuka. Kata sandi tetap sama."};
+  }finally{lock.releaseLock();}
 }
 function createPortalAccount_(session,p) {
   if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat membuat akun."};
