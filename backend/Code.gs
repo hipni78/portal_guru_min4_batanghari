@@ -1619,13 +1619,47 @@ function createPortalAccount_(session,p) {
   }
 }
 function resetPortalAccountPassword_(session,p) {
-  if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mereset kata sandi."};
-  var id=String(p.ptkId||"").trim(), a=authRows_().filter(function(x){return x.ptkId===id;})[0], password=String(p.temporaryPassword||"");
-  if(!a)return {ok:false,error:"Akun tidak ditemukan."};
+  if(!session||!session.account||session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mereset kata sandi."};
+  var id=String(p.ptkId||"").trim(), password=String(p.temporaryPassword||"");
+  if(!id||id==="GR-08"||id==="KM-01")return {ok:false,error:"Akun pengelola utama tidak dapat direset melalui menu ini."};
   if(!authPasswordValid_(password))return {ok:false,error:"Kata sandi sementara minimal 6 karakter dan maksimal 128 karakter."};
-  authSetPassword_(authAccountSheet_().getRange(a.row,1,1,11),password,true);
-  revokeAllPortalSessions_(id);
-  return {ok:true,message:"Kata sandi direset. Pengguna wajib menggantinya saat login."};
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    var live=requirePortalSession_(p.token);
+    if(!live||live.account.role!=="wakakur"||live.account.ptkId!==session.account.ptkId||live.account.mustChange)return {ok:false,error:"Sesi Wakakur tidak valid. Silakan login kembali."};
+    var matches=authRows_().filter(function(x){return x.ptkId===id;});
+    if(matches.length!==1||["guru","tendik"].indexOf(matches[0].role)===-1||!matches[0].active)return {ok:false,error:"Akun aktif guru/tendik tidak ditemukan."};
+    var a=matches[0], sh=authAccountSheet_();
+    var salt=authRandomSalt_(), hash=authPbkdf2_(password,salt);
+    var saved=sh.getRange(a.row,1,1,11).getValues()[0];
+    if(String(saved[0])!==id||String(saved[3])!==a.salt||String(saved[4])!==a.hash)return {ok:false,error:"Data akun berubah. Muat ulang sebelum mencoba."};
+    var check=function(){
+      var r=sh.getRange(a.row,1,1,11).getValues()[0];
+      return String(r[0])===id&&String(r[3])===salt&&String(r[4])===hash&&String(r[6]).toUpperCase()==="TRUE"&&Number(r[9])===0&&Number(r[10])===0;
+    };
+    try{
+      sh.getRange(a.row,4,1,2).setValues([[salt,hash]]);
+      sh.getRange(a.row,7).setValue(true);
+      sh.getRange(a.row,9,1,3).setValues([[new Date(),0,0]]);
+      SpreadsheetApp.flush();
+      if(!check())throw new Error("RESET_READBACK_MISMATCH");
+    }catch(err){
+      try{
+        sh.getRange(a.row,4,1,2).setValues([[saved[3],saved[4]]]);
+        sh.getRange(a.row,7).setValue(saved[6]);
+        sh.getRange(a.row,9,1,3).setValues([[saved[8],saved[9],saved[10]]]);
+        SpreadsheetApp.flush();
+        var restored=sh.getRange(a.row,1,1,11).getValues()[0];
+        if(String(restored[0])!==id||[3,4,6,8,9,10].some(function(i){return String(restored[i])!==String(saved[i]);}))throw new Error("RESET_ROLLBACK_MISMATCH");
+        return {ok:false,error:"Reset tidak terverifikasi. Nilai sebelumnya telah dipulihkan. Jangan gunakan sandi baru."};
+      }catch(rollbackErr){
+        return {ok:false,error:"Hasil reset belum pasti. Jangan ulangi reset; hubungi pengelola portal."};
+      }
+    }
+    var warning=false;
+    try{revokeAllPortalSessions_(id);SpreadsheetApp.flush();}catch(revokeErr){warning=true;}
+    return {ok:true,verified:true,ptkId:id,sessionRevocationWarning:warning,message:"Kata sandi sementara tersimpan dan terverifikasi. Pengguna wajib menggantinya saat login."};
+  }finally{lock.releaseLock();}
 }
 function togglePortalAccount_(session,p) {
   if(session.account.role!=="wakakur")return {ok:false,error:"Hanya Wakakur yang dapat mengubah status akun."};
