@@ -20792,7 +20792,7 @@ function openF4Preview(reportType) {
                 var p=(state.guruList||[]).concat(state.tendikList||[]).find(function(x){return String(x.id)===String(a.ptkId);});
                 var nm=p&&p.nama||a.name||a.ptkId;
                 var manage=String(window.__portalAuthAccount.role)==="wakakur"&&a.ptkId!=="GR-08"&&a.ptkId!=="KM-01";
-                return '<div class="p-3 border rounded-xl bg-white flex flex-wrap justify-between gap-2"><div><b>'+esc(nm)+'</b><div class="text-xs text-slate-500">'+esc(a.ptkId)+' · '+esc(a.username)+' · '+esc(a.role)+'</div><div class="text-xs font-bold">'+(a.active?"Aktif":"Nonaktif")+(a.mustChangePassword?" · Wajib ganti sandi":"")+'</div></div>'+(manage?'<div><button data-action="portal-account-reset" data-ptk="'+esc(a.ptkId)+'" class="p-1 text-xs bg-amber-100">Reset sandi</button> <button data-action="portal-account-toggle" data-ptk="'+esc(a.ptkId)+'" data-active="'+(!a.active)+'" class="p-1 text-xs bg-slate-100">'+(a.active?"Nonaktifkan":"Aktifkan")+'</button></div>':"")+'</div>';
+                return '<div class="p-3 border rounded-xl bg-white flex flex-wrap justify-between gap-2"><div><b>'+esc(nm)+'</b><div class="text-xs text-slate-500">'+esc(a.ptkId)+' · '+esc(a.username)+' · '+esc(a.role)+'</div><div class="text-xs font-bold">'+(a.active?"Aktif":"Nonaktif")+(a.locked===true?' <span class="text-red-700">· Terkunci ('+esc(String(a.lockRemainingMinutes))+' menit)</span>':"")+(a.mustChangePassword?" · Wajib ganti sandi":"")+'</div></div>'+(manage?'<div>'+(a.active&&a.locked===true?'<button data-action="portal-account-unlock" data-ptk="'+esc(a.ptkId)+'" class="p-1 text-xs bg-emerald-100 text-emerald-900">Buka Kunci Akun</button> ':"")+'<button data-action="portal-account-reset" data-ptk="'+esc(a.ptkId)+'" class="p-1 text-xs bg-amber-100">Reset sandi</button> <button data-action="portal-account-toggle" data-ptk="'+esc(a.ptkId)+'" data-active="'+(!a.active)+'" class="p-1 text-xs bg-slate-100">'+(a.active?"Nonaktifkan":"Aktifkan")+'</button></div>':"")+'</div>';
               }).join("")||"Belum ada akun.";
               if(note)note.textContent="Total akun: "+window.__portalAccountRows.length;
             }); return;
@@ -20853,6 +20853,17 @@ function openF4Preview(reportType) {
               var p=people[n++],pw="MIN4-"+Math.random().toString(36).slice(2,10)+"!9";
               window.portalAuthAdminCall("auth_admin_create",{ptkId:p.id,username:p.id,temporaryPassword:pw},function(r){if(r&&r.ok)done.push({id:p.id,pw:pw});else bad.push(p.id+": "+(r&&r.error||"gagal"));next();});}
             next();return;
+          }
+          if (act === "portal-account-unlock") {
+            if(String(window.__portalAuthAccount&&window.__portalAuthAccount.role)!=="wakakur"||actionBtn.disabled)return;
+            var uid=actionBtn.getAttribute("data-ptk");
+            if(!window.confirm("Buka kunci akun "+uid+" tanpa mengganti kata sandi?"))return;
+            actionBtn.disabled=true;
+            window.portalAuthAdminCall("auth_admin_unlock",{ptkId:uid,confirm:true},function(r){
+              actionBtn.disabled=false;
+              if(r&&r.ok){showToast(r.message||"Kunci akun dibuka.","success");var b=document.querySelector('[data-action="portal-account-refresh"]');if(b)b.click();}
+              else showToast(r&&r.error||"Buka kunci gagal. Muat ulang daftar akun sebelum mencoba lagi.","error");
+            });return;
           }
           if (act === "portal-account-reset") {
             if(String(window.__portalAuthAccount.role)!=="wakakur")return;
@@ -23911,7 +23922,7 @@ function openF4Preview(reportType) {
         window.__portalAuthAdminPending = {};
         window.portalAuthAdminCall = function(action,payload,callback){
           var special=/^auth_special_bell_(register|unregister|status|send|history|delete_history)$/.test(String(action||""));
-          var done=callback||function(){}, allowed=special||/^auth_admin_(list|login_history|create|reset|toggle)$/.test(String(action||""));
+          var done=callback||function(){}, allowed=special||/^auth_admin_(list|login_history|create|reset|toggle|unlock)$/.test(String(action||""));
           if(!allowed){done({ok:false,error:"Aksi admin tidak diizinkan."});return;}
           var requestId="acct_"+Date.now()+"_"+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
           if(special){try{requestId="bell_"+specialBellRandom_(24);}catch(ignore){done({ok:false,error:"Kunci permintaan aman tidak tersedia."});return;}}
