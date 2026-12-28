@@ -20875,10 +20875,35 @@ function openF4Preview(reportType) {
             });return;
           }
           if (act === "portal-account-reset") {
-            if(String(window.__portalAuthAccount.role)!=="wakakur")return;
-            var rid=actionBtn.getAttribute("data-ptk"),rpw="MIN4-"+Math.random().toString(36).slice(2,10)+"!9";
-            if(!window.confirm("Reset kata sandi akun "+rid+"?"))return;
-            window.portalAuthAdminCall("auth_admin_reset",{ptkId:rid,temporaryPassword:rpw},function(r){if(r&&r.ok){window.alert("Kata sandi sementara "+rid+": "+rpw+"\nWajib diganti saat login.");var b=document.querySelector('[data-action="portal-account-refresh"]');if(b)b.click();}else showToast(r&&r.error||"Reset gagal.","error");});return;
+            if(String(window.__portalAuthAccount&&window.__portalAuthAccount.role)!=="wakakur"||actionBtn.disabled||window.__portalResetPending)return;
+            var rid=actionBtn.getAttribute("data-ptk"),rpw;
+            try{var entropy=new Uint8Array(8);window.crypto.getRandomValues(entropy);rpw="MIN4-"+Array.from(entropy,function(x){return x.toString(16).padStart(2,"0");}).join("").toUpperCase()+"!9";}
+            catch(e){showToast("Perangkat tidak mendukung pembuatan sandi aman.","error");return;}
+            if(!window.confirm("Reset kata sandi akun "+rid+" saja? Sandi lama tidak berlaku lagi."))return;
+            window.__portalResetPending=true;actionBtn.disabled=true;
+            showToast("Memproses dan memverifikasi reset sandi...","info");
+            window.portalAuthAdminCall("auth_admin_reset",{ptkId:rid,temporaryPassword:rpw},function(r){
+              window.__portalResetPending=false;actionBtn.disabled=false;
+              if(!r||!r.ok||r.verified!==true||r.ptkId!==rid){
+                showToast(r&&r.error||"Hasil reset belum terverifikasi. Jangan reset berulang.","error");rpw="";return;
+              }
+              if(String(window.__portalAuthAccount&&window.__portalAuthAccount.role)!=="wakakur"){rpw="";return;}
+              var dlg=document.createElement("dialog");
+              if(typeof dlg.showModal!=="function"){window.prompt("Sandi sementara terverifikasi "+rid+". Salin secara pribadi:",rpw);rpw="";}
+              else{
+                dlg.className="w-[min(92vw,420px)] rounded-2xl border border-emerald-200 p-5 shadow-xl";
+                var heading=document.createElement("h3");heading.className="font-black text-emerald-900";heading.textContent="Reset terverifikasi: "+rid;
+                var note=document.createElement("p");note.className="text-xs text-slate-700 mt-2";note.textContent="Salin secara pribadi. Guru wajib mengganti sandi saat login."+(r.sessionRevocationWarning?" Peringatan: pengakhiran sesi lama belum terverifikasi.":"");
+                var input=document.createElement("input");input.type="text";input.readOnly=true;input.value=rpw;input.className="w-full border rounded-lg p-3 my-3 font-mono";
+                input.setAttribute("aria-label","Kata sandi sementara");
+                var copy=document.createElement("button");copy.type="button";copy.className="bg-emerald-800 text-white rounded-lg px-3 py-2 mr-2";copy.textContent="Salin Kata Sandi Sementara";
+                var close=document.createElement("button");close.type="button";close.className="border rounded-lg px-3 py-2 mt-2";close.textContent="Tutup";
+                copy.onclick=function(){input.focus();input.select();if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(input.value).then(function(){copy.textContent="Tersalin";}).catch(function(){copy.textContent="Tekan Ctrl+C";});}else{copy.textContent="Tekan Ctrl+C";}};
+                close.onclick=function(){dlg.close();};dlg.addEventListener("close",function(){input.value="";dlg.remove();});
+                dlg.append(heading,note,input,copy,close);document.body.appendChild(dlg);dlg.showModal();rpw="";
+              }
+              var b=document.querySelector('[data-action="portal-account-refresh"]');if(b)b.click();
+            });return;
           }
           if (act === "portal-account-toggle") {
             if(String(window.__portalAuthAccount.role)!=="wakakur")return;
@@ -23965,7 +23990,7 @@ function openF4Preview(reportType) {
             pollScript.src=gasUrl+(gasUrl.indexOf("?")===-1?"?":"&")+"action=auth_admin_result&key="+encodeURIComponent(requestId)+"&callback="+encodeURIComponent(callbackName)+"&_="+Date.now();
             document.head.appendChild(pollScript);
           }
-          timeoutTimer=setTimeout(function(){finish({ok:false,error:special?"Hasil belum diketahui. Periksa riwayat sebelum mengirim ulang.":"Permintaan melewati batas 30 detik. Periksa koneksi dan log Apps Script."});},special?60000:30000);
+          timeoutTimer=setTimeout(function(){finish({ok:false,error:special?"Hasil belum diketahui. Periksa riwayat sebelum mengirim ulang.":action==="auth_admin_reset"?"Hasil reset belum pasti. Jangan reset ulang; periksa status akun atau hubungi pengelola.":"Permintaan melewati batas 30 detik. Periksa koneksi dan log Apps Script."});},special||action==="auth_admin_reset"?60000:30000);
           try{postForm.submit();pollTimer=setTimeout(poll,500);}
           catch(err){finish({ok:false,error:String(err&&err.message||err)});}
         };
