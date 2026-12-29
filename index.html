@@ -17510,7 +17510,7 @@ function renderQuickStatusBtn(jadwalId, tgl, status, isSelected, activeCls, idle
 
           bodyEl.innerHTML = mHtml;
           // Pulihkan hasil monitoring login setelah modal dirender ulang.
-          if (uiState.masterTab === "akun" && window.__portalLoginHistoryRender) {
+          if (uiState.masterTab === "akun" && String(window.__portalAuthAccount && window.__portalAuthAccount.role)==="wakakur" && window.__portalLoginHistoryRender) {
             var savedLoginRender = window.__portalLoginHistoryRender;
             var savedLoginSummary = bodyEl.querySelector("#portalLoginSummary");
             var savedLoginHistory = bodyEl.querySelector("#portalLoginHistory");
@@ -20809,37 +20809,42 @@ function openF4Preview(reportType) {
           if (act === "portal-login-history") {
             if (String(window.__portalAuthAccount && window.__portalAuthAccount.role) !== "wakakur") { showToast("Monitoring login hanya untuk Wakakur.", "error"); return; }
             var summary=document.getElementById("portalLoginSummary"), histBox=document.getElementById("portalLoginHistory");
+            var priorFilter=histBox&&histBox.querySelector("#portalPlatformFilter");
+            var selectedFilter=priorFilter?priorFilter.value:"all";
             if(summary)summary.textContent="Memuat ringkasan login...";
             if(histBox)histBox.innerHTML='<div class="text-xs text-emerald-800">Mengambil data dari cloud...</div>';
             window.portalAuthAdminCall("auth_admin_login_history",{},function(r){
-              if(!r||!r.ok){if(summary)summary.textContent=r&&r.error||"Gagal memuat ringkasan login.";if(histBox)histBox.innerHTML="";return;}
+              if(String(window.__portalAuthAccount && window.__portalAuthAccount.role)!=="wakakur")return;
+              summary=document.getElementById("portalLoginSummary");histBox=document.getElementById("portalLoginHistory");
+              if(!r||!r.ok){if(summary)summary.textContent=r&&r.error||"Gagal memuat ringkasan login.";if(histBox)histBox.innerHTML="";window.__portalLoginHistoryRender=null;return;}
               var history=Array.isArray(r.history)?r.history:[];
-              var accounts=window.__portalAccountRows||[];
+              var accounts=Array.isArray(r.eligible)&&r.eligible.length?r.eligible:(window.__portalAccountRows||[]).filter(function(a){return a.active;});
               var people=(state.guruList||[]).concat(state.tendikList||[]);
-              var byId={};
+              var byId=Object.create(null), totals={apk:0,web_mobile:0,web_desktop:0,unknown:0};
+              var labels={apk:"APK Android",web_mobile:"Web HP/Tablet",web_desktop:"Web Laptop/PC",unknown:"Tidak diketahui"};
+              function entry(id){return byId[id]||(byId[id]={name:id,role:"",count:0,last:"",lastPlatform:"unknown",active:false,platforms:{apk:0,web_mobile:0,web_desktop:0,unknown:0}});}
+              accounts.forEach(function(a){if(!a||!a.ptkId)return;var v=entry(String(a.ptkId));v.name=a.name||v.name;v.role=a.role||"";v.active=true;});
               history.forEach(function(x){
-                var id=String(x.ptkId||""); if(!id)return;
-                if(!byId[id])byId[id]={name:x.name||id,count:0,last:x.loginAt};
-                byId[id].count++;
-                if(x.loginAt&&(!byId[id].last||new Date(x.loginAt)>new Date(byId[id].last)))byId[id].last=x.loginAt;
+                var id=String(x.ptkId||"");if(!id)return;
+                var v=entry(id), platform=Object.prototype.hasOwnProperty.call(totals,x.platform)?x.platform:"unknown";
+                v.name=x.name||v.name;v.role=v.role||x.role||"";v.count++;v.platforms[platform]++;totals[platform]++;
+                if(x.loginAt&&(!v.last||new Date(x.loginAt)>new Date(v.last))){v.last=x.loginAt;v.lastPlatform=platform;}
               });
-              var loggedIds=Object.keys(byId);
-              var loginSummaryText="Ringkasan Akun yang Sudah Masuk ("+loggedIds.length+" Pengguna Unik • "+history.length+" Total Sesi Masuk):";
-              if(summary)summary.textContent=loginSummaryText;
-              if(histBox){
-                var cards=loggedIds.map(function(id){
-                  var a=accounts.find(function(x){return String(x.ptkId)===id;})||{};
-                  var p=people.find(function(x){return String(x.id)===id;});
-                  var v=byId[id], name=p&&p.nama||a.name||v.name||id;
-                  var initials=String(name).trim().split(/\\s+/).slice(0,2).map(function(w){return w.charAt(0);}).join("").toUpperCase();
-                  var role=String(a.role||"").toLowerCase();
-                  var mode=role==="guru"?"Guru":role==="tendik"?"Tenaga Kependidikan":role==="wakakur"?"Admin / Waka Kurikulum":role||"Pengguna";
-                  var lastText=v.last?new Date(v.last).toLocaleString("id-ID",{weekday:"long",day:"2-digit",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"-";
-                  return '<div class="p-3 rounded-2xl border border-emerald-100 bg-white flex flex-wrap items-start justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-2"><span class="shrink-0 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-black text-amber-700">'+esc(initials||"PTK")+'</span><b class="text-sm text-slate-900">'+esc(name)+'</b></div><div class="mt-2 text-sm text-slate-600">Mode: '+esc(mode)+'</div><div class="mt-1 text-sm font-bold text-emerald-800">Terakhir: '+esc(lastText)+'</div></div><span class="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-700">'+v.count+'× masuk</span></div>';
-                });
-                histBox.innerHTML=cards.join("")||'<div class="text-sm text-slate-600">Belum ada guru atau tendik yang tercatat masuk.</div>';
-                window.__portalLoginHistoryRender={summary:loginSummaryText,html:histBox.innerHTML};
-              }
+              var ids=Object.keys(byId), loggedIds=ids.filter(function(id){return byId[id].count>0;});
+              var loginSummaryText="Pengguna unik: "+loggedIds.length+" • Total sesi: "+history.length+" | APK: "+totals.apk+" | Web HP: "+totals.web_mobile+" | Web PC: "+totals.web_desktop+" | Tidak diketahui: "+totals.unknown;
+              var choices=[["all","Semua akun"],["apk","Pernah login via APK"],["web_mobile","Web HP/Tablet"],["web_desktop","Web Laptop/PC"],["unknown","Platform belum diketahui"],["no_apk","Belum tercatat login APK"],["no_login","Belum tercatat login"]];
+              var cards=ids.sort(function(a,b){return (Date.parse(byId[b].last)||0)-(Date.parse(byId[a].last)||0)||byId[a].name.localeCompare(byId[b].name);}).map(function(id){
+                var p=people.find(function(x){return String(x.id)===id;}),v=byId[id],name=p&&p.nama||v.name||id;
+                var role=String(v.role).toLowerCase(),mode=role==="guru"?"Guru":role==="tendik"?"Tenaga Kependidikan":role==="wakakur"?"Admin / Waka Kurikulum":role==="kepala"?"Kepala Madrasah":role||"Pengguna";
+                var lastText=v.last?new Date(v.last).toLocaleString("id-ID",{timeZone:"Asia/Jakarta",day:"2-digit",month:"long",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"}):"-";
+                var tags=["all"];if(v.platforms.apk)tags.push("apk");else if(v.active||v.count)tags.push("no_apk");
+                ["web_mobile","web_desktop","unknown"].forEach(function(k){if(v.platforms[k])tags.push(k);});
+                if(v.count===0&&v.active)tags.push("no_login");
+                return '<div data-login-platform-tags="'+tags.join(" ")+'" '+(tags.indexOf(selectedFilter)<0?'hidden ':'')+'class="p-3 rounded-2xl border border-emerald-100 bg-white space-y-1"><div class="flex justify-between gap-2"><b class="text-sm">'+esc(name)+'</b><span class="text-xs font-bold">'+v.count+'× masuk</span></div><div class="text-sm">Mode: '+esc(mode)+'</div><div class="text-xs">APK: '+v.platforms.apk+' · Web HP: '+v.platforms.web_mobile+' · Web PC: '+v.platforms.web_desktop+' · Tidak diketahui: '+v.platforms.unknown+'</div><div class="text-sm font-bold text-emerald-800">Terakhir: '+esc(lastText)+(v.last?' WIB · '+esc(labels[v.lastPlatform]):'')+'</div></div>';
+              });
+              var html='<label class="block text-sm font-bold" for="portalPlatformFilter">Filter platform</label><select id="portalPlatformFilter" class="w-full p-2 border rounded-lg bg-white">'+choices.map(function(c){return '<option value="'+c[0]+'" '+(c[0]===selectedFilter?'selected':'')+'>'+esc(c[1])+'</option>';}).join("")+'</select><p class="text-xs text-slate-600">Platform dicatat saat login. Data lama tanpa platform tetap tidak diketahui. Belum tercatat login APK tidak berarti APK belum terpasang.</p>'+cards.join("")+'<p id="portalPlatformEmpty" class="text-sm text-slate-600" '+(cards.some(function(c){return c.indexOf(' hidden ')===-1;})?'hidden':'')+'>Tidak ada akun sesuai filter.</p>';
+              window.__portalLoginHistoryRender={summary:loginSummaryText,html:html};
+              if(summary)summary.textContent=loginSummaryText;if(histBox)histBox.innerHTML=html;
             }); return;
           }
           if (act === "portal-account-create" || act === "portal-account-bulk") {
@@ -21694,6 +21699,16 @@ function openF4Preview(reportType) {
       // UNIFIED CHANGE & INPUT DELEGATION
       document.addEventListener("change", function (e) {
         var t = e.target;
+        if(t.id==="portalPlatformFilter"){
+          if(String(window.__portalAuthAccount && window.__portalAuthAccount.role)!=="wakakur")return;
+          var box=document.getElementById("portalLoginHistory");if(!box)return;
+          var visible=0;
+          Array.from(t.options).forEach(function(o){if(o.value===t.value)o.setAttribute("selected","");else o.removeAttribute("selected");});
+          box.querySelectorAll("[data-login-platform-tags]").forEach(function(c){var show=c.getAttribute("data-login-platform-tags").split(" ").indexOf(t.value)>=0;c.hidden=!show;if(show)visible++;});
+          var empty=box.querySelector("#portalPlatformEmpty");if(empty)empty.hidden=visible>0;
+          if(window.__portalLoginHistoryRender)window.__portalLoginHistoryRender.html=box.innerHTML;
+          return;
+        }
         if (t.id === "headerActivePtkSelect") {
           var prevId = state.activePtkId;
           var prevEntry = findPtkById(prevId);
@@ -24084,7 +24099,7 @@ function openF4Preview(reportType) {
               return;
             }
             clearRememberedPortalSession_();
-            window.__portalAuthAccount = null;
+            window.__portalAuthAccount = null; window.__portalLoginHistoryRender=null;
             syncProfileEmailAccess_();
             if (selector) { selector.disabled = false; }
             if (gate) gate.classList.remove("hidden");
@@ -24099,7 +24114,7 @@ function openF4Preview(reportType) {
           if(ev.data.type==="PORTAL_AUTH_RETRY"){return;}
           if (ev.data.type === "PORTAL_AUTH_INVALID") {
             clearRememberedPortalSession_();
-            window.__portalAuthAccount = null;
+            window.__portalAuthAccount = null; window.__portalLoginHistoryRender=null;
             syncProfileEmailAccess_();
             if (gate) gate.classList.remove("hidden");
             if (selector) selector.disabled = false;
@@ -24170,7 +24185,7 @@ function openF4Preview(reportType) {
         if(window.clearPortalRememberedSession_)window.clearPortalRememberedSession_();
         showToast("Memproses keluar dari akun...", "info");
         function finishLocalLogout_(serverSent){
-          window.__portalAuthAccount=null;
+          window.__portalAuthAccount=null; window.__portalLoginHistoryRender=null;
           syncProfileEmailAccess_();
           var gate=document.getElementById("portalAuthGate"), selector=document.getElementById("headerActivePtkSelect");
           if(selector)selector.disabled=false;
