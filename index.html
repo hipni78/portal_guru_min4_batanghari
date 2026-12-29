@@ -23967,13 +23967,13 @@ function openF4Preview(reportType) {
         // SMART web candidate: default OFF, exact trusted frame and portal origin.
         var SMART_WEB_UI_ENABLED=true,smartEnabled=false,smartOrigin="",smartEpoch=0,smartLaunchSeq=0,smartLinkTimer=null,smartPending=Object.create(null);
         var SMART_BRIDGE_URL="https://script.google.com/macros/s/AKfycbylmvsBUSaEYit2H-Hlm1sbkkZBj-RcvG_W7LHtxY6DUioXH_SVdvb14MudXkw9OY92/exec?page=smart_web_bridge";
-        // Pilot web GR-28 only. Independent bridge, gateway, and server-side allowlist.
+        // SMART web for verified guru/tendik only; GR-08 remains on its independent path.
         var SMART_TEAM_UI_ENABLED=true,SMART_TEAM_BRIDGE_URL="https://script.google.com/macros/s/AKfycbxicZqTCwpNBHtru8wDMrhWPjpztb3OfZXOzPZZ4jP6yvnTn3eacGdYX5wrDVDgkEjVdg/exec?page=smart_team_bridge",SMART_TEAM_GATEWAY_ORIGIN="https://smart-min4-portal-gtk.hipni78.chatgpt.site";
         var smartFrame=null,smartPeer=null,smartPeerOrigin="",smartChannel="MIN4_SMART",smartExpectedOrigin="";
         function smartWebTarget_(account){
           if(!account)return null;
           if(account.ptkId==="GR-08"&&account.role==="wakakur")return {bridge:SMART_BRIDGE_URL,channel:"MIN4_SMART",origin:"https://smart-min4-portal-wakakur.hipni78.chatgpt.site"};
-          if(SMART_TEAM_UI_ENABLED&&account.ptkId==="GR-28"&&account.role==="guru"&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\?page=smart_team_bridge$/.test(SMART_TEAM_BRIDGE_URL)&&/^https:\/\/[a-z0-9][a-z0-9.-]+\.[a-z]{2,}$/.test(SMART_TEAM_GATEWAY_ORIGIN)&&SMART_TEAM_GATEWAY_ORIGIN!=="https://smart-min4-portal-wakakur.hipni78.chatgpt.site"&&!/staging/i.test(SMART_TEAM_GATEWAY_ORIGIN))return {bridge:SMART_TEAM_BRIDGE_URL,channel:"MIN4_SMART_TEAM",origin:SMART_TEAM_GATEWAY_ORIGIN};
+          if(SMART_TEAM_UI_ENABLED&&account.ptkId!=="GR-08"&&((/^GR-[0-9]{2,}$/.test(account.ptkId)&&account.role==="guru")||(/^TK-[0-9]{2,}$/.test(account.ptkId)&&account.role==="tendik"))&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\?page=smart_team_bridge$/.test(SMART_TEAM_BRIDGE_URL)&&/^https:\/\/[a-z0-9][a-z0-9.-]+\.[a-z]{2,}$/.test(SMART_TEAM_GATEWAY_ORIGIN)&&SMART_TEAM_GATEWAY_ORIGIN!=="https://smart-min4-portal-wakakur.hipni78.chatgpt.site"&&!/staging/i.test(SMART_TEAM_GATEWAY_ORIGIN))return {bridge:SMART_TEAM_BRIDGE_URL,channel:"MIN4_SMART_TEAM",origin:SMART_TEAM_GATEWAY_ORIGIN};
           return null;
         }
         function smartWebContext_(){return SMART_WEB_UI_ENABLED&&!nativeBridge&&!window.AndroidBell&&!window.Min4DriveNative&&!window.Min4SpecialBellNative&&!/\bwv\b/i.test(navigator.userAgent)&&location.origin==="https://hipni78.github.io";}
