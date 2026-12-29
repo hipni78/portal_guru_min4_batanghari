@@ -23967,7 +23967,15 @@ function openF4Preview(reportType) {
         // SMART web candidate: default OFF, exact trusted frame and portal origin.
         var SMART_WEB_UI_ENABLED=true,smartEnabled=false,smartOrigin="",smartEpoch=0,smartLaunchSeq=0,smartLinkTimer=null,smartPending=Object.create(null);
         var SMART_BRIDGE_URL="https://script.google.com/macros/s/AKfycbylmvsBUSaEYit2H-Hlm1sbkkZBj-RcvG_W7LHtxY6DUioXH_SVdvb14MudXkw9OY92/exec?page=smart_web_bridge";
-        var smartFrame=null,smartPeer=null,smartPeerOrigin="";
+        // Pilot web GR-28 only. Independent bridge, gateway, and server-side allowlist.
+        var SMART_TEAM_UI_ENABLED=true,SMART_TEAM_BRIDGE_URL="https://script.google.com/macros/s/AKfycbxicZqTCwpNBHtru8wDMrhWPjpztb3OfZXOzPZZ4jP6yvnTn3eacGdYX5wrDVDgkEjVdg/exec?page=smart_team_bridge",SMART_TEAM_GATEWAY_ORIGIN="https://smart-min4-portal-gtk.hipni78.chatgpt.site";
+        var smartFrame=null,smartPeer=null,smartPeerOrigin="",smartChannel="MIN4_SMART",smartExpectedOrigin="";
+        function smartWebTarget_(account){
+          if(!account)return null;
+          if(account.ptkId==="GR-08"&&account.role==="wakakur")return {bridge:SMART_BRIDGE_URL,channel:"MIN4_SMART",origin:"https://smart-min4-portal-wakakur.hipni78.chatgpt.site"};
+          if(SMART_TEAM_UI_ENABLED&&account.ptkId==="GR-28"&&account.role==="guru"&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec\?page=smart_team_bridge$/.test(SMART_TEAM_BRIDGE_URL)&&/^https:\/\/[a-z0-9][a-z0-9.-]+\.[a-z]{2,}$/.test(SMART_TEAM_GATEWAY_ORIGIN)&&SMART_TEAM_GATEWAY_ORIGIN!=="https://smart-min4-portal-wakakur.hipni78.chatgpt.site"&&!/staging/i.test(SMART_TEAM_GATEWAY_ORIGIN))return {bridge:SMART_TEAM_BRIDGE_URL,channel:"MIN4_SMART_TEAM",origin:SMART_TEAM_GATEWAY_ORIGIN};
+          return null;
+        }
         function smartWebContext_(){return SMART_WEB_UI_ENABLED&&!nativeBridge&&!window.AndroidBell&&!window.Min4DriveNative&&!window.Min4SpecialBellNative&&!/\bwv\b/i.test(navigator.userAgent)&&location.origin==="https://hipni78.github.io";}
         function trustedSmartPeer_(source,origin){
           if(!smartFrame||!source||!(origin==="https://script.google.com"||/^https:\/\/[^/]+\.googleusercontent\.com$/.test(origin)))return false;
@@ -23980,7 +23988,7 @@ function openF4Preview(reportType) {
         }
         function smartReset_(){
           smartEpoch++;smartLaunchSeq++;smartEnabled=false;smartOrigin="";smartClearLink_();
-          if(smartFrame){smartFrame.remove();smartFrame=null;}smartPeer=null;smartPeerOrigin="";
+          if(smartFrame){smartFrame.remove();smartFrame=null;}smartPeer=null;smartPeerOrigin="";smartChannel="MIN4_SMART";smartExpectedOrigin="";
           Object.keys(smartPending).forEach(function(k){clearTimeout(smartPending[k].timer);delete smartPending[k];});
           ["smartWebMenuBtn","smartWebPanel","smartWebOpen"].forEach(function(id){var x=smartEl_(id);if(x)x.style.display="none";});
           var l=smartEl_("smartWebOpen");if(l)l.removeAttribute("href");
@@ -23990,17 +23998,18 @@ function openF4Preview(reportType) {
           var id;try{var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);id="smart_"+Array.from(bytes,function(v){return v.toString(16).padStart(2,"0");}).join("");}catch(ignore){done({ok:false,error:"Keamanan perangkat tidak tersedia."});return;}
           var timer=setTimeout(function(){delete smartPending[id];done({ok:false,error:"Respons server belum terkonfirmasi. Coba kembali."});},action==="auth_smart_logout"?12000:30000);
           smartPending[id]={timer:timer,done:done};
-          try{smartPeer.postMessage({type:"MIN4_SMART_REQUEST",requestId:id,action:action,app:app||"",token:token},smartPeerOrigin);}
+          try{smartPeer.postMessage({type:smartChannel+"_REQUEST",requestId:id,action:action,app:app||"",token:token},smartPeerOrigin);}
           catch(ignore){clearTimeout(timer);delete smartPending[id];done({ok:false,error:"Koneksi tidak tersedia."});}
         }
         function smartCheckMenu_(){
-          smartReset_();var account=window.__portalAuthAccount;if(!smartWebContext_()||!account||account.ptkId!=="GR-08"||account.role!=="wakakur")return;
-          smartFrame=document.createElement("iframe");smartFrame.title="Jembatan SMART Web";smartFrame.setAttribute("aria-hidden","true");smartFrame.tabIndex=-1;smartFrame.style.display="none";smartFrame.src=SMART_BRIDGE_URL;document.body.appendChild(smartFrame);
+          smartReset_();var account=window.__portalAuthAccount,target=smartWebTarget_(account);if(!smartWebContext_()||!target)return;
+          smartChannel=target.channel;smartExpectedOrigin=target.origin;
+          smartFrame=document.createElement("iframe");smartFrame.title="Jembatan SMART Web";smartFrame.setAttribute("aria-hidden","true");smartFrame.tabIndex=-1;smartFrame.style.display="none";smartFrame.src=target.bridge;document.body.appendChild(smartFrame);
         }
         function smartVerifyStatus_(){
           var epoch=smartEpoch;
           smartRequest_("auth_smart_status","",function(res){
-            if(epoch!==smartEpoch||!res.ok||res.enabled!==true||res.origin!=="https://smart-min4-portal-wakakur.hipni78.chatgpt.site")return;
+            if(epoch!==smartEpoch||!res.ok||res.enabled!==true||res.origin!==smartExpectedOrigin)return;
             smartOrigin=res.origin;smartEnabled=true;var b=smartEl_("smartWebMenuBtn");if(b)b.style.display="flex";
           });
         }
@@ -24186,9 +24195,9 @@ function openF4Preview(reportType) {
             showToast("Berhasil keluar. Silakan masuk dengan akun lain.", "success");
             return;
           }
-          if(ev.data.type==="MIN4_SMART_READY"||ev.data.type==="MIN4_SMART_RESULT"){
+          if(ev.data.type===smartChannel+"_READY"||ev.data.type===smartChannel+"_RESULT"){
             if(!trustedSmartPeer_(ev.source,authOrigin))return;
-            if(ev.data.type==="MIN4_SMART_READY"){if(smartPeer!==ev.source){smartPeer=ev.source;smartPeerOrigin=authOrigin;smartVerifyStatus_();}return;}
+            if(ev.data.type===smartChannel+"_READY"){if(smartPeer!==ev.source){smartPeer=ev.source;smartPeerOrigin=authOrigin;smartVerifyStatus_();}return;}
             if(ev.source!==smartPeer||authOrigin!==smartPeerOrigin)return;
             var req=smartPending[ev.data.requestId];if(req){clearTimeout(req.timer);delete smartPending[ev.data.requestId];req.done(ev.data.result||{ok:false,error:"Respons kosong."});}return;
           }
@@ -24222,7 +24231,7 @@ function openF4Preview(reportType) {
             }else{nativeSessionCall_("clear",null,function(){});}
           }
           window.__portalAuthAccount = account;
-          if(smartWebContext_()&&ptkId==="GR-08"&&account.role==="wakakur"){smartCheckMenu_();}else{smartReset_();}
+          if(smartWebContext_()&&smartWebTarget_(account)){smartCheckMenu_();}else{smartReset_();}
           specialBellLogin_(account,gasUrl);
           syncProfileEmailAccess_();
           state.activePtkId = ptkId;
