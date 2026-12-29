@@ -585,6 +585,20 @@
           <span class="font-extrabold text-slate-800">Bukti Dukung SKP</span>
         </button>
 
+        <!-- SMART candidate: hidden until web and server feature flags allow it. -->
+        <button type="button" id="smartWebMenuBtn" style="display:none" class="glossy-menu-card rounded-2xl flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-emerald-600 to-amber-500 text-white flex items-center justify-center"><span class="text-2xl" aria-hidden="true">📄</span></div>
+          <span class="font-extrabold text-slate-800">SMART PDF &amp; TTE</span>
+        </button>
+        <div id="smartWebPanel" style="display:none" class="col-span-full rounded-2xl border border-emerald-200 bg-white p-4" role="region" aria-label="SMART PDF dan TTE">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="smartWebPdf" class="rounded-xl bg-emerald-700 text-white px-4 py-3 font-bold">SMART PDF</button>
+            <button type="button" id="smartWebTte" class="rounded-xl bg-emerald-700 text-white px-4 py-3 font-bold">SMART TTE</button>
+            <button type="button" id="smartWebClose" class="rounded-xl border border-slate-200 px-4 py-3 font-bold">Tutup</button>
+          </div>
+          <p id="smartWebStatus" class="text-sm text-slate-600 mt-2" role="status"></p>
+          <a id="smartWebOpen" style="display:none" target="_blank" rel="noopener noreferrer" class="mt-3 rounded-xl bg-emerald-700 px-4 py-3 text-white font-bold"></a>
+        </div>
         <button type="button" data-open-modal="unduhanGuru" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-emerald-500 to-lime-700 text-white flex items-center justify-center">
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
@@ -23950,7 +23964,73 @@ function openF4Preview(reportType) {
             if(token&&!resumeSent){resumeSent=true;authPeer.postMessage({type:"PORTAL_AUTH_RESUME",token:token},authPeerOrigin);}
           }catch(ignore){}
         }
+        // SMART web candidate: default OFF, exact trusted frame and portal origin.
+        var SMART_WEB_UI_ENABLED=true,smartEnabled=false,smartOrigin="",smartEpoch=0,smartLaunchSeq=0,smartLinkTimer=null,smartPending=Object.create(null);
+        var SMART_BRIDGE_URL="https://script.google.com/macros/s/AKfycbylmvsBUSaEYit2H-Hlm1sbkkZBj-RcvG_W7LHtxY6DUioXH_SVdvb14MudXkw9OY92/exec?page=smart_web_bridge";
+        var smartFrame=null,smartPeer=null,smartPeerOrigin="";
+        function smartWebContext_(){return SMART_WEB_UI_ENABLED&&!nativeBridge&&!window.AndroidBell&&!window.Min4DriveNative&&!window.Min4SpecialBellNative&&!/\bwv\b/i.test(navigator.userAgent)&&location.origin==="https://hipni78.github.io";}
+        function trustedSmartPeer_(source,origin){
+          if(!smartFrame||!source||!(origin==="https://script.google.com"||/^https:\/\/[^/]+\.googleusercontent\.com$/.test(origin)))return false;
+          try{for(var current=source,i=0;i<8&&current&&current!==window;i++){if(current===smartFrame.contentWindow)return true;var up=current.parent;if(up===current)break;current=up;}}catch(ignore){}
+          return false;
+        }
+        function smartEl_(id){return document.getElementById(id);}
+        function smartClearLink_(){
+          clearTimeout(smartLinkTimer);smartLinkTimer=null;var l=smartEl_("smartWebOpen");if(l){l.style.display="none";l.removeAttribute("href");}
+        }
+        function smartReset_(){
+          smartEpoch++;smartLaunchSeq++;smartEnabled=false;smartOrigin="";smartClearLink_();
+          if(smartFrame){smartFrame.remove();smartFrame=null;}smartPeer=null;smartPeerOrigin="";
+          Object.keys(smartPending).forEach(function(k){clearTimeout(smartPending[k].timer);delete smartPending[k];});
+          ["smartWebMenuBtn","smartWebPanel","smartWebOpen"].forEach(function(id){var x=smartEl_(id);if(x)x.style.display="none";});
+          var l=smartEl_("smartWebOpen");if(l)l.removeAttribute("href");
+        }
+        function smartRequest_(action,app,done){
+          if(!smartWebContext_()||!smartPeer||!smartPeerOrigin||!token){done({ok:false,error:"SMART belum tersedia."});return;}
+          var id;try{var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);id="smart_"+Array.from(bytes,function(v){return v.toString(16).padStart(2,"0");}).join("");}catch(ignore){done({ok:false,error:"Keamanan perangkat tidak tersedia."});return;}
+          var timer=setTimeout(function(){delete smartPending[id];done({ok:false,error:"Respons server belum terkonfirmasi. Coba kembali."});},action==="auth_smart_logout"?12000:30000);
+          smartPending[id]={timer:timer,done:done};
+          try{smartPeer.postMessage({type:"MIN4_SMART_REQUEST",requestId:id,action:action,app:app||"",token:token},smartPeerOrigin);}
+          catch(ignore){clearTimeout(timer);delete smartPending[id];done({ok:false,error:"Koneksi tidak tersedia."});}
+        }
+        function smartCheckMenu_(){
+          smartReset_();var account=window.__portalAuthAccount;if(!smartWebContext_()||!account||account.ptkId!=="GR-08"||account.role!=="wakakur")return;
+          smartFrame=document.createElement("iframe");smartFrame.title="Jembatan SMART Web";smartFrame.setAttribute("aria-hidden","true");smartFrame.tabIndex=-1;smartFrame.style.display="none";smartFrame.src=SMART_BRIDGE_URL;document.body.appendChild(smartFrame);
+        }
+        function smartVerifyStatus_(){
+          var epoch=smartEpoch;
+          smartRequest_("auth_smart_status","",function(res){
+            if(epoch!==smartEpoch||!res.ok||res.enabled!==true||res.origin!=="https://smart-min4-portal-wakakur.hipni78.chatgpt.site")return;
+            smartOrigin=res.origin;smartEnabled=true;var b=smartEl_("smartWebMenuBtn");if(b)b.style.display="flex";
+          });
+        }
+        function smartLaunch_(app){
+          if(!smartEnabled)return;
+          var epoch=smartEpoch,seq=++smartLaunchSeq,l=smartEl_("smartWebOpen"),status=smartEl_("smartWebStatus");
+          smartClearLink_();status.textContent="Menyiapkan izin akses...";
+          smartRequest_("auth_smart_launch",app,function(res){
+            if(epoch!==smartEpoch||seq!==smartLaunchSeq)return;
+            if(!res.ok||res.origin!==smartOrigin||res.app!==app||!/^[A-Za-z0-9_-]{1,4096}\.[A-Za-z0-9_-]{342}$/.test(String(res.grant||""))){status.textContent=res.error||"Izin aplikasi tidak tersedia.";return;}
+            l.href=smartOrigin+"/#grant="+encodeURIComponent(res.grant);l.textContent="Buka SMART "+app.toUpperCase();l.style.display="inline-flex";status.textContent="Izin siap. Buka aplikasi sekarang.";
+            smartLinkTimer=setTimeout(function(){if(epoch!==smartEpoch||seq!==smartLaunchSeq)return;smartClearLink_();status.textContent="Izin pembukaan sudah habis. Pilih aplikasi lagi."},45000);
+          });
+        }
+        var smartBtn=smartEl_("smartWebMenuBtn");if(smartBtn)smartBtn.onclick=function(){if(smartEnabled)smartEl_("smartWebPanel").style.display="block";};
+        var smartClose=smartEl_("smartWebClose");if(smartClose)smartClose.onclick=function(){smartLaunchSeq++;smartEl_("smartWebPanel").style.display="none";smartClearLink_();};
+        var smartOpen=smartEl_("smartWebOpen");if(smartOpen)smartOpen.addEventListener("click",function(){setTimeout(function(){smartLaunchSeq++;smartClearLink_();smartEl_("smartWebStatus").textContent="Jika ingin membuka kembali, pilih aplikasi SMART."},0);});
+        ["pdf","tte"].forEach(function(app){var b=smartEl_(app==="pdf"?"smartWebPdf":"smartWebTte");if(b)b.onclick=function(){smartLaunch_(app);};});
+        window.portalSmartConfirmedLogout_=function(target,fallback){
+          if(!smartEnabled)return false;
+          smartRequest_("auth_smart_logout","",function(res){
+            target.disabled=false;
+            if(!res.ok){target.disabled=true;fallback();return;}
+            clearRememberedPortalSession_();window.__portalAuthAccount=null;window.__portalLoginHistoryRender=null;syncProfileEmailAccess_();
+            if(selector)selector.disabled=false;if(gate)gate.classList.remove("hidden");
+            showToast(res.smartGatewayConfirmed===true?"Sesi Portal Guru dan SMART telah dicabut.":"Sesi Portal Guru berakhir; pencabutan SMART belum dikonfirmasi. Akses lama akan kedaluwarsa setelah lease terakhir.",res.smartGatewayConfirmed===true?"success":"warning");
+          });return true;
+        };
         function clearRememberedPortalSession_(){
+          smartReset_();
           stopPortalStartupSync_();
           specialBellLogout_();
           token="";rememberCancelled=true;
@@ -24106,6 +24186,12 @@ function openF4Preview(reportType) {
             showToast("Berhasil keluar. Silakan masuk dengan akun lain.", "success");
             return;
           }
+          if(ev.data.type==="MIN4_SMART_READY"||ev.data.type==="MIN4_SMART_RESULT"){
+            if(!trustedSmartPeer_(ev.source,authOrigin))return;
+            if(ev.data.type==="MIN4_SMART_READY"){if(smartPeer!==ev.source){smartPeer=ev.source;smartPeerOrigin=authOrigin;smartVerifyStatus_();}return;}
+            if(ev.source!==smartPeer||authOrigin!==smartPeerOrigin)return;
+            var req=smartPending[ev.data.requestId];if(req){clearTimeout(req.timer);delete smartPending[ev.data.requestId];req.done(ev.data.result||{ok:false,error:"Respons kosong."});}return;
+          }
           if (!trustedAuthPeer_(ev.source,authOrigin)) return;
           if(ev.data.type==="PORTAL_AUTH_READY"){
             if(authPeer!==ev.source){authPeer=ev.source;authPeerOrigin=authOrigin;resumeSent=false;}
@@ -24136,6 +24222,7 @@ function openF4Preview(reportType) {
             }else{nativeSessionCall_("clear",null,function(){});}
           }
           window.__portalAuthAccount = account;
+          if(smartWebContext_()&&ptkId==="GR-08"&&account.role==="wakakur"){smartCheckMenu_();}else{smartReset_();}
           specialBellLogin_(account,gasUrl);
           syncProfileEmailAccess_();
           state.activePtkId = ptkId;
@@ -24182,6 +24269,7 @@ function openF4Preview(reportType) {
         }
         if (!window.confirm("Keluar dari akun ini dan kembali ke halaman login?")) return;
         target.disabled = true;
+        function normalLogout_(){
         if(window.clearPortalRememberedSession_)window.clearPortalRememberedSession_();
         showToast("Memproses keluar dari akun...", "info");
         function finishLocalLogout_(serverSent){
@@ -24208,6 +24296,9 @@ function openF4Preview(reportType) {
           headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
           body:"payload=" + encodeURIComponent(JSON.stringify(logoutPayload))
         }).then(function () {finishLocalLogout_(true);}).catch(function () {finishLocalLogout_(false);});
+        }
+        if(window.portalSmartConfirmedLogout_&&window.portalSmartConfirmedLogout_(target,normalLogout_))return;
+        normalLogout_();
       }, true);
 
       // UNDuhan Guru: diletakkan dalam bootPortalApp agar membaca state akun yang sebenarnya.
