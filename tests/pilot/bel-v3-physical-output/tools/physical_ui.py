@@ -8,6 +8,23 @@ def adb(*args):
 def snapshot():
     adb('shell','uiautomator','dump','--compressed','/sdcard/min4physical-ui.xml')
     return ET.fromstring(adb('shell','cat','/sdcard/min4physical-ui.xml'))
+def catalog(limit):
+    # Explicit fresh UI probe. The surrounding CI also checks actual logcat
+    # engine/candidate count. Only this read-only catalog button may be retried.
+    if not re.fullmatch(r'emulator-\d+',SERIAL) or adb('shell','getprop','ro.kernel.qemu')!='1':raise RuntimeError('not disposable emulator')
+    run('tap','Periksa suara offline')
+    end=time.monotonic()+float(limit);last=time.monotonic();checked=0
+    while time.monotonic()<end:
+        root=snapshot();nodes=[n for n in root.iter('node') if n.get('package')==PKG]
+        statuses=[n.get('text','') for n in nodes if n.get('text','').startswith('Suara Indonesia offline:')]
+        if any(x.startswith('Suara Indonesia offline: SIAP (') for x in statuses):
+            print('PHYSICAL_UI_CATALOG_READY',statuses,flush=True);return
+        if time.monotonic()-last>=10 and any(('BELUM SIAP' in x or 'gagal memeriksa' in x or 'mesin tidak tersedia' in x) for x in statuses):
+            run('tap','Periksa suara offline');last=time.monotonic();checked+=1
+            print('PHYSICAL_UI_CATALOG_RECHECK',checked,flush=True)
+        time.sleep(2)
+    print('PHYSICAL_UI_CATALOG_BLOCKED',statuses,flush=True);raise RuntimeError('installed offline Indonesian voice not observed')
+
 def run(action,value):
     if not re.fullmatch(r'emulator-\d+',SERIAL) or adb('shell','getprop','ro.kernel.qemu')!='1':raise RuntimeError('not disposable emulator')
     for i in range(8):
@@ -24,4 +41,6 @@ def run(action,value):
         time.sleep(2)
     print('PHYSICAL_UI_BLOCKED',action,value,flush=True)
     print('UI labels:',[n.get('text','')[:300] for n in nodes]);raise RuntimeError('expected target unavailable')
-if __name__=='__main__':run(sys.argv[1],sys.argv[2])
+if __name__=='__main__':
+    if sys.argv[1]=='catalog':catalog(sys.argv[2])
+    else:run(sys.argv[1],sys.argv[2])

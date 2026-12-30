@@ -30,6 +30,7 @@ jobs:
           bash test-jvm.sh | tee jvm-results.txt
           grep -q '^TOTAL 20 physical policy checks PASS' jvm-results.txt
           python3 tools/test_provision_voice.py 2>&1 | tee ui-policy-results.txt
+          grep -q "Ran 20 tests" ui-policy-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -45,7 +46,7 @@ jobs:
           "$aapt" dump badging "$apk" | tee manifest-results.txt
           "$aapt" dump permissions "$apk" | tee -a manifest-results.txt
           grep -q "^package: name='id.min4.bellphysicalpilot'" manifest-results.txt
-          ! grep -q 'android.permission.INTERNET' manifest-results.txt
+          if grep -q 'android.permission.INTERNET' manifest-results.txt; then echo 'PHYSICAL_BUILD_BLOCKER=INTERNET_PERMISSION'; exit 1; fi
           grep -q 'android.permission.ACCESS_NETWORK_STATE' manifest-results.txt
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' manifest-results.txt
           grep -q 'android.permission.WAKE_LOCK' manifest-results.txt
@@ -73,7 +74,7 @@ jobs:
           emulator -list-avds | grep -qx 'min4-physical-test'
           emulator -avd min4-physical-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > emulator.log 2>&1 &
           ep=$!
-          trap 'adb emu kill || true; kill "$ep" 2>/dev/null || true; tail -100 emulator.log || true' EXIT
+          trap 'adb logcat -d -v raw -s "MIN4PhysicalPilot:I" "AndroidRuntime:E" "*:S" > final-logcat-results.txt 2>/dev/null || true; adb emu kill || true; kill "$ep" 2>/dev/null || true; tail -100 emulator.log || true' EXIT
           for i in $(seq 1 90); do
             kill -0 "$ep" || { echo 'BLOCKED: emulator exited'; exit 1; }
             if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then break; fi
@@ -93,82 +94,149 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb shell settings put global stay_on_while_plugged_in 3
-          timeout 110 python3 -u tools/provision_voice.py | tee provision-results.txt || true
+          catalog_ok() {
+            grep -Eq '^PHYSICAL_CATALOG engine=com.google.android.tts init_status=0 .*id_candidates=[1-9][0-9]*$' "$1"
+          }
+          # Inspect the actual app catalog while the emulator is online. If missing,
+          # use only the official installer; keep network up until catalog confirmation.
+          adb logcat -c
+          adb shell am start -W -n "$pkg/.PhysicalTestActivity"
+          before_ok=0
+          if python3 tools/physical_ui.py catalog 22 | tee catalog-before-ui-results.txt; then
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > catalog-before-results.txt
+            if catalog_ok catalog-before-results.txt; then before_ok=1; fi
+          fi
+          adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee catalog-before-results.txt
+          echo "PHYSICAL_CATALOG_READY_BEFORE=$before_ok"
+          if [ "$before_ok" -eq 0 ]; then
+            timeout 180 python3 -u tools/provision_voice.py | tee provision-results.txt || true
+          else
+            echo 'TTS_PROVISION_ATTEMPT=ALREADY_READY' | tee provision-results.txt
+          fi
           adb shell input keyevent KEYCODE_HOME
+          adb shell am start -W -n "$pkg/.PhysicalTestActivity"
+          adb logcat -c
+          ready=0
+          if python3 tools/physical_ui.py catalog 150 | tee catalog-online-ui-results.txt; then
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > catalog-online-results.txt
+            if catalog_ok catalog-online-results.txt; then ready=1; fi
+          fi
+          adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee catalog-online-results.txt
+          echo "PHYSICAL_CATALOG_READY_ONLINE=$ready"
+          if [ "$ready" -ne 1 ]; then
+            echo 'PHYSICAL_LANES_BLOCKER=OFFICIAL_OFFLINE_INDONESIAN_VOICE_UNAVAILABLE'
+            echo 'PHYSICAL_UI_ALARM_LANE_OK=0'
+            echo 'PHYSICAL_UI_CANCEL_LANE_OK=0'
+            exit 1
+          fi
+          # Only the disposable emulator's network is switched off; recheck catalog
+          # inside each fresh UI lane, then require the real offline service callbacks.
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable || true
           adb shell svc data disable || true
           sleep 5
           prep() {
+            local lane="$1"
             adb shell appops set "$pkg" SCHEDULE_EXACT_ALARM allow
             adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
             adb shell am start -W -n "$pkg/.PhysicalTestActivity"
-            python3 tools/physical_ui.py tap 'Periksa suara offline'
-            python3 tools/physical_ui.py wait 'Suara Indonesia offline: SIAP'
+            python3 tools/physical_ui.py catalog 45
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee "catalog-offline-$lane-results.txt"
+            catalog_ok "catalog-offline-$lane-results.txt"
             python3 tools/physical_ui.py tap 'Siapkan satu bel uji'
             python3 tools/physical_ui.py tap 'Ya, jadwalkan'
             python3 tools/physical_ui.py wait 'Status uji: ARMED'
           }
-          adb logcat -c
-          prep | tee ui-arm-results.txt
-          # One signed, single-use alarm must be pending; UI confirmation, not adb broadcast.
-          adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee arm-log-results.txt
-          arm_pid="$(sed -n 's/^PHYSICAL_ARMED pid=\([0-9]*\) .*/\1/p' arm-log-results.txt | tail -1)"
-          test -n "$arm_pid"
-          test "$(grep -c '^PHYSICAL_ARMED ' arm-log-results.txt)" -eq 1
-          test -z "$(adb shell pidof "$pkg:bell_bg" | tr -d '\r' || true)"
-          adb shell dumpsys battery unplug
-          adb shell cmd power set-mode 1
-          adb shell input keyevent KEYCODE_SLEEP
-          sleep 2
-          adb shell dumpsys deviceidle force-idle | tee idle-results.txt
-          for n in $(seq 1 75); do
-            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > alarm-results.txt
-            if grep -Eq '^PASS_PHYSICAL_TECHNICAL|^PHYSICAL_TECHNICAL_NOT_PASS|^PHYSICAL_BLOCKED|^PHYSICAL_FGS_BLOCKED' alarm-results.txt; then break; fi
+          restore_power() {
+            adb shell dumpsys deviceidle unforce || true
+            adb shell cmd power set-mode 0 || true
+            adb shell dumpsys battery reset || true
+            adb shell input keyevent KEYCODE_WAKEUP || true
+            adb shell wm dismiss-keyguard || true
+          }
+          alarm_lane() {
+            adb logcat -c
+            prep alarm | tee ui-arm-results.txt
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee arm-log-results.txt
+            arm_pid="$(sed -n 's/^PHYSICAL_ARMED pid=\([0-9]*\) .*/\1/p' arm-log-results.txt | tail -1)"
+            test -n "$arm_pid"
+            test "$(grep -c '^PHYSICAL_ARMED ' arm-log-results.txt)" -eq 1
+            grep -q '^PHYSICAL_ARMED .*durable_claims=0' arm-log-results.txt
+            test -z "$(adb shell pidof "$pkg:bell_bg" | tr -d '\r' || true)"
+            adb shell dumpsys battery unplug
+            adb shell cmd power set-mode 1
+            adb shell input keyevent KEYCODE_SLEEP
             sleep 2
-          done
-          cat alarm-results.txt
-          bg_pid="$(sed -n 's/^PHYSICAL_ALARM_RECEIVED pid=\([0-9]*\) .*/\1/p' alarm-results.txt | tail -1)"
-          test -n "$bg_pid" && test "$bg_pid" != "$arm_pid"
-          grep -q '^PHYSICAL_ALARM_RECEIVED .*interactive=0 idle=1 power_save=1 offline=1' alarm-results.txt
-          grep -q '^PHYSICAL_FGS_STARTED .*interactive=0 idle=1 power_save=1 offline=1' alarm-results.txt
-          grep -q '^PHYSICAL_WAKE_ACQUIRED held=1' alarm-results.txt
-          grep -q '^PHYSICAL_DURABLE_CLAIM .*action=START' alarm-results.txt
-          grep -q '^PHYSICAL_NATIVE_CALLBACKS focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' alarm-results.txt
-          grep -q '^PHYSICAL_SQLITE routine_claims=1 special_claims=0 owner_before_revoke=V3' alarm-results.txt
-          grep -q '^PHYSICAL_TERMINAL reason=TTS_COMPLETE callbacks=1 wake_released=1 cleanup=1 interactive=0 idle=1 power_save=1 offline=1' alarm-results.txt
-          grep -q '^PHYSICAL_SERVICE_DESTROYED' alarm-results.txt
-          test "$(grep -c '^PASS_PHYSICAL_TECHNICAL' alarm-results.txt)" -eq 1
-          adb shell dumpsys deviceidle unforce
-          adb shell cmd power set-mode 0
-          adb shell dumpsys battery reset
-          adb shell input keyevent KEYCODE_WAKEUP
-          adb shell wm dismiss-keyguard
-          adb shell am start -W -n "$pkg/.PhysicalTestActivity"
-          python3 tools/physical_ui.py wait 'Status uji: TECHNICAL_PASS'
-          # No witness is fabricated by CI: physical audibility is not measured.
-          adb shell uiautomator dump /sdcard/min4-result.xml
-          adb shell cat /sdcard/min4-result.xml > ui-result.xml
-          grep -q 'observation=NOT_RECORDED' ui-result.xml
-          echo PHYSICAL_UI_ALARM_LANE_OK=1
-          # Second fresh isolated installation state, manually confirmed then cancelled before due.
-          adb shell pm clear "$pkg"
-          adb logcat -c
-          prep | tee ui-cancel-arm-results.txt
-          adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > cancel-arm-results.txt
-          due="$(sed -n 's/^PHYSICAL_ARMED .*due_wall=\([0-9]*\) .*/\1/p' cancel-arm-results.txt | tail -1)"
-          test -n "$due"
-          python3 tools/physical_ui.py tap 'Batalkan uji / hentikan'
-          python3 tools/physical_ui.py wait 'Status uji: CANCELLED'
-          adb shell input keyevent KEYCODE_SLEEP
-          # Wait past original due time (no replay). Device clock, not runner clock.
-          dev_now="$(adb shell date +%s | tr -d '\r')"
-          wait_s=$((due/1000-dev_now+15))
-          if [ "$wait_s" -gt 0 ]; then sleep "$wait_s"; fi
-          adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee cancel-results.txt
-          grep -q '^PHYSICAL_CANCEL_GATE_REVOKED=1' cancel-results.txt
-          ! grep -q '^PHYSICAL_NATIVE .*ANDROID_TONE_ACCEPTED\|^PHYSICAL_FGS_STARTED\|^PHYSICAL_DURABLE_CLAIM' cancel-results.txt
-          echo PHYSICAL_UI_CANCEL_LANE_OK=1
+            adb shell dumpsys deviceidle force-idle | tee idle-results.txt
+            for n in $(seq 1 75); do
+              adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > alarm-results.txt
+              if grep -Eq '^PASS_PHYSICAL_TECHNICAL|^PHYSICAL_TECHNICAL_NOT_PASS|^PHYSICAL_BLOCKED|^PHYSICAL_FGS_BLOCKED' alarm-results.txt; then break; fi
+              sleep 2
+            done
+            cat alarm-results.txt
+            bg_pid="$(sed -n 's/^PHYSICAL_ALARM_RECEIVED pid=\([0-9]*\) .*/\1/p' alarm-results.txt | tail -1)"
+            test -n "$bg_pid"
+            test "$bg_pid" != "$arm_pid"
+            grep -q '^PHYSICAL_ALARM_RECEIVED .*interactive=0 idle=1 power_save=1 offline=1' alarm-results.txt
+            grep -q '^PHYSICAL_FGS_STARTED .*interactive=0 idle=1 power_save=1 offline=1' alarm-results.txt
+            grep -q '^PHYSICAL_WAKE_ACQUIRED held=1' alarm-results.txt
+            grep -q '^PHYSICAL_DURABLE_CLAIM .*action=START' alarm-results.txt
+            grep -q '^PHYSICAL_NATIVE_CALLBACKS focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' alarm-results.txt
+            grep -q '^PHYSICAL_SQLITE routine_claims=1 special_claims=0 owner_before_revoke=V3' alarm-results.txt
+            grep -q '^PHYSICAL_TERMINAL reason=TTS_COMPLETE callbacks=1 wake_released=1 cleanup=1 interactive=0 idle=1 power_save=1 offline=1' alarm-results.txt
+            grep -q '^PHYSICAL_SERVICE_DESTROYED' alarm-results.txt
+            test "$(grep -c '^PASS_PHYSICAL_TECHNICAL' alarm-results.txt)" -eq 1
+            restore_power
+            adb shell am start -W -n "$pkg/.PhysicalTestActivity"
+            python3 tools/physical_ui.py wait 'Status uji: TECHNICAL_PASS'
+            adb shell uiautomator dump /sdcard/min4-result.xml
+            adb shell cat /sdcard/min4-result.xml > ui-result.xml
+            grep -q 'observation=NOT_RECORDED' ui-result.xml
+            echo 'PHYSICAL_UI_WITNESS=NOT_RECORDED'
+          }
+          cancel_lane() {
+            adb logcat -c
+            prep cancel | tee ui-cancel-arm-results.txt
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > cancel-arm-results.txt
+            due="$(sed -n 's/^PHYSICAL_ARMED .*due_wall=\([0-9]*\) .*/\1/p' cancel-arm-results.txt | tail -1)"
+            test -n "$due"
+            python3 tools/physical_ui.py tap 'Batalkan uji / hentikan'
+            python3 tools/physical_ui.py wait 'Status uji: CANCELLED'
+            adb shell input keyevent KEYCODE_SLEEP
+            dev_now="$(adb shell date +%s | tr -d '\r')"
+            wait_s=$((due/1000-dev_now+15))
+            if [ "$wait_s" -gt 0 ]; then sleep "$wait_s"; fi
+            observed_now="$(adb shell date +%s | tr -d '\r')"
+            test "$observed_now" -ge "$((due/1000+10))"
+            echo "PHYSICAL_CANCEL_WINDOW due_wall=$due observed_epoch_s=$observed_now"
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee cancel-results.txt
+            grep -q '^PHYSICAL_USER_CANCEL' cancel-results.txt
+            grep -q '^PHYSICAL_CANCEL_GATE_REVOKED=1' cancel-results.txt
+            if grep -Eq '^PHYSICAL_NATIVE .*ANDROID_TONE_ACCEPTED|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_ALARM_RECEIVED' cancel-results.txt; then echo 'PHYSICAL_CANCEL_BLOCKER=UNEXPECTED_DELIVERY_OR_OUTPUT'; return 1; fi
+          }
+          # Failures must not short-circuit the independent second lane if the
+          # actual voice was provisioned. Preserve diagnostics and require BOTH.
+          set +e
+          (set -euo pipefail; alarm_lane) 2>&1 | tee alarm-lane-results.txt
+          alarm_rc=$?
+          set -e
+          adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' 'AndroidRuntime:E' '*:S' | tee alarm-final-logcat-results.txt
+          alarm_ok=0; if [ "$alarm_rc" -eq 0 ]; then alarm_ok=1; fi
+          echo "PHYSICAL_UI_ALARM_LANE_OK=$alarm_ok"
+          restore_power
+          # Force-stop + clear only the disposable pilot package, leaving engine data intact.
+          adb shell am force-stop "$pkg"
+          adb shell pm clear "$pkg" | tee cancel-reset-results.txt
+          grep -qx 'Success' cancel-reset-results.txt
+          set +e
+          (set -euo pipefail; cancel_lane) 2>&1 | tee cancel-lane-results.txt
+          cancel_rc=$?
+          set -e
+          adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' 'AndroidRuntime:E' '*:S' | tee cancel-final-logcat-results.txt
+          cancel_ok=0; if [ "$cancel_rc" -eq 0 ]; then cancel_ok=1; fi
+          echo "PHYSICAL_UI_CANCEL_LANE_OK=$cancel_ok"
+          restore_power
+          test "$alarm_ok" -eq 1 && test "$cancel_ok" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -177,6 +245,7 @@ jobs:
             tests/pilot/bel-v3-physical-output/*-results.txt
             tests/pilot/bel-v3-physical-output/emulator.log
             tests/pilot/bel-v3-physical-output/ui-result.xml
+            tests/pilot/bel-v3-physical-output/tts-ui-*.xml
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@v4
