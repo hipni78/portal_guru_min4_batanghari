@@ -65,7 +65,20 @@ public final class PhysicalTestActivity extends Activity {
         }));main.postDelayed(()->{if(version==probeVersion&&probing){probeVersion++;probing=false;if(catalog!=null){catalog.shutdown();catalog=null;}android.util.Log.i("MIN4PhysicalPilot","PHYSICAL_CATALOG_BLOCKER=ENGINE_TIMEOUT probe_id="+probeId);voice.setText("Suara Indonesia offline: gagal memeriksa mesin TTS");refresh();}},16000);
         }catch(RuntimeException e){probing=false;android.util.Log.i("MIN4PhysicalPilot","PHYSICAL_CATALOG_BLOCKER=ENGINE_CONSTRUCTOR probe_id="+probeId);voice.setText("Suara Indonesia offline: mesin tidak tersedia");refresh();}}
     private void refresh(){try(PhysicalEvidence e=new PhysicalEvidence(this)){
-        PhysicalEvidence.Run r=e.read();boolean ready=exact()&&notified()&&allowed()&&PhysicalConditions.offline(this)&&voiceReady;
+        PhysicalEvidence.Run r=e.read();
+        // This UI-side expiry is not another alarm, not a timer that wakes the phone.
+        // Atomically racing a receiver: only an actually ARMED run can expire.
+        if(r!=null&&PhysicalEvidence.ARMED.equals(r.status)){
+            UnifiedGate.Time now=UnifiedScheduler.now(this);
+            String reason=PhysicalTestPolicy.undeliveredExpiry(r.dueElapsed,r.armedBoot,now.elapsed,now.boot);
+            if(reason!=null&&PhysicalEvidence.move(this,r.session,PhysicalEvidence.FAILED,"PHYSICAL_UNDELIVERED_EXPIRED reason="+reason+" now_elapsed="+now.elapsed+" due_elapsed="+r.dueElapsed,PhysicalEvidence.ARMED)){
+                boolean revoked=revoke();
+                PhysicalEvidence.log(this,r.session,"PHYSICAL_EXPIRY_GATE_REVOKED="+(revoked?1:0));
+                if(!revoked)toast("Pembersihan belum terverifikasi; jangan jadwalkan ulang.");
+            }
+            r=e.read();
+        }
+        boolean ready=exact()&&notified()&&allowed()&&PhysicalConditions.offline(this)&&voiceReady;
         String text="Alarm tepat: "+(exact()?"diizinkan":"belum diizinkan")+"  |  Notifikasi: "+(notified()?"diizinkan":"belum")+"\nOffline: "+(PhysicalConditions.offline(this)?"YA":"BELUM")+"  |  Kebijakan suara: "+(allowed()?"SIAP":"DIBLOKIR");
         if(r!=null)text+="\nStatus uji: "+r.status+"\nTarget: "+Instant.ofEpochMilli(r.due).atOffset(ZoneOffset.ofHours(7)).format(DateTimeFormatter.ofPattern("HH:mm:ss 'WIB'"))+"\nSaksi pengguna: "+(r.observation.isEmpty()?"belum dicatat":r.observation)+" (observation="+(r.observation.isEmpty()?"NOT_RECORDED":r.observation)+")";
         status.setText(text);arm.setEnabled(r==null&&ready);stop.setEnabled(r!=null&&!Arrays.asList(PhysicalEvidence.PASS,PhysicalEvidence.FAILED,PhysicalEvidence.CANCELLED).contains(r.status));
@@ -78,7 +91,7 @@ public final class PhysicalTestActivity extends Activity {
             if(!exact()||!notified()||!allowed()||!PhysicalConditions.offline(this)||!voiceReady){toast("Prasyarat berubah; pengujian tidak dijadwalkan");return;}
             UnifiedGate.Time t=UnifiedScheduler.now(this);long at=PhysicalTestPolicy.due(t.wall),end=Math.min(t.wall+PhysicalTestPolicy.LEASE,Instant.ofEpochMilli(t.wall).atOffset(ZoneOffset.ofHours(7)).toLocalDate().plusDays(1).atStartOfDay().toInstant(ZoneOffset.ofHours(7)).toEpochMilli());
             if(t.boot<0||!PhysicalTestPolicy.fits(t.wall,at,end)){toast("Waktu/boot tidak memenuhi batas uji; coba lagi nanti");return;}
-            if(!(began=e.begin(session,at))){toast("Satu uji per instalasi; hasil sebelumnya tetap disimpan");return;}
+            if(!(began=e.begin(session,at,Math.addExact(t.elapsed,at-t.wall),t.boot))){toast("Satu uji per instalasi; hasil sebelumnya tetap disimpan");return;}
             KeyPairGenerator gen=KeyPairGenerator.getInstance("EC");gen.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));KeyPair key=gen.generateKeyPair();
             String body=String.join("\n","MIN4-OFFLINE-TEST-V1",PhysicalAlarmReceiver.DEVICE,PhysicalAlarmReceiver.ACCOUNT,session,"1",""+t.wall,""+end,Lease.date(t.wall),"physical-one-shot","1","1",at+"|"+(at+PhysicalTestPolicy.DEADLINE)+"|PERGANTIAN_JAM");byte[] raw=body.getBytes(StandardCharsets.UTF_8);Signature signer=Signature.getInstance("SHA256withECDSA");signer.initSign(key.getPrivate());signer.update(raw);
             try(SqliteStore db=SqliteStore.background(this)){
@@ -98,6 +111,6 @@ public final class PhysicalTestActivity extends Activity {
         if(!revoked)toast("Pembersihan alarm belum terverifikasi; jangan jadwalkan lagi. Hapus aplikasi uji bila perlu.");
     }catch(RuntimeException e){toast("Pembatalan belum terverifikasi. Hapus aplikasi uji bila perlu.");}refresh();}
     private void observe(String observation){try(PhysicalEvidence e=new PhysicalEvidence(this)){PhysicalEvidence.Run r=e.read();if(r!=null)e.observe(r.session,observation);}refresh();}
-    private void copyReport(){try(PhysicalEvidence e=new PhysicalEvidence(this)){android.content.ClipboardManager c=getSystemService(android.content.ClipboardManager.class);if(c!=null){c.setPrimaryClip(ClipData.newPlainText("MIN4 uji lokal",e.report()));toast("Hasil disalin; kirim setelah internet aktif kembali");}}}
+    private void copyReport(){refresh();try(PhysicalEvidence e=new PhysicalEvidence(this)){android.content.ClipboardManager c=getSystemService(android.content.ClipboardManager.class);if(c!=null){c.setPrimaryClip(ClipData.newPlainText("MIN4 uji lokal",e.report()));toast("Hasil disalin; kirim setelah internet aktif kembali");}}}
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
 }

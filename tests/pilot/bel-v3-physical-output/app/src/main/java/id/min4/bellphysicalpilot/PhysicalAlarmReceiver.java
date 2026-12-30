@@ -8,9 +8,15 @@ public final class PhysicalAlarmReceiver extends BroadcastReceiver {
     static UnifiedScheduler.AndroidPlatform platform(Context c){return new UnifiedScheduler.AndroidPlatform(c,PhysicalAlarmReceiver.class,LEDGER);}
     static boolean valid(UnifiedGate.Ticket t){return t!=null&&t.engine==UnifiedGate.Engine.V3&&ACCOUNT.equals(t.account)&&t.session.startsWith("physical-");}
     @Override public void onReceive(Context c,Intent i){
-        UnifiedGate.Ticket t=UnifiedScheduler.ticket(i);if(!valid(t))return;
+        // Record the system invocation BEFORE ticket parsing/DB transition. No raw ticket or account is exposed.
+        PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_ENTRY pid="+android.os.Process.myPid()+" api="+android.os.Build.VERSION.SDK_INT+" elapsed="+SystemClock.elapsedRealtime()+" action_v3="+(i!=null&&UnifiedScheduler.V3_ACTION.equals(i.getAction())?1:0));
+        UnifiedGate.Ticket t;
+        try{t=UnifiedScheduler.ticket(i);}catch(RuntimeException ex){PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_REJECTED reason=TICKET_PARSE_ERROR");return;}
+        if(!valid(t)){PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_REJECTED reason=TICKET_INVALID");return;}
         String observed="PHYSICAL_ALARM_RECEIVED pid="+android.os.Process.myPid()+" late_ms="+(SystemClock.elapsedRealtime()-t.elapsedAt)+" "+PhysicalConditions.states(c);
-        if(!PhysicalEvidence.move(c,t.session,PhysicalEvidence.DELIVERED,observed,PhysicalEvidence.ARMED))return; // stale/duplicate/cancelled
+        try{
+            if(!PhysicalEvidence.move(c,t.session,PhysicalEvidence.DELIVERED,observed,PhysicalEvidence.ARMED)){PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_REJECTED reason=NOT_ARMED_OR_STALE");return;}
+        }catch(RuntimeException ex){PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_REJECTED reason=STORAGE_TRANSITION_ERROR");return;}
         if(!PhysicalConditions.screenOff(c)||!PhysicalConditions.offline(c)){
             PhysicalEvidence.move(c,t.session,PhysicalEvidence.FAILED,"PHYSICAL_BLOCKED screen_or_network "+PhysicalConditions.states(c),PhysicalEvidence.DELIVERED);return;
         }

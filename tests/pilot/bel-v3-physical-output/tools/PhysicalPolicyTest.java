@@ -26,6 +26,13 @@ public final class PhysicalPolicyTest {
     check("AUDIBILITY_NOT_OBSERVED".equals(PhysicalTestPolicy.audibleStatus(true,"")),"No acoustic inference");
     check("USER_HEARD_BOTH".equals(PhysicalTestPolicy.audibleStatus(true,"HEARD_BOTH")),"Separate user witness");
     check("TECHNICAL_NOT_PASS".equals(PhysicalTestPolicy.audibleStatus(false,"HEARD_BOTH")),"User sound does not fabricate technical pass");
+    check(PhysicalTestPolicy.undeliveredExpiry(100000,7,134999,7)==null,"No expiry before observation grace");
+    check("DELIVERY_NOT_COMMITTED".equals(PhysicalTestPolicy.undeliveredExpiry(100000,7,135000,7)),"Expiry exactly at due plus 35 seconds");
+    check("DELIVERY_NOT_COMMITTED".equals(PhysicalTestPolicy.undeliveredExpiry(100000,7,300000,7)),"Late missing receiver expires");
+    check(PhysicalTestPolicy.undeliveredExpiry(100000,7,99999,7)==null,"No expiry before due");
+    check("CLOCK_BOOT_OR_LEGACY_UNKNOWN".equals(PhysicalTestPolicy.undeliveredExpiry(-1,7,200000,7)),"Legacy missing monotonic due fails closed");
+    check("CLOCK_BOOT_OR_LEGACY_UNKNOWN".equals(PhysicalTestPolicy.undeliveredExpiry(100000,7,200000,8)),"Reboot fails closed");
+    check("CLOCK_BOOT_OR_LEGACY_UNKNOWN".equals(PhysicalTestPolicy.undeliveredExpiry(100000,7,200000,-1)),"Unknown current boot fails closed");
     System.out.println("TOTAL "+count+" physical policy checks PASS");
   }
 }
