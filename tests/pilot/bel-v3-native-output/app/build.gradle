@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'id.min4.belloutputpilot'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'id.min4.belloutputpilot'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1-test-only'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

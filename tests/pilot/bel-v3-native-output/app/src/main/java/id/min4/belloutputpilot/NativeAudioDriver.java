@@ -1,0 +1,105 @@
+package id.min4.belloutputpilot;
+
+import android.app.NotificationManager;
+import android.content.Context;
+import android.media.*;
+import android.os.*;
+import android.speech.tts.*;
+import java.util.*;
+import java.util.function.Consumer;
+
+/** Android API pilot only. Actual tone, focus and offline Indonesian TTS APIs.
+ * No network, no volume changes, no production content. Caller runs on main looper. */
+final class NativeAudioDriver implements PlaybackLifecycle.Driver {
+    private final Context c;private final Handler h=new Handler(Looper.getMainLooper());
+    private final AudioManager am;private final NotificationManager nm;private final Consumer<String> evidence;
+    private boolean personalMuted;
+    private Long active;private AudioFocusRequest request;private ToneGenerator tone;private TextToSpeech tts;
+    private boolean focusGranted=false;
+    NativeAudioDriver(Context c,Consumer<String> evidence){this.c=c.getApplicationContext();am=c.getSystemService(AudioManager.class);nm=c.getSystemService(NotificationManager.class);this.evidence=evidence;}
+    void mute(boolean muted){personalMuted=muted;}
+    private void log(long g,String s){evidence.accept(g+" "+s);}
+    private boolean current(long g){return active!=null&&active==g;}
+    @Override public boolean allowed(){
+        // Conservative proposed policy: all DND modes count as silent; never bypass OS settings.
+        return !personalMuted&&am!=null&&nm!=null&&am.getRingerMode()==AudioManager.RINGER_MODE_NORMAL
+            &&am.getStreamVolume(AudioManager.STREAM_ALARM)>0
+            &&nm.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL;
+    }
+    private AudioAttributes attrs(int content){return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(content).build();}
+    @Override public boolean focus(long g,Runnable lost){
+        if(active!=null||!allowed())return false;
+        active=g;
+        request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SONIFICATION))
+            .setAcceptsDelayedFocusGain(false).setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener(change->{if(current(g)&&change<0){log(g,"FOCUS_LOSS "+change);lost.run();}},h).build();
+        focusGranted=am.requestAudioFocus(request)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+        log(g,focusGranted?"FOCUS_GRANTED":"FOCUS_DENIED");
+        if(focusGranted)monitor(g,lost);
+        return focusGranted;
+    }
+    private void monitor(long g,Runnable lost){h.postDelayed(()->{
+        if(!current(g))return;
+        if(!allowed()){log(g,"POLICY_STOP");lost.run();}else monitor(g,lost);
+    },250);}
+    @Override public boolean tone(long g,Runnable done){
+        if(!current(g)||!focusGranted||!allowed())return false;
+        tone=new ToneGenerator(AudioManager.STREAM_ALARM,30);
+        // Basic signaling beep only. Duration completion is a timer, not acoustic measurement.
+        if(!tone.startTone(ToneGenerator.TONE_PROP_BEEP,700)){log(g,"TONE_REJECTED");return false;}
+        log(g,"ANDROID_TONE_ACCEPTED");
+        h.postDelayed(()->{if(!current(g))return;try{releaseTone();log(g,"ANDROID_TONE_TIMER_DONE");done.run();}
+            catch(RuntimeException e){log(g,"TONE_TIMER_ERROR");/* lifecycle watchdog will fail closed */}},850);
+        return true;
+    }
+    private void releaseTone(){if(tone!=null){ToneGenerator t=tone;tone=null;try{t.stopTone();}finally{t.release();}}}
+    @Override public boolean speech(long g,PlaybackLifecycle.SpeechCompletion completion){
+        if(!current(g)||!allowed())return false;
+        try{
+            tts=new TextToSpeech(c,status->h.post(()->{
+                if(!current(g))return;
+                if(status!=TextToSpeech.SUCCESS||tts==null){log(g,"BLOCKED_TTS_ENGINE_INIT");completion.finish(false,"TTS_ENGINE_INIT");return;}
+                try{
+                    if(!allowed()){completion.finish(false,"POLICY_CHANGED");return;}
+                    int lang=tts.setLanguage(new Locale("id","ID"));
+                    if(lang==TextToSpeech.LANG_MISSING_DATA||lang==TextToSpeech.LANG_NOT_SUPPORTED){log(g,"BLOCKED_TTS_ID_OFFLINE_UNAVAILABLE");completion.finish(false,"TTS_ID_OFFLINE_UNAVAILABLE");return;}
+                    Voice selected=null;
+                    Set<Voice> voices=tts.getVoices();
+                    if(voices!=null)for(Voice v:voices){
+                        if(v!=null&&"id".equals(v.getLocale().getLanguage())&&!v.isNetworkConnectionRequired()
+                            &&(v.getFeatures()==null||!v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))){selected=v;break;}
+                    }
+                    if(selected==null||tts.setVoice(selected)!=TextToSpeech.SUCCESS){log(g,"BLOCKED_TTS_ID_OFFLINE_UNAVAILABLE");completion.finish(false,"TTS_ID_OFFLINE_UNAVAILABLE");return;}
+                    Voice actual=tts.getVoice();
+                    if(actual==null||actual.isNetworkConnectionRequired()||!"id".equals(actual.getLocale().getLanguage())){completion.finish(false,"TTS_VOICE_POLICY");return;}
+                    if(tts.setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SPEECH))!=TextToSpeech.SUCCESS){completion.finish(false,"TTS_ATTRIBUTES_REJECTED");return;}
+                    final String utterance="MIN4_DUMMY_"+g;
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
+                        @Override public void onStart(String id){h.post(()->{if(current(g)&&utterance.equals(id))log(g,"ANDROID_TTS_ON_START");});}
+                        @Override public void onDone(String id){h.post(()->{if(current(g)&&utterance.equals(id)){log(g,"ANDROID_TTS_ON_DONE");completion.finish(true,"TTS_COMPLETE");}});}
+                        @Override public void onError(String id){error(id,"TTS_ERROR");}
+                        @Override public void onError(String id,int code){error(id,"TTS_ERROR_"+code);}
+                        @Override public void onStop(String id,boolean interrupted){error(id,"TTS_STOP");}
+                        private void error(String id,String why){h.post(()->{if(current(g)&&utterance.equals(id)){log(g,why);completion.finish(false,why);}});}
+                    });
+                    if(tts.speak("Pengujian lokal MIN empat. Ini bukan pengumuman.",TextToSpeech.QUEUE_FLUSH,new Bundle(),utterance)!=TextToSpeech.SUCCESS){completion.finish(false,"TTS_SPEAK_REJECTED");return;}
+                    log(g,"ANDROID_TTS_REQUEST_ACCEPTED");
+                }catch(RuntimeException e){log(g,"TTS_EXCEPTION");completion.finish(false,"TTS_EXCEPTION");}
+            }));
+            return true;
+        }catch(RuntimeException ex){log(g,"TTS_CONSTRUCTOR_EXCEPTION");return false;}
+    }
+    @Override public void timeout(long g,Runnable expired){h.postDelayed(()->{if(current(g)){log(g,"WATCHDOG");expired.run();}},25000);}
+    @Override public void release(long g){
+        if(!current(g))return;
+        active=null; boolean failure=false;
+        try{releaseTone();}catch(RuntimeException ex){failure=true;}
+        TextToSpeech engine=tts;tts=null;
+        if(engine!=null){try{engine.stop();}catch(RuntimeException ex){failure=true;}try{engine.shutdown();}catch(RuntimeException ex){failure=true;}}
+        AudioFocusRequest req=request;request=null;focusGranted=false;
+        if(req!=null){try{am.abandonAudioFocusRequest(req);}catch(RuntimeException ex){failure=true;}}
+        log(g,failure?"ANDROID_RELEASE_FAILED":"ANDROID_RELEASED");
+        if(failure)throw new IllegalStateException("Android audio release failed");
+    }
+}

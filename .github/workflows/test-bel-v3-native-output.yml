@@ -1,0 +1,103 @@
+# Pilot-only CI for isolated Android emulator testing; no production deployment.
+name: Bell V3 isolated native output API pilot
+on:
+  push:
+    branches:
+      - uji-bel-adaptif-gr08-v2-20261230
+    paths:
+      - '.github/workflows/test-bel-v3-native-output.yml'
+      - 'tests/pilot/bel-v3-native-output/**'
+permissions:
+  contents: read
+jobs:
+  native-output-api-pilot:
+    if: github.ref == 'refs/heads/uji-bel-adaptif-gr08-v2-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: tests/pilot/bel-v3-native-output
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: JVM gate and audio arbitration checks
+        run: |
+          set -euo pipefail
+          bash test-jvm.sh | tee jvm-results.txt
+          grep -q 'TOTAL 28 Java native ownership/controller checks PASS' jvm-results.txt
+          grep -q 'TOTAL 22 proposed audio arbitration checks PASS' jvm-results.txt
+          grep -q 'TOTAL 21 integrated audio gate/JVM checks PASS' jvm-results.txt
+          grep -q 'TOTAL 19 lifecycle checks PASS' jvm-results.txt
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build isolated APK, verify no INTERNET permission
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}"
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ]; then sdkmanager 'platforms;android-34'; fi
+          gradle --no-daemon :app:assembleDebug | tee sdk-build-results.txt
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
+          "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | tee manifest-results.txt
+          "$aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee -a manifest-results.txt
+          grep -q "^package: name='id.min4.belloutputpilot'" manifest-results.txt
+          ! grep -q 'android.permission.INTERNET' manifest-results.txt
+      - name: Actual emulator API 34, native tone and offline TTS API
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm || { echo 'BLOCKED: no KVM'; exit 1; }
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+          managers="$(find "$ANDROID_HOME" -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          test -x "$managers"
+          export PATH="$(dirname "$managers"):$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/min4-output-android-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          unset ANDROID_SDK_HOME
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_path="$ANDROID_AVD_HOME/min4-output-test.avd"
+          printf 'no\n' | avdmanager create avd --force -n min4-output-test --path "$avd_path" -k 'system-images;android-34;google_apis;x86_64'
+          test -s "$avd_path/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/min4-output-test.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/min4-output-test.avd\ntarget=android-34\n' "$avd_path" > "$ANDROID_AVD_HOME/min4-output-test.ini"
+          fi
+          emulator -list-avds | grep -qx 'min4-output-test'
+          emulator -avd min4-output-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > emulator.log 2>&1 &
+          ep=$!
+          trap 'adb emu kill || true; kill "$ep" 2>/dev/null || true; tail -100 emulator.log || true' EXIT
+          for i in $(seq 1 90); do
+            kill -0 "$ep" || { echo 'BLOCKED: emulator exited'; exit 1; }
+            if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then break; fi
+            sleep 2
+          done
+          adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell getprop ro.build.version.sdk | tr -d '\r' | tee android-device-results.txt
+          grep -qx '34' android-device-results.txt
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb shell appops set id.min4.belloutputpilot SCHEDULE_EXACT_ALARM allow
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put global stay_on_while_plugged_in 3
+          timeout 120 adb shell am instrument -w -e allowEmulator yes id.min4.belloutputpilot/.NativeOutputInstrumentation | tee -a android-device-results.txt
+          grep -q 'ANDROID_OUTPUT_PREEMPT first_released=1 urgent_tone_accepted=1 duplicate_rejected=1' android-device-results.txt
+          grep -q 'ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' android-device-results.txt
+          grep -q 'ANDROID_OUTPUT_MUTE personal_mute_starts=0 replay_starts=0 durable_claims=3' android-device-results.txt
+          grep -q 'PASS_ANDROID_NATIVE_OUTPUT_API' android-device-results.txt
+          ! grep -q 'FAIL_ANDROID_NATIVE_OUTPUT_API' android-device-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: min4-output-dry-run-evidence
+          path: |
+            tests/pilot/bel-v3-native-output/*-results.txt
+            tests/pilot/bel-v3-native-output/emulator.log
+          if-no-files-found: warn
+          retention-days: 7
