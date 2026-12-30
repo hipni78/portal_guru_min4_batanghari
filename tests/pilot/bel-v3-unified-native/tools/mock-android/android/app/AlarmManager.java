@@ -1,0 +1,2 @@
+package android.app; import java.util.*;
+public class AlarmManager {public static final int ELAPSED_REALTIME_WAKEUP=2; public boolean permission=true; public final Map<PendingIntent,Long> alarms=new HashMap<>(); public boolean canScheduleExactAlarms(){return permission;} public void setExactAndAllowWhileIdle(int type,long at,PendingIntent pi){if(!permission)throw new SecurityException();alarms.put(pi,at);} public void cancel(PendingIntent pi){alarms.remove(pi);} }

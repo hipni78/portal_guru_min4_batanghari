@@ -1,0 +1,101 @@
+# Pilot-only CI approved for isolated emulator testing; no production deployment.
+name: Unified bell V3 isolated cutover dry run
+on:
+  push:
+    branches:
+      - uji-bel-adaptif-gr08-v2-20261230
+    paths:
+      - '.github/workflows/test-bel-v3-unified-native.yml'
+      - 'tests/pilot/bel-v3-unified-native/**'
+permissions:
+  contents: read
+jobs:
+  unified-native-dry-run:
+    if: github.ref == 'refs/heads/uji-bel-adaptif-gr08-v2-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: tests/pilot/bel-v3-unified-native
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: JVM and Android API mock checks
+        run: |
+          set -euo pipefail
+          bash test-jvm.sh | tee jvm-results.txt
+          bash test-adapter-mock.sh | tee adapter-mock-results.txt
+          grep -q 'TOTAL 28 Java native ownership/controller checks PASS' jvm-results.txt
+          grep -q 'TOTAL 6 Android adapter API-mock checks PASS' adapter-mock-results.txt
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build isolated APK, verify no INTERNET permission
+        run: |
+          set -euo pipefail
+          test -n "${ANDROID_HOME:-}"
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ]; then sdkmanager 'platforms;android-34'; fi
+          gradle --no-daemon :app:assembleDebug | tee sdk-build-results.txt
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
+          "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk | tee manifest-results.txt
+          "$aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee -a manifest-results.txt
+          grep -q "^package: name='id.min4.bellgatepilot'" manifest-results.txt
+          ! grep -q 'android.permission.INTERNET' manifest-results.txt
+      - name: Actual emulator API 34, cutover then rollback collisions
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm || { echo 'BLOCKED: no KVM'; exit 1; }
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+          managers="$(find "$ANDROID_HOME" -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          test -x "$managers"
+          export PATH="$(dirname "$managers"):$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/min4-unified-android-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          unset ANDROID_SDK_HOME
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_path="$ANDROID_AVD_HOME/min4-unified-test.avd"
+          printf 'no\n' | avdmanager create avd --force -n min4-unified-test --path "$avd_path" -k 'system-images;android-34;google_apis;x86_64'
+          test -s "$avd_path/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/min4-unified-test.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/min4-unified-test.avd\ntarget=android-34\n' "$avd_path" > "$ANDROID_AVD_HOME/min4-unified-test.ini"
+          fi
+          emulator -list-avds | grep -qx 'min4-unified-test'
+          emulator -avd min4-unified-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > emulator.log 2>&1 &
+          ep=$!
+          trap 'adb emu kill || true; kill "$ep" 2>/dev/null || true; tail -100 emulator.log || true' EXIT
+          for i in $(seq 1 90); do
+            kill -0 "$ep" || { echo 'BLOCKED: emulator exited'; exit 1; }
+            if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then break; fi
+            sleep 2
+          done
+          adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell getprop ro.build.version.sdk | tr -d '\r' | tee android-device-results.txt
+          grep -qx '34' android-device-results.txt
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb shell appops set id.min4.bellgatepilot SCHEDULE_EXACT_ALARM allow
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put global stay_on_while_plugged_in 3
+          timeout 420 adb shell am instrument -w -e allowEmulator yes id.min4.bellgatepilot/.UnifiedInstrumentation | tee -a android-device-results.txt
+          grep -q 'ANDROID_CUTOVER_OBSERVED old_grants=0 v3_grants=1 persisted_claims=1' android-device-results.txt
+          grep -q 'ANDROID_ROLLBACK_OBSERVED v3_grants=0 legacy_grants=1 persisted_claims=2' android-device-results.txt
+          grep -q 'PASS_ANDROID_UNIFIED_CUTOVER' android-device-results.txt
+          ! grep -q 'FAIL_ANDROID_UNIFIED_CUTOVER' android-device-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: min4-unified-dry-run-evidence
+          path: |
+            tests/pilot/bel-v3-unified-native/*-results.txt
+            tests/pilot/bel-v3-unified-native/emulator.log
+          if-no-files-found: warn
+          retention-days: 7

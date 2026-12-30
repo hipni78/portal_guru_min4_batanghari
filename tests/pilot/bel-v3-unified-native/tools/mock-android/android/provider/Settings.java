@@ -1,0 +1,1 @@
+package android.provider; import android.content.ContentResolver;public class Settings {public static class Global {public static final String BOOT_COUNT="boot_count";public static int getInt(ContentResolver c,String key){return 7;}}}

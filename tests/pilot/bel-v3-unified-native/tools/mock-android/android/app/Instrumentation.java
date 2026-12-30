@@ -1,0 +1,1 @@
+package android.app; import android.content.Context;import android.os.Bundle; public class Instrumentation { public void onCreate(Bundle b){} public void start(){} public void onStart(){} public Context getTargetContext(){return new Context();} public void sendStatus(int i,Bundle b){} public void finish(int i,Bundle b){} }

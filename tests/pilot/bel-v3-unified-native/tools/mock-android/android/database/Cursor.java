@@ -1,0 +1,1 @@
+package android.database; public class Cursor implements AutoCloseable {private final byte[] result;public Cursor(byte[] b){result=b;}public boolean moveToFirst(){return result!=null;}public byte[] getBlob(int i){return result;}public void close(){} }
