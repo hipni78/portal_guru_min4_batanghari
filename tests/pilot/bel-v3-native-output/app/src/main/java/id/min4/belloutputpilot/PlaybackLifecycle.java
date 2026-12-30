@@ -1,13 +1,14 @@
 package id.min4.belloutputpilot;
 
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /** Single main-thread, fail-closed audio lifecycle. No I/O here: platform supplies real or fake driver.
  * Only consumes trusted arbiter commands after durable authorization. */
 final class PlaybackLifecycle implements AudioHub.Sink {
     interface Driver {
         boolean allowed();
-        boolean focus(long generation, Runnable lost);
+        boolean focus(long generation, Consumer<String> lost);
         boolean tone(long generation, Runnable done);
         boolean speech(long generation, SpeechCompletion completion);
         void timeout(long generation, Runnable expired);
@@ -16,12 +17,15 @@ final class PlaybackLifecycle implements AudioHub.Sink {
     interface SpeechCompletion { void finish(boolean success, String detail); }
     interface Completion {void done(long generation, boolean nextAllowed, String reason);}
     private enum Phase { FOCUS, TONE, SPEECH }
+    enum Mode { TONE_AND_TTS, TONE_ONLY_TEST }
+    private final Mode mode;
     private final Driver driver;
     private final Completion callback;
     private long newest=-1;
     private Long active;
     private Phase phase;
-    PlaybackLifecycle(Driver driver,Completion callback){this.driver=Objects.requireNonNull(driver);this.callback=Objects.requireNonNull(callback);}
+    PlaybackLifecycle(Driver driver,Completion callback){this(driver,callback,Mode.TONE_AND_TTS);}
+    PlaybackLifecycle(Driver driver,Completion callback,Mode mode){this.driver=Objects.requireNonNull(driver);this.callback=Objects.requireNonNull(callback);this.mode=Objects.requireNonNull(mode);}
     Long active(){return active;}
     private boolean current(long generation){return active!=null&&active==generation;}
     private boolean allowed(){try{return driver.allowed();}catch(RuntimeException e){return false;}}
@@ -38,6 +42,7 @@ final class PlaybackLifecycle implements AudioHub.Sink {
     private void speech(long generation){
         if(!current(generation)||phase!=Phase.TONE)return;
         if(!allowed()){end(generation,false,"POLICY_CHANGED");return;}
+        if(mode==Mode.TONE_ONLY_TEST){end(generation,true,"TONE_TIMER_COMPLETE");return;}
         phase=Phase.SPEECH;
         try{if(!driver.speech(generation,(ok,detail)->{
             if(current(generation)&&phase==Phase.SPEECH)end(generation,ok,ok?"TTS_COMPLETE":detail);
@@ -54,7 +59,7 @@ final class PlaybackLifecycle implements AudioHub.Sink {
                 active=o.generation;phase=Phase.FOCUS;long generation=o.generation;
                 try{
                     if(!allowed()){end(generation,false,"SILENT_POLICY");return;}
-                    if(!driver.focus(generation,()->end(generation,false,"FOCUS_LOST"))){end(generation,false,"FOCUS_DENIED");return;}
+                    if(!driver.focus(generation,reason->end(generation,false,reason))){end(generation,false,"FOCUS_DENIED");return;}
                     if(!current(generation))return;
                     driver.timeout(generation,()->end(generation,false,"WATCHDOG"));
                     if(!current(generation))return;

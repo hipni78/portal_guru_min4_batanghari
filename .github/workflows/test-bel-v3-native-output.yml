@@ -1,5 +1,5 @@
 # Pilot-only CI for isolated Android emulator testing; no production deployment.
-name: Bell V3 isolated native output API pilot
+name: Bell V3 isolated native tone mute and TTS lanes
 on:
   push:
     branches:
@@ -32,7 +32,7 @@ jobs:
           grep -q 'TOTAL 28 Java native ownership/controller checks PASS' jvm-results.txt
           grep -q 'TOTAL 22 proposed audio arbitration checks PASS' jvm-results.txt
           grep -q 'TOTAL 21 integrated audio gate/JVM checks PASS' jvm-results.txt
-          grep -q 'TOTAL 19 lifecycle checks PASS' jvm-results.txt
+          grep -q 'TOTAL 22 lifecycle checks PASS' jvm-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -48,7 +48,7 @@ jobs:
           "$aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee -a manifest-results.txt
           grep -q "^package: name='id.min4.belloutputpilot'" manifest-results.txt
           ! grep -q 'android.permission.INTERNET' manifest-results.txt
-      - name: Actual emulator API 34, native tone and offline TTS API
+      - name: Actual emulator API 34, independent tone mute and TTS lanes
         run: |
           set -euo pipefail
           test -e /dev/kvm || { echo 'BLOCKED: no KVM'; exit 1; }
@@ -86,12 +86,29 @@ jobs:
           adb shell input keyevent KEYCODE_WAKEUP
           adb shell wm dismiss-keyguard
           adb shell settings put global stay_on_while_plugged_in 3
-          timeout 120 adb shell am instrument -w -e allowEmulator yes id.min4.belloutputpilot/.NativeOutputInstrumentation | tee -a android-device-results.txt
-          grep -q 'ANDROID_OUTPUT_PREEMPT first_released=1 urgent_tone_accepted=1 duplicate_rejected=1' android-device-results.txt
-          grep -q 'ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' android-device-results.txt
-          grep -q 'ANDROID_OUTPUT_MUTE personal_mute_starts=0 replay_starts=0 durable_claims=3' android-device-results.txt
-          grep -q 'PASS_ANDROID_NATIVE_OUTPUT_API' android-device-results.txt
-          ! grep -q 'FAIL_ANDROID_NATIVE_OUTPUT_API' android-device-results.txt
+          # Each instrumentation process gets its own fresh DB and synthetic signed lease.
+          # Run both regardless of one lane's result; never report TTS pass without real offline callback.
+          tone_exit=0
+          timeout 120 adb shell am instrument -w -e allowEmulator yes -e lane tone id.min4.belloutputpilot/.NativeOutputInstrumentation | tee tone-results.txt || tone_exit=$?
+          tone_ok=0
+          if [ "$tone_exit" -eq 0 ] &&
+             grep -q 'ANDROID_OUTPUT_PREEMPT first_released=1 urgent_tone_accepted=1 duplicate_rejected=1' tone-results.txt &&
+             grep -q 'ANDROID_OUTPUT_TONE_COMPLETE focus_granted=1 tone_accepted=1 timer_done=1 released=1' tone-results.txt &&
+             grep -q 'ANDROID_OUTPUT_MUTE personal_mute_starts=0 replay_starts=0 durable_claims=3' tone-results.txt &&
+             grep -q 'ANDROID_OUTPUT_MID_MUTE active_stopped=1 replay_starts=0 durable_claims=4' tone-results.txt &&
+             grep -q 'PASS_ANDROID_TONE_MUTE_API' tone-results.txt &&
+             ! grep -q 'FAIL_ANDROID_TONE_MUTE_API' tone-results.txt; then tone_ok=1; fi
+          printf 'TONE_MUTE_LANE_OK=%s\n' "$tone_ok" | tee -a android-device-results.txt
+          tts_exit=0
+          timeout 120 adb shell am instrument -w -e allowEmulator yes -e lane tts id.min4.belloutputpilot/.NativeOutputInstrumentation | tee tts-results.txt || tts_exit=$?
+          tts_ok=0
+          if [ "$tts_exit" -eq 0 ] &&
+             grep -q 'ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' tts-results.txt &&
+             grep -q 'PASS_ANDROID_TTS_OFFLINE_API' tts-results.txt &&
+             ! grep -q 'FAIL_ANDROID_TTS_OFFLINE_API' tts-results.txt; then tts_ok=1; fi
+          printf 'TTS_LANE_OK=%s\n' "$tts_ok" | tee -a android-device-results.txt
+          if grep -q 'BLOCKED_ANDROID_TTS_ID_OFFLINE_UNAVAILABLE' tts-results.txt; then echo 'TTS_LANE_BLOCKER=OFFLINE_INDONESIAN_VOICE_UNAVAILABLE' | tee -a android-device-results.txt; fi
+          test "$tone_ok" -eq 1 && test "$tts_ok" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:

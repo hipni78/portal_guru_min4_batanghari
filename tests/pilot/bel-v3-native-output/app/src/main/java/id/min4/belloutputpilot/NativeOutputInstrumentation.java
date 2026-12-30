@@ -41,53 +41,84 @@ public final class NativeOutputInstrumentation extends Instrumentation {
     private void await(Context c,String marker,long millis){long end=SystemClock.elapsedRealtime()+millis;while(!trace(c).contains(marker)&&SystemClock.elapsedRealtime()<end)SystemClock.sleep(30);check(trace(c).contains(marker),"Missing "+marker);}
     private void emit(String s){Bundle b=new Bundle();b.putString("stream",s+"\n");sendStatus(0,b);}
     private int count(String all,String needle){int n=0,at=0;while((at=all.indexOf(needle,at))>=0){n++;at+=needle.length();}return n;}
+    private String awaitTerminal(Context c,long generation,long millis){
+        long end=SystemClock.elapsedRealtime()+millis;
+        while(!trace(c).contains(generation+" TERMINAL ")&&SystemClock.elapsedRealtime()<end)SystemClock.sleep(25);
+        String t=trace(c);check(t.contains(generation+" TERMINAL "),"No terminal callback "+generation+" trace="+t.replace('\n',';'));return t;
+    }
+    private void toneMute(Context c,KeyPair key)throws Exception{
+        long first=send(c,"normal",special(key,"first-normal",false),"SPECIAL_CLAIMED","START");
+        await(c,first+" ANDROID_TONE_ACCEPTED",2000);
+        String[] u=special(key,"urgent",true);
+        long urgent=send(c,"urgent",u,"SPECIAL_CLAIMED","PREEMPT_START");
+        check(urgent>first,"Generation increments");
+        await(c,first+" ANDROID_RELEASED",3000);
+        await(c,urgent+" ANDROID_TONE_ACCEPTED",3000);
+        send(c,"duplicate",u,"SPECIAL_DUPLICATE","SKIP");
+        emit("ANDROID_OUTPUT_PREEMPT first_released=1 urgent_tone_accepted=1 duplicate_rejected=1");
+        String t=awaitTerminal(c,urgent,4000);
+        check(t.contains(urgent+" FOCUS_GRANTED")&&t.contains(urgent+" ANDROID_TONE_TIMER_DONE")&&t.contains(urgent+" ANDROID_RELEASED")&&t.contains(urgent+" TERMINAL TONE_TIMER_COMPLETE nextAllowed=true"),"Actual tone-only completion missing");
+        check(!t.contains("ANDROID_TTS_REQUEST_ACCEPTED")&&!t.contains("ANDROID_TTS_ON_START"),"TTS must not run in isolated tone-only lane");
+        emit("ANDROID_OUTPUT_TONE_COMPLETE focus_granted=1 tone_accepted=1 timer_done=1 released=1");
+        int tones=count(t,"ANDROID_TONE_ACCEPTED");
+        runOnMainSync(()->AndroidAudioHub.mute(true));
+        String[] muted=special(key,"personal-muted",true);
+        send(c,"muted",muted,"SPECIAL_CLAIMED","SKIP");eq(pref(c).getString("special-muted-verdict",""),"SILENT_POLICY","Personal mute");
+        runOnMainSync(()->AndroidAudioHub.mute(false));
+        send(c,"unmuted-duplicate",muted,"SPECIAL_DUPLICATE","SKIP");
+        eq(count(trace(c),"ANDROID_TONE_ACCEPTED"),tones,"No muted playback or replay");
+        try(SqliteStore db=new SqliteStore(c)){eq(new UnifiedGate(db).view().specialClaims,3,"Three unique durable special claims");}
+        emit("ANDROID_OUTPUT_MUTE personal_mute_starts=0 replay_starts=0 durable_claims=3");
+        // Switch to personal mute while an actual tone is active, then verify release and no replay.
+        String[] mid=special(key,"mid-mute",true);
+        long midGen=send(c,"mid",mid,"SPECIAL_CLAIMED","START");
+        await(c,midGen+" ANDROID_TONE_ACCEPTED",2000);
+        runOnMainSync(()->AndroidAudioHub.mute(true));
+        t=awaitTerminal(c,midGen,4000);
+        check(t.contains(midGen+" POLICY_STOP")&&t.contains(midGen+" ANDROID_RELEASED")&&t.contains(midGen+" TERMINAL POLICY_CHANGED nextAllowed=false"),"Active policy stop not proven: "+t.replace('\n',';'));
+        check(!t.contains(midGen+" ANDROID_TONE_TIMER_DONE"),"Mute arrived too late; no active-stop pass");
+        runOnMainSync(()->AndroidAudioHub.mute(false));
+        send(c,"mid-duplicate",mid,"SPECIAL_DUPLICATE","SKIP");
+        eq(count(trace(c),"ANDROID_TONE_ACCEPTED"),tones+1,"No replay after active mute");
+        try(SqliteStore db=new SqliteStore(c)){eq(new UnifiedGate(db).view().specialClaims,4,"Four unique durable special claims");}
+        emit("ANDROID_OUTPUT_MID_MUTE active_stopped=1 replay_starts=0 durable_claims=4");
+        emit("PASS_ANDROID_TONE_MUTE_API: actual focus/tone acceptance, timer and resource release, personal mute; no acoustic measurement or TTS.");
+    }
+    private void ttsProbe(Context c,KeyPair key)throws Exception{
+        long generation=send(c,"voice",special(key,"voice-probe",true),"SPECIAL_CLAIMED","START");
+        await(c,generation+" ANDROID_TONE_ACCEPTED",3000);
+        String t=awaitTerminal(c,generation,30000);
+        if(!t.contains(generation+" TERMINAL TTS_COMPLETE")){
+            emit("ANDROID_OUTPUT_TTS_BLOCKED_OR_FAILED "+t.replace('\n',';'));
+            if(t.contains("BLOCKED_TTS_ID_OFFLINE_UNAVAILABLE"))emit("BLOCKED_ANDROID_TTS_ID_OFFLINE_UNAVAILABLE");
+            throw new AssertionError("Real offline Indonesian TTS did not complete");
+        }
+        check(t.contains(generation+" FOCUS_GRANTED")&&t.contains(generation+" ANDROID_TONE_TIMER_DONE")&&t.contains(generation+" ANDROID_TTS_ON_START")&&t.contains(generation+" ANDROID_TTS_ON_DONE")&&t.contains(generation+" ANDROID_RELEASED"),"Actual callback/release evidence missing");
+        eq(count(t,generation+" ANDROID_TTS_ON_DONE"),1,"One actual TTS completion");
+        emit("ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1");
+        emit("PASS_ANDROID_TTS_OFFLINE_API: actual Indonesian offline voice callbacks; no acoustic measurement or FCM.");
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();int status=Activity.RESULT_CANCELED;Context c=getTargetContext();boolean safe=false;
+        String lane=args==null?"":args.getString("lane","");
         try{
             String identity=(Build.FINGERPRINT+" "+Build.MODEL+" "+Build.PRODUCT+" "+Build.HARDWARE).toLowerCase(Locale.ROOT);
             check(args!=null&&"yes".equals(args.getString("allowEmulator"))&&(identity.contains("generic")||identity.contains("emulator")||identity.contains("sdk_gphone")||identity.contains("ranchu")||identity.contains("goldfish")),"Emulator only");
+            check("tone".equals(lane)||"tts".equals(lane),"Explicit independent lane required");
             safe=true;
             PowerManager power=c.getSystemService(PowerManager.class);check(power!=null&&power.isInteractive()&&!power.isDeviceIdleMode(),"Interactive emulator only; no Doze");
             c.deleteDatabase("min4_bell_output_test_only.db");new UnifiedScheduler.AndroidPlatform(c).cancelAll();
-            runOnMainSync(()->AndroidAudioHub.reset(c));
+            PlaybackLifecycle.Mode mode="tone".equals(lane)?PlaybackLifecycle.Mode.TONE_ONLY_TEST:PlaybackLifecycle.Mode.TONE_AND_TTS;
+            runOnMainSync(()->AndroidAudioHub.reset(c,mode));
             boolean[] allowed={false};runOnMainSync(()->allowed[0]=AndroidAudioHub.policyAllowed());check(allowed[0],"BLOCKED_DEVICE_POLICY_MUTE_OR_DND");
             KeyPairGenerator g=KeyPairGenerator.getInstance("EC");g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));KeyPair key=g.generateKeyPair();
             UnifiedGate.Time anchor=UnifiedScheduler.now(c);check(anchor.boot>=0,"Unknown boot");
             String[] l=lease(key,anchor.wall);
             try(SqliteStore db=new SqliteStore(c)){UnifiedGate gate=new UnifiedGate(db);gate.bind(DEVICE,ACCOUNT,SESSION,b64(key.getPublic().getEncoded()));gate.enabled(true);eq(gate.install(l[0],l[1],anchor),"INSTALLED","Signed lease");}
-            long first=send(c,"normal",special(key,"first-normal",false),"SPECIAL_CLAIMED","START");
-            await(c,first+" ANDROID_TONE_ACCEPTED",2000);
-            String[] u=special(key,"urgent",true);
-            long urgent=send(c,"urgent",u,"SPECIAL_CLAIMED","PREEMPT_START");
-            check(urgent>first,"Generation increments");
-            await(c,first+" ANDROID_RELEASED",3000);
-            await(c,urgent+" ANDROID_TONE_ACCEPTED",3000);
-            send(c,"duplicate",u,"SPECIAL_DUPLICATE","SKIP");
-            emit("ANDROID_OUTPUT_PREEMPT first_released=1 urgent_tone_accepted=1 duplicate_rejected=1");
-            // Accept no synthetic TTS completion: observe actual onStart/onDone from installed offline Indonesian engine.
-            long limit=SystemClock.elapsedRealtime()+30000;
-            while(!trace(c).contains(urgent+" TERMINAL ")&&SystemClock.elapsedRealtime()<limit)SystemClock.sleep(50);
-            String t=trace(c);
-            if(!t.contains(urgent+" TERMINAL TTS_COMPLETE")){
-                emit("ANDROID_OUTPUT_TTS_BLOCKED_OR_FAILED "+t.replace('\n',';'));
-                throw new AssertionError("Real offline Indonesian TTS did not complete");
-            }
-            check(t.contains(urgent+" ANDROID_TTS_ON_START")&&t.contains(urgent+" ANDROID_TTS_ON_DONE")&&t.contains(urgent+" ANDROID_RELEASED"),"Actual callback/release evidence missing");
-            eq(count(t,urgent+" ANDROID_TTS_ON_DONE"),1,"One actual TTS completion");
-            emit("ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1");
-            int tones=count(t,"ANDROID_TONE_ACCEPTED");
-            runOnMainSync(()->AndroidAudioHub.mute(true));
-            String[] muted=special(key,"personal-muted",true);
-            send(c,"muted",muted,"SPECIAL_CLAIMED","SKIP");eq(pref(c).getString("special-muted-verdict",""),"SILENT_POLICY","Personal mute");
-            runOnMainSync(()->AndroidAudioHub.mute(false));
-            send(c,"unmuted-duplicate",muted,"SPECIAL_DUPLICATE","SKIP");
-            eq(count(trace(c),"ANDROID_TONE_ACCEPTED"),tones,"No muted playback or replay");
-            try(SqliteStore db=new SqliteStore(c)){eq(new UnifiedGate(db).view().specialClaims,3,"Three unique durable special claims");}
-            emit("ANDROID_OUTPUT_MUTE personal_mute_starts=0 replay_starts=0 durable_claims=3");
+            if("tone".equals(lane))toneMute(c,key);else ttsProbe(c,key);
             runOnMainSync(()->AndroidAudioHub.logout(c));
-            emit("PASS_ANDROID_NATIVE_OUTPUT_API: actual AudioManager focus, ToneGenerator accepted, TTS callbacks with offline Indonesian voice; no acoustic measurement, no FCM.");
-            result.putString("stream","PASS_ANDROID_NATIVE_OUTPUT_API\n");status=Activity.RESULT_OK;
-        }catch(Throwable ex){emit("FAIL_ANDROID_NATIVE_OUTPUT_API: "+ex);result.putString("stream","FAIL_ANDROID_NATIVE_OUTPUT_API: "+ex+"\n");}
+            result.putString("stream","LANE_COMPLETED "+lane+"\n");status=Activity.RESULT_OK;
+        }catch(Throwable ex){String marker="tone".equals(lane)?"FAIL_ANDROID_TONE_MUTE_API":"FAIL_ANDROID_TTS_OFFLINE_API";emit(marker+": "+ex);result.putString("stream",marker+": "+ex+"\n");}
         finally{if(safe)try{runOnMainSync(()->AndroidAudioHub.logout(c));}catch(Exception ignored){}}
         finish(status,result);
     }

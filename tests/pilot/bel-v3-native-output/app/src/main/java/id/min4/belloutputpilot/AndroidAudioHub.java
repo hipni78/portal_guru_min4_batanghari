@@ -16,7 +16,7 @@ final class AndroidAudioHub {
         if(!p.edit().putString("trace",old+"\n"+s).commit())throw new IllegalStateException("Evidence failure");
         Log.i("MIN4OutputPilot",s);
     }
-    static void reset(Context ctx){
+    static void reset(Context ctx,PlaybackLifecycle.Mode mode){
         guard();Context c=ctx.getApplicationContext();if(hub!=null)hub.revoke();long currentEpoch=++epoch;
         if(!p(c).edit().clear().commit())throw new IllegalStateException("Evidence reset");
         driver=new NativeAudioDriver(c,s->save(c,s));
@@ -25,7 +25,7 @@ final class AndroidAudioHub {
             main.post(()->{if(hub==null||epoch!=currentEpoch)return;save(c,generation+" TERMINAL "+reason+" nextAllowed="+nextAllowed);
                 try(SqliteStore db=new SqliteStore(c)){hub.complete(new UnifiedGate(db),generation,UnifiedScheduler.now(c),nextAllowed&&driver.allowed());}
                 catch(RuntimeException e){hub.revoke();save(c,"HUB_COMPLETE_FAILED");}});
-        });
+        },mode);
         hub=new AudioHub(lifecycle);
     }
     static boolean policyAllowed(){guard();return driver!=null&&driver.allowed();}

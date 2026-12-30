@@ -27,21 +27,21 @@ final class NativeAudioDriver implements PlaybackLifecycle.Driver {
             &&nm.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL;
     }
     private AudioAttributes attrs(int content){return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(content).build();}
-    @Override public boolean focus(long g,Runnable lost){
+    @Override public boolean focus(long g,Consumer<String> lost){
         if(active!=null||!allowed())return false;
         active=g;
         request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SONIFICATION))
             .setAcceptsDelayedFocusGain(false).setWillPauseWhenDucked(true)
-            .setOnAudioFocusChangeListener(change->{if(current(g)&&change<0){log(g,"FOCUS_LOSS "+change);lost.run();}},h).build();
+            .setOnAudioFocusChangeListener(change->{if(current(g)&&change<0){log(g,"FOCUS_LOSS "+change);lost.accept("FOCUS_LOST");}},h).build();
         focusGranted=am.requestAudioFocus(request)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
         log(g,focusGranted?"FOCUS_GRANTED":"FOCUS_DENIED");
         if(focusGranted)monitor(g,lost);
         return focusGranted;
     }
-    private void monitor(long g,Runnable lost){h.postDelayed(()->{
+    private void monitor(long g,Consumer<String> lost){h.postDelayed(()->{
         if(!current(g))return;
-        if(!allowed()){log(g,"POLICY_STOP");lost.run();}else monitor(g,lost);
+        if(!allowed()){log(g,"POLICY_STOP");lost.accept("POLICY_CHANGED");}else monitor(g,lost);
     },250);}
     @Override public boolean tone(long g,Runnable done){
         if(!current(g)||!focusGranted||!allowed())return false;
@@ -63,14 +63,24 @@ final class NativeAudioDriver implements PlaybackLifecycle.Driver {
                 try{
                     if(!allowed()){completion.finish(false,"POLICY_CHANGED");return;}
                     int lang=tts.setLanguage(new Locale("id","ID"));
-                    if(lang==TextToSpeech.LANG_MISSING_DATA||lang==TextToSpeech.LANG_NOT_SUPPORTED){log(g,"BLOCKED_TTS_ID_OFFLINE_UNAVAILABLE");completion.finish(false,"TTS_ID_OFFLINE_UNAVAILABLE");return;}
-                    Voice selected=null;
+                    // Diagnose catalog and language separately; an installed offline voice is still mandatory.
                     Set<Voice> voices=tts.getVoices();
+                    List<Voice> candidates=new ArrayList<>();int total=0,indonesian=0,offline=0,notInstalled=0;
                     if(voices!=null)for(Voice v:voices){
-                        if(v!=null&&"id".equals(v.getLocale().getLanguage())&&!v.isNetworkConnectionRequired()
-                            &&(v.getFeatures()==null||!v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))){selected=v;break;}
+                        if(v==null||v.getLocale()==null)continue;
+                        total++;
+                        if(!"id".equals(v.getLocale().getLanguage()))continue;
+                        indonesian++;
+                        if(v.isNetworkConnectionRequired())continue;
+                        offline++;
+                        if(v.getFeatures()!=null&&v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)){notInstalled++;continue;}
+                        candidates.add(v);
                     }
-                    if(selected==null||tts.setVoice(selected)!=TextToSpeech.SUCCESS){log(g,"BLOCKED_TTS_ID_OFFLINE_UNAVAILABLE");completion.finish(false,"TTS_ID_OFFLINE_UNAVAILABLE");return;}
+                    candidates.sort(Comparator.comparing(Voice::getName));
+                    log(g,"ANDROID_TTS_CATALOG locale_status="+lang+" voices="+total+" id_voices="+indonesian+" id_offline="+offline+" id_not_installed="+notInstalled+" id_candidates="+candidates.size());
+                    Voice selected=null;
+                    for(Voice v:candidates){if(tts.setVoice(v)==TextToSpeech.SUCCESS){selected=v;break;}}
+                    if(selected==null){log(g,"BLOCKED_TTS_ID_OFFLINE_UNAVAILABLE");completion.finish(false,"TTS_ID_OFFLINE_UNAVAILABLE");return;}
                     Voice actual=tts.getVoice();
                     if(actual==null||actual.isNetworkConnectionRequired()||!"id".equals(actual.getLocale().getLanguage())){completion.finish(false,"TTS_VOICE_POLICY");return;}
                     if(tts.setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SPEECH))!=TextToSpeech.SUCCESS){completion.finish(false,"TTS_ATTRIBUTES_REJECTED");return;}

@@ -9,7 +9,7 @@ public final class PlaybackLifecycleTest {
   Map<Long,Runnable> lost=new HashMap<>(),toneDone=new HashMap<>(),timer=new HashMap<>();
   Map<Long,PlaybackLifecycle.SpeechCompletion> spoken=new HashMap<>();
   public boolean allowed(){return allow;}
-  public boolean focus(long g,Runnable l){focus++;lost.put(g,l);if(throwFocus)throw new IllegalStateException();return grant;}
+  public boolean focus(long g,java.util.function.Consumer<String> l){focus++;lost.put(g,()->l.accept("FOCUS_LOST"));if(throwFocus)throw new IllegalStateException();return grant;}
   public boolean tone(long g,Runnable d){tones++;toneDone.put(g,d);return toneAccept;}
   public boolean speech(long g,PlaybackLifecycle.SpeechCompletion c){speeches++;spoken.put(g,c);return speechAccept;}
   public void timeout(long g,Runnable e){timer.put(g,e);}
@@ -17,7 +17,9 @@ public final class PlaybackLifecycleTest {
  }
  static class Env{
   Fake f=new Fake(); List<String> events=new ArrayList<>();
-  PlaybackLifecycle x=new PlaybackLifecycle(f,(g,a,r)->events.add(g+":"+a+":"+r));
+  PlaybackLifecycle x;
+  Env(){this(PlaybackLifecycle.Mode.TONE_AND_TTS);}
+  Env(PlaybackLifecycle.Mode mode){x=new PlaybackLifecycle(f,(g,a,r)->events.add(g+":"+a+":"+r),mode);}
   void cmd(PlaybackArbiter.Action a,long g){x.apply(new PlaybackArbiter.Outcome(a,"test",g,new PlaybackArbiter.Event("TEST-A","s","dummy",1,1000,PlaybackArbiter.Kind.SPECIAL_URGENT)));}
   void start(long g){cmd(PlaybackArbiter.Action.START,g);}
   void tone(long g){f.toneDone.get(g).run();}
@@ -45,6 +47,9 @@ public final class PlaybackLifecycleTest {
   e=new Env();e.start(1);e.f.timer.get(1L).run();eq(e.events,List.of("1:false:WATCHDOG"));eq(e.x.active(),null);pass("Watchdog releases stalled driver");
   e=new Env();e.f.throwFocus=true;e.start(1);eq(e.events,List.of("1:false:DRIVER_EXCEPTION"));pass("Driver exception fails closed");
   e=new Env();e.start(1);e.tone(1);e.f.throwRelease=true;e.tts(1,true);eq(e.events,List.of("1:false:RELEASE_FAILED"));pass("Release failure blocks next playback");
+  e=new Env(PlaybackLifecycle.Mode.TONE_ONLY_TEST);e.start(1);e.tone(1);eq(e.f.speeches,0);eq(e.events,List.of("1:true:TONE_TIMER_COMPLETE"));eq(e.f.releases,1);pass("Explicit isolated tone-only mode finishes without touching speech API");
+  e=new Env(PlaybackLifecycle.Mode.TONE_ONLY_TEST);e.start(1);e.f.allow=false;e.tone(1);eq(e.events,List.of("1:false:POLICY_CHANGED"));eq(e.f.speeches,0);pass("Tone-only mode still rechecks personal/device mute before completion");
+  e=new Env(PlaybackLifecycle.Mode.TONE_ONLY_TEST);e.start(1);e.cmd(PlaybackArbiter.Action.PREEMPT_START,2);e.tone(1);eq(e.events.size(),0);e.tone(2);eq(e.events,List.of("2:true:TONE_TIMER_COMPLETE"));pass("Tone-only stale callback cannot finish urgent replacement");
   System.out.println("TOTAL "+count+" lifecycle checks PASS (fake driver, no Android audio/TTS).");
  }
 }
