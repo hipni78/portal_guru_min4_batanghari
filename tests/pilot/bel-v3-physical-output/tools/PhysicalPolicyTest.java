@@ -1,0 +1,31 @@
+package id.min4.bellphysicalpilot;
+import java.time.*;
+public final class PhysicalPolicyTest {
+  private static int count;
+  static void check(boolean b,String name){if(!b)throw new AssertionError(name);count++;System.out.println("PASS "+name);}
+  public static void main(String[] args){
+    long now=Instant.parse("2026-12-30T12:00:02Z").toEpochMilli(),due=PhysicalTestPolicy.due(now),end=now+PhysicalTestPolicy.LEASE;
+    check(due%60000==0&&due-now>=40000&&due-now<100000,"Minute alignment and user lead");
+    check(PhysicalTestPolicy.fits(now,due,end),"Finite same-day lease");
+    long late=Instant.parse("2026-12-30T16:59:35Z").toEpochMilli();
+    check(!PhysicalTestPolicy.fits(late,PhysicalTestPolicy.due(late),late+PhysicalTestPolicy.LEASE),"Reject midnight crossing");
+    check(!PhysicalTestPolicy.fits(now,due,due+10000),"Deadline strictly inside lease");
+    check(PhysicalTestPolicy.admissible(true,false,true,true,true),"Explicit arm and safe states");
+    check(!PhysicalTestPolicy.admissible(false,false,true,true,true),"No unsolicited audio");
+    check(!PhysicalTestPolicy.admissible(true,true,true,true,true),"Cancelled arm rejected");
+    check(!PhysicalTestPolicy.admissible(true,false,false,true,true),"Screen-on not claimed as screen-off");
+    check(!PhysicalTestPolicy.admissible(true,false,true,false,true),"Network present fails closed");
+    check(!PhysicalTestPolicy.admissible(true,false,true,true,false),"System mute/DND respected");
+    check(PhysicalTestPolicy.technicalPass(true,true,true,true,true,1,0),"Single durable claim and actual callback gate");
+    check(!PhysicalTestPolicy.technicalPass(true,true,true,true,true,2,0),"Duplicate claim cannot pass");
+    check(!PhysicalTestPolicy.technicalPass(true,true,true,true,true,1,1),"Special claim forbidden");
+    check(!PhysicalTestPolicy.technicalPass(true,false,true,true,true,1,0),"No fake callback pass");
+    check(!PhysicalTestPolicy.technicalPass(true,true,true,true,false,1,0),"Wake/audio release required");
+    check(!PhysicalTestPolicy.technicalPass(true,true,false,true,true,1,0),"Screen-on abort");
+    check(!PhysicalTestPolicy.technicalPass(true,true,true,false,true,1,0),"Disconnected observation required");
+    check("AUDIBILITY_NOT_OBSERVED".equals(PhysicalTestPolicy.audibleStatus(true,"")),"No acoustic inference");
+    check("USER_HEARD_BOTH".equals(PhysicalTestPolicy.audibleStatus(true,"HEARD_BOTH")),"Separate user witness");
+    check("TECHNICAL_NOT_PASS".equals(PhysicalTestPolicy.audibleStatus(false,"HEARD_BOTH")),"User sound does not fabricate technical pass");
+    System.out.println("TOTAL "+count+" physical policy checks PASS");
+  }
+}
