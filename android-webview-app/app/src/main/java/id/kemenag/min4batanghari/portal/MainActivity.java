@@ -46,11 +46,12 @@ public class MainActivity extends AppCompatActivity {
     private SkpDriveAndroid skpDrive;
     private GuruDocumentExportBridge guruDocumentExport;
     private ApkUpdater apkUpdater;
+    private SmartApkBridge smartApkBridge;
     private static final int PERM_REQUEST_CODE = 101;
     private static final String PREFS_NAME = "PortalMin4AutoUpdatePrefs";
     private static final String KEY_CACHED_HTML = "cached_server_html";
     private static final String KEY_CACHED_VER = "cached_server_version";
-    private static final String CURRENT_VERSION = "14.9.87-DEV";
+    private static final String CURRENT_VERSION = "15.0.0-DEV";
     private static final String KEY_READINESS_PROMPT = "special_bell_readiness_14986";
     private boolean readinessShowing;
 
@@ -90,6 +91,7 @@ public class MainActivity extends AppCompatActivity {
         skpDrive = new SkpDriveAndroid(this, webView);
         new RememberedPortalSession(this, webView);
         new SpecialBellBridge(this, webView);
+        smartApkBridge = new SmartApkBridge(this, webView);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -677,6 +679,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (smartApkBridge != null) { smartApkBridge.destroy(); smartApkBridge = null; }
         if (apkUpdater != null) { apkUpdater.destroy(); apkUpdater = null; }
         if (skpDrive != null) { skpDrive.destroy(); skpDrive = null; }
         if (guruDocumentExport != null) { guruDocumentExport.destroy(); guruDocumentExport = null; }

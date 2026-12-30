@@ -585,6 +585,20 @@
           <span class="font-extrabold text-slate-800">Bukti Dukung SKP</span>
         </button>
 
+        <!-- SMART APK: only after verified portal login. -->
+        <button type="button" id="smartApkMenuBtn" style="display:none" class="glossy-menu-card rounded-2xl flex-col items-center text-center">
+          <div class="icon-3d-badge bg-gradient-to-br from-emerald-600 to-amber-500 text-white flex items-center justify-center"><span class="text-2xl" aria-hidden="true">📄</span></div>
+          <span class="font-extrabold text-slate-800">SMART PDF &amp; TTE</span>
+        </button>
+        <div id="smartApkPanel" style="display:none" class="col-span-full rounded-2xl border border-emerald-200 bg-white p-4" role="region" aria-label="SMART PDF dan TTE">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="smartApkPdf" class="rounded-xl bg-emerald-700 text-white px-4 py-3 font-bold">SMART PDF</button>
+            <button type="button" id="smartApkTte" class="rounded-xl bg-emerald-700 text-white px-4 py-3 font-bold">SMART TTE</button>
+            <button type="button" id="smartApkClose" class="rounded-xl border border-slate-200 px-4 py-3 font-bold">Tutup</button>
+          </div>
+          <p id="smartApkStatus" class="text-sm text-slate-600 mt-2" role="status"></p>
+          <button type="button" id="smartApkOpen" style="display:none" class="mt-3 rounded-xl bg-emerald-700 px-4 py-3 text-white font-bold"></button>
+        </div>
         <button type="button" data-open-modal="unduhanGuru" class="glossy-menu-card rounded-2xl flex flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-emerald-500 to-lime-700 text-white flex items-center justify-center">
             <svg fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
@@ -23819,6 +23833,63 @@ function openF4Preview(reportType) {
         if(nativeBridge)nativeBridge.onmessage=function(ev){
           try{var res=JSON.parse(ev.data), cb=nativePending[res.id];if(cb){delete nativePending[res.id];cb(res);}}catch(ignore){}
         };
+        // Native SMART access: only the bundled APK, verified account, and isolated signer.
+        var smartApkBridge=window.Min4SmartNative,smartApkEnabled=false,smartApkEpoch=0,smartApkPending=Object.create(null),smartApkHandle="",smartApkTimer=null,smartApkSeq=0;
+        function smartApkEl_(id){return document.getElementById(id);}
+        function smartApkContext_(){return !!(smartApkBridge&&typeof smartApkBridge.postMessage==="function"&&location.href==="file:///android_asset/index.html");}
+        function smartApkId_(){var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);return "smartapk_"+Array.from(bytes,function(v){return v.toString(16).padStart(2,"0");}).join("");}
+        function smartApkClearLink_(){clearTimeout(smartApkTimer);smartApkTimer=null;smartApkHandle="";var b=smartApkEl_("smartApkOpen");if(b)b.style.display="none";}
+        function smartApkReset_(){
+          smartApkEpoch++;smartApkSeq++;smartApkEnabled=false;smartApkClearLink_();
+          Object.keys(smartApkPending).forEach(function(k){clearTimeout(smartApkPending[k].timer);delete smartApkPending[k];});
+          ["smartApkMenuBtn","smartApkPanel"].forEach(function(id){var b=smartApkEl_(id);if(b)b.style.display="none";});
+          if(smartApkContext_())try{smartApkBridge.postMessage(JSON.stringify({id:smartApkId_(),action:"clear"}));}catch(ignore){}
+        }
+        function smartApkRequest_(action,app,handle,done){
+          if(!smartApkContext_()||!token){done({ok:false,error:"Sesi SMART belum siap."});return;}
+          var id;try{id=smartApkId_();}catch(ignore){done({ok:false,error:"Perangkat tidak mendukung keamanan."});return;}
+          var timer=setTimeout(function(){delete smartApkPending[id];done({ok:false,error:"Respons SMART belum terkonfirmasi."});},action==="open"?5000:action==="auth_smart_logout"?25000:35000);
+          smartApkPending[id]={timer:timer,done:done};
+          try{smartApkBridge.postMessage(JSON.stringify({id:id,action:action,app:app||"",handle:handle||"",token:token}));}
+          catch(ignore){clearTimeout(timer);delete smartApkPending[id];done({ok:false,error:"Koneksi SMART belum tersedia."});}
+        }
+        if(smartApkBridge)smartApkBridge.onmessage=function(ev){
+          try{var res=JSON.parse(ev.data),p=smartApkPending[res.id];if(!p)return;clearTimeout(p.timer);delete smartApkPending[res.id];p.done(res);}catch(ignore){}
+        };
+        function smartApkEligible_(a){return !!(a&&((a.ptkId==="GR-08"&&a.role==="wakakur")||(a.ptkId!=="GR-08"&&/^GR-[0-9]{2,}$/.test(a.ptkId)&&a.role==="guru")||(/^TK-[0-9]{2,}$/.test(a.ptkId)&&a.role==="tendik")));}
+        function smartApkCheck_(account){
+          smartApkReset_();if(!smartApkContext_()||!smartApkEligible_(account))return;
+          // The authenticated menu is visible; server still independently validates status/launch.
+          var e=smartApkEpoch,b=smartApkEl_("smartApkMenuBtn");
+          if(b)b.style.display="flex";
+          smartApkRequest_("auth_smart_status","","",function(res){
+            if(e!==smartApkEpoch)return;smartApkEnabled=res.ok===true&&res.enabled===true;
+            if(res.ok===true&&!res.enabled){if(b)b.style.display="none";return;}
+            var s=smartApkEl_("smartApkStatus");if(s)s.textContent=smartApkEnabled?"Pilih aplikasi. Aplikasi dibuka di browser, kembali dengan tombol Kembali HP.":"SMART belum terkonfirmasi. Pilih aplikasi untuk mencoba kembali.";
+          });
+        }
+        function smartApkLaunch_(app){
+          if(!smartApkEligible_(window.__portalAuthAccount)||!smartApkContext_())return;
+          var e=smartApkEpoch,seq=++smartApkSeq,s=smartApkEl_("smartApkStatus"),b=smartApkEl_("smartApkOpen");smartApkClearLink_();
+          s.textContent="Menyiapkan izin akses SMART...";
+          smartApkRequest_("auth_smart_launch",app,"",function(res){
+            if(e!==smartApkEpoch||seq!==smartApkSeq)return;
+            if(!res.ok||!/^smartapk_[0-9a-f]{48}$/.test(String(res.handle||""))){s.textContent=res.error||"Izin tidak tersedia.";return;}
+            smartApkEnabled=true;smartApkHandle=res.handle;b.textContent="Buka SMART "+app.toUpperCase();b.style.display="inline-flex";s.textContent="Izin siap. Buka aplikasi sekarang.";
+            smartApkTimer=setTimeout(function(){if(e===smartApkEpoch&&seq===smartApkSeq){smartApkClearLink_();s.textContent="Izin sudah berakhir. Pilih aplikasi kembali.";}},45000);
+          });
+        }
+        var smartApkMenu=smartApkEl_("smartApkMenuBtn");if(smartApkMenu)smartApkMenu.onclick=function(){if(smartApkContext_()&&smartApkEligible_(window.__portalAuthAccount))smartApkEl_("smartApkPanel").style.display="block";};
+        var smartApkClose=smartApkEl_("smartApkClose");if(smartApkClose)smartApkClose.onclick=function(){smartApkSeq++;smartApkClearLink_();smartApkEl_("smartApkPanel").style.display="none";};
+        ["pdf","tte"].forEach(function(app){var b=smartApkEl_(app==="pdf"?"smartApkPdf":"smartApkTte");if(b)b.onclick=function(){smartApkLaunch_(app);};});
+        var smartApkOpen=smartApkEl_("smartApkOpen");if(smartApkOpen)smartApkOpen.onclick=function(){
+          if(!smartApkHandle)return;var h=smartApkHandle,e=smartApkEpoch;smartApkClearLink_();
+          smartApkRequest_("open","",h,function(res){if(e===smartApkEpoch)smartApkEl_("smartApkStatus").textContent=res.ok?"SMART dibuka di browser. Kembali ke APK dengan tombol Kembali HP.":res.error||"Tidak dapat membuka aplikasi.";});
+        };
+        window.portalSmartApkLogout_=function(done){
+          if(!smartApkContext_()||!smartApkEnabled)return false;
+          smartApkRequest_("auth_smart_logout","","",done);return true;
+        };
         function trustedAuthPeer_(source,origin){
           if(!source||!(origin==="https://script.google.com"||/^https:\/\/[^/]+\.googleusercontent\.com$/.test(origin)))return false;
           try{for(var current=source,i=0;i<8&&current&&current!==window;i++){if(current===frame.contentWindow)return true;var up=current.parent;if(up===current)break;current=up;}}catch(ignore){}
@@ -23832,6 +23903,7 @@ function openF4Preview(reportType) {
           }catch(ignore){}
         }
         function clearRememberedPortalSession_(){
+          smartApkReset_();
           specialBellLogout_();
           token="";rememberCancelled=true;
           try{sessionStorage.removeItem("MIN4_PORTAL_AUTH_TOKEN");}catch(ignore){}
@@ -24016,6 +24088,7 @@ function openF4Preview(reportType) {
             }else{nativeSessionCall_("clear",null,function(){});}
           }
           window.__portalAuthAccount = account;
+          smartApkCheck_(account);
           specialBellLogin_(account,gasUrl);
           syncProfileEmailAccess_();
           state.activePtkId = ptkId;
@@ -24060,7 +24133,6 @@ function openF4Preview(reportType) {
         }
         if (!window.confirm("Keluar dari akun ini dan kembali ke halaman login?")) return;
         target.disabled = true;
-        if(window.clearPortalRememberedSession_)window.clearPortalRememberedSession_();
         showToast("Memproses keluar dari akun...", "info");
         function finishLocalLogout_(serverSent){
           window.__portalAuthAccount=null; window.__portalLoginHistoryRender=null;
@@ -24071,6 +24143,8 @@ function openF4Preview(reportType) {
           target.disabled=false;
           showToast(serverSent?"Anda telah keluar. Silakan masuk kembali.":"Sesi di perangkat diakhiri; pengakhiran di server belum terkonfirmasi.","warning");
         }
+        function normalLogout_(){
+        if(window.clearPortalRememberedSession_)window.clearPortalRememberedSession_();
         var logoutUrl = String((state.settings && state.settings.gasUrl) || DEFAULT_GAS_URL || "").trim();
         var logoutPayload = {action:"auth_logout", token:currentToken};
         if (!logoutUrl || logoutUrl.indexOf("https://script.google.com/macros/s/") !== 0 || typeof fetch !== "function") {
@@ -24086,6 +24160,14 @@ function openF4Preview(reportType) {
           headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
           body:"payload=" + encodeURIComponent(JSON.stringify(logoutPayload))
         }).then(function () {finishLocalLogout_(true);}).catch(function () {finishLocalLogout_(false);});
+        }
+        if(window.portalSmartApkLogout_&&window.portalSmartApkLogout_(function(res){
+          if(!res.ok){normalLogout_();return;}
+          if(window.clearPortalRememberedSession_)window.clearPortalRememberedSession_();
+          finishLocalLogout_(true);
+          showToast(res.smartGatewayConfirmed===true?"Sesi Portal Guru dan SMART telah dicabut.":"Portal Guru keluar; izin SMART lama akan kedaluwarsa bila pencabutan belum dikonfirmasi.",res.smartGatewayConfirmed===true?"success":"warning");
+        }))return;
+        normalLogout_();
       }, true);
 
             // Fallback safety check for menu cards & dashboard schedule + auto-sync cloud

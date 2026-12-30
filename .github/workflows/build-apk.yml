@@ -69,6 +69,8 @@ jobs:
         run: |
           if [ "$GITHUB_REF" = "refs/heads/portal-laptop-responsive-dev-20261219" ] && grep -Eq '^[[:space:]]*versionCode 14999[[:space:]]*$' app/build.gradle; then
             echo "a735253c6d0e5a2e15ec09e89af7bea91f6f1d5dd83614b7cfffc1f9303bbee0  app/src/main/assets/index.html" | sha256sum -c -
+          elif [ "$GITHUB_REF" = "refs/heads/portal-laptop-responsive-dev-20261219" ] && grep -Eq '^[[:space:]]*versionCode 15000[[:space:]]*$' app/build.gradle; then
+            echo "b0c89a683f8f164168655dd3a089620edc82f76cef4b09fa36ef52263676fd62  app/src/main/assets/index.html" | sha256sum -c -
           elif [ -f "../index.html" ]; then
             mkdir -p app/src/main/assets
             cp "../index.html" "app/src/main/assets/index.html"
