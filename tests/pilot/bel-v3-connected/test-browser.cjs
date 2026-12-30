@@ -28,7 +28,7 @@ const {harness}=require('./harness.cjs'),{fixture,at}=require('./fixture.cjs');
    await b.locator('#breakEnd').uncheck();await b.locator('#apply').click();await value(b,'sent','—');await stable(b);
    assert(await b.locator('#apply').isDisabled());assert.equal((await x.call('/v3/config')).data.settings.breakEnd,true);
    await b.locator('#reload').click();await value(b,'sent','2');await stable(b);
-   const g=await open(x.tokens[1]);await value(g,'sent','1');assert(await g.locator('#apply').isDisabled());assert.deepEqual(await g.locator('#roster tr td:first-child').allTextContents(),['Guru A']);
+   const g=await open(x.tokens[1]);await value(g,'sent','1');assert(await g.locator('#apply').isDisabled());assert(await g.locator('#settingFields').isHidden());assert.deepEqual(await g.locator('#roster tr td:first-child').allTextContents(),['Guru A']);
    assert.equal((await x.call('/v3/config',x.tokens[1])).status,403);
    for(const page of [a,g])assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'horizontal overflow');
    await a.screenshot({path:'browser-proof/wakakur-'+width+'.png',fullPage:true});

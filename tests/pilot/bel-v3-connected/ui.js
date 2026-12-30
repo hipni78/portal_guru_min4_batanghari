@@ -22,6 +22,9 @@ async function api(path,method='GET',payload){
 }
 function controls(){
  const can=!!(me?.canAdmin&&config&&draft&&!blocked&&!busy);
+ const teacher=!!(me&&!me.canAdmin);
+ for(const id of ['settingFields','settingActions','settingNote'])$(id).hidden=teacher;
+ p('settings-title',teacher?'Akses pengaturan':'Pengaturan bel rutin');
  $('settingFields').disabled=!can;
  for(const k of fields){$(k).disabled=!can;$(k).checked=!!draft?.[k];}
  $('apply').disabled=!can||same(config.settings,draft);$('reset').disabled=!can;
