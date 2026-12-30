@@ -9,11 +9,12 @@ const {harness}=require('./harness.cjs'),{fixture,at}=require('./fixture.cjs');
  for(const width of [360,390,768,1280]){
   const x=await harness();const context=await browser.newContext({viewport:{width,height:900}});
   const errors=[],external=[];
+  const poll=async(fn,msg)=>{for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,50));}throw Error('Browser timed out: '+msg);};
   await context.route('**/*',r=>{if(new URL(r.request().url()).origin!==x.origin){external.push(r.request().url());return r.abort();}return r.continue();});
   const open=async(token)=>{const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&m.text().includes('Content Security Policy'))errors.push(m.text());});
-   await page.goto(x.origin+'/pilot#session='+token);await page.waitForFunction(()=>!document.getElementById('reload').disabled);return page;};
-  const value=async(p,id,wanted)=>{await p.waitForFunction(([id,v])=>document.getElementById(id).textContent===v,[id,wanted]);};
-  const stable=async(p)=>p.waitForFunction(()=>!document.getElementById('reload').disabled);
+   await page.goto(x.origin+'/pilot#session='+token);await poll(async()=>!(await page.locator('#reload').isDisabled()),'initial session');return page;};
+  const value=async(p,id,wanted)=>{await poll(async()=>await p.locator('#'+id).textContent()===wanted,id+' expected '+wanted);};
+  const stable=async(p)=>poll(async()=>!(await p.locator('#reload').isDisabled()),'server busy');
   const useTime=async(p,t,n)=>{await p.locator('#time').selectOption(t);await value(p,'sent',String(n));await stable(p);};
   try{
    const a=await open(x.tokens[0]),b=await open(x.pilot.issueSession('TEST-WAKA',at('23:59')));
