@@ -8,4 +8,5 @@
         <receiver android:name=".PilotReceiver" android:exported="false"/>
     </application>
     <instrumentation android:name=".PilotInstrumentation" android:targetPackage="id.min4.bellofflinepilot" android:functionalTest="true"/>
+    <instrumentation android:name=".PilotEnduranceInstrumentation" android:targetPackage="id.min4.bellofflinepilot" android:functionalTest="true"/>
 </manifest>
