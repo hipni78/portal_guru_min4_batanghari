@@ -65,6 +65,69 @@ class ExpiryEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.state("stopped", package=PACKAGE.format("true")+"    User 0: installed=true stopped=true\n")
 
+    # Reduced, redacted shapes observed in the real API34/36 artifact dumps:
+    # the second User 0 under Queries is a visibility relationship, not state.
+    def test_api34_dump_queries_user_zero(self):
+        pkg = (f"Activity Resolver Table:\n\nPackages:\n  Package [{PKG}] (abc):\n"
+               "    appId=10192\n    User 0: ceDataInode=1 installed=true hidden=false "
+               "suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 "
+               "instant=false virtual=false\n"
+               "\nQueries:\n  queryable via interaction:\n    User 0:\n"
+               f"      com.android.settings:\n        {PKG}\n")
+        self.assertIn("stopped=0", self.state("armed", package=pkg))
+
+    def test_api36_dump_queries_user_zero(self):
+        pkg = (f"Packages:\n  Package [{PKG}] (abc):\n"
+               "    User 0: ceDataInode=1 deDataInode=2 installed=true hidden=false "
+               "suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 "
+               "instant=false virtual=false quarantined=false\n"
+               "Queries:\n  queryable via interaction:\n    User 0:\n"
+               f"      com.android.systemui:\n        {PKG}\n")
+        self.assertIn("stopped=0", self.state("armed", package=pkg))
+        # Synthetic stopped-state variant; not a claim of actual force-stop.
+        self.assertIn("stopped=1", self.state("stopped", package=pkg.replace("stopped=false", "stopped=true")))
+
+    def test_query_cannot_override_actual_state(self):
+        pkg = PACKAGE.format("false") + "Queries:\n    User 0: installed=true stopped=true\n"
+        with self.assertRaises(ValueError):
+            self.state("stopped", package=pkg)
+
+    def test_query_only_cannot_supply_missing_state(self):
+        pkg = f"Packages:\n  Package [{PKG}] (abc):\n    appId=1\nQueries:\n    User 0: installed=true stopped=true\n"
+        with self.assertRaises(ValueError):
+            self.state("stopped", package=pkg)
+
+    def test_other_package_cannot_supply_missing_state(self):
+        pkg = f"Packages:\n  Package [{PKG}] (abc):\n    appId=1\n  Package [foreign] (abc):\n    User 0: installed=true stopped=true\n"
+        with self.assertRaises(ValueError):
+            self.state("stopped", package=pkg)
+
+    def test_duplicate_target_package_rejected(self):
+        pkg = PACKAGE.format("true") + PACKAGE.format("true").split("\n", 1)[1]
+        with self.assertRaises(ValueError):
+            self.state("stopped", package=pkg)
+
+    def test_packages_section_required_and_unique(self):
+        for pkg in (PACKAGE.format("true").replace("Packages:", "Queries:"),
+                    PACKAGE.format("true") + PACKAGE.format("true")):
+            with self.subTest(pkg=pkg), self.assertRaises(ValueError):
+                self.state("stopped", package=pkg)
+
+    def test_nested_user_not_direct_state(self):
+        pkg = PACKAGE.format("true").replace("    User 0:", "      User 0:")
+        with self.assertRaises(ValueError):
+            self.state("stopped", package=pkg)
+
+    def test_duplicate_installed_flag_rejected(self):
+        pkg = PACKAGE.format("true").replace("installed=true", "installed=true installed=false")
+        with self.assertRaises(ValueError):
+            self.state("stopped", package=pkg)
+
+    def test_duplicate_stopped_flag_rejected(self):
+        pkg = PACKAGE.format("true").replace("stopped=true", "stopped=true stopped=false")
+        with self.assertRaises(ValueError):
+            self.state("stopped", package=pkg)
+
     def test_running_after_stop(self):
         with self.assertRaises(ValueError):
             self.state("stopped", ps=PS+PKG+"\n")

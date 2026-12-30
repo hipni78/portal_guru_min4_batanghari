@@ -39,7 +39,7 @@ jobs:
           python3 tools/test_physical_ui.py 2>&1 | tee fresh-catalog-policy-results.txt
           grep -q "Ran 14 tests" fresh-catalog-policy-results.txt
           python3 tools/test_expiry_evidence.py 2>&1 | tee expiry-evidence-policy-results.txt
-          grep -q "Ran 20 tests" expiry-evidence-policy-results.txt
+          grep -q "Ran 30 tests" expiry-evidence-policy-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'

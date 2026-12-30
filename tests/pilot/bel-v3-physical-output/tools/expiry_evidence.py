@@ -23,16 +23,33 @@ def require(ok, reason):
 
 
 def package_stopped(dump):
-    require(re.search(r"(?m)^\s*Package \[" + PKG_RE + r"\]\s*\(", dump),
-            "pilot_package_dump_missing")
-    rows = re.findall(r"(?m)^[ \t]*User 0:[^\r\n]*", dump)
+    # dumpsys package also reports a "User 0:" inside the top-level Queries
+    # section (actual API34 and API36 run 52853430796). It is NOT a package
+    # state row. Scope to exactly one package inside the Packages: section.
+    lines = dump.splitlines()
+    sections = [i for i, line in enumerate(lines) if line == "Packages:"]
+    require(len(sections) == 1, "ambiguous_or_missing_packages_section")
+    start = sections[0] + 1
+    end = next((i for i in range(start, len(lines))
+                if lines[i].strip() and not lines[i][0].isspace()), len(lines))
+    section = lines[start:end]
+    package_headers = [i for i, line in enumerate(section)
+                       if re.fullmatch(r"  Package \[" + PKG_RE + r"\] \([^)]+\):[ \t]*", line)]
+    require(len(package_headers) == 1, "ambiguous_or_missing_pilot_package")
+    pkg_start = package_headers[0] + 1
+    pkg_end = next((i for i in range(pkg_start, len(section))
+                    if section[i].strip() and not section[i].startswith("    ")), len(section))
+    # Require a direct (four-space) user-state row within that package,
+    # not a child query, another package, or a foreign top-level section.
+    rows = [line for line in section[pkg_start:pkg_end]
+            if re.fullmatch(r"    User 0:[^\r\n]*", line)]
     require(len(rows) == 1, "ambiguous_or_missing_user0")
     row = rows[0]
-    require(re.search(r"\binstalled=true(?:\s|$)", row), "pilot_not_installed")
+    installed = re.findall(r"\binstalled=(true|false)(?:\s|$)", row)
+    require(installed == ["true"], "pilot_not_installed_or_ambiguous")
     flags = re.findall(r"\bstopped=(true|false)(?:\s|$)", row)
     require(len(flags) == 1, "stopped_flag_missing_or_ambiguous")
     return flags[0] == "true"
-
 
 def pilot_alarms(dump):
     require(re.search(r"(?m)^Current Alarm Manager state:\s*$", dump),
