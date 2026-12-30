@@ -1,0 +1,79 @@
+name: Native offline bell V3 dry run only
+on:
+  push:
+    branches:
+      - uji-bel-adaptif-gr08-v2-20261230
+    paths:
+      - '.github/workflows/test-bel-v3-native-offline.yml'
+      - 'tests/pilot/bel-v3-native-offline/**'
+permissions:
+  contents: read
+jobs:
+  native-dry-run:
+    if: github.ref == 'refs/heads/uji-bel-adaptif-gr08-v2-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    defaults:
+      run:
+        working-directory: tests/pilot/bel-v3-native-offline
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Node issuer and native Java policy checks
+        run: |
+          set -euo pipefail
+          bash test-offline.sh | tee test-offline-results.txt
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build isolated test-only Android app (no distribution)
+        run: |
+          set -euo pipefail
+          echo "SDK: ${ANDROID_HOME:-absent}"
+          test -n "${ANDROID_HOME:-}"
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ]; then sdkmanager 'platforms;android-34'; fi
+          gradle --no-daemon :app:assembleDebug | tee android-build-results.txt
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          apkanalyzer manifest application-id app/build/outputs/apk/debug/app-debug.apk | tee android-manifest-results.txt
+          apkanalyzer manifest permissions app/build/outputs/apk/debug/app-debug.apk | tee -a android-manifest-results.txt
+          grep -qx 'id.min4.bellofflinepilot' android-manifest-results.txt
+          ! grep -q 'android.permission.INTERNET' android-manifest-results.txt
+      - name: Android emulator capability and actual dry run
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo 'BLOCKED: runner has no /dev/kvm; Android emulator test not run.' | tee android-device-results.txt
+            exit 0
+          fi
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
+          echo no | avdmanager create avd --force -n min4-offline-test -k 'system-images;android-34;google_apis;x86_64'
+          emulator -avd min4-offline-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > emulator.log 2>&1 &
+          ep=$!
+          trap 'adb emu kill || true; kill "$ep" 2>/dev/null || true' EXIT
+          timeout 180 adb wait-for-device
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          adb shell getprop ro.build.version.sdk | tee android-device-results.txt
+          adb install app/build/outputs/apk/debug/app-debug.apk
+          adb shell appops set id.min4.bellofflinepilot SCHEDULE_EXACT_ALARM allow
+          timeout 150 adb shell am instrument -w -e allowEmulator yes id.min4.bellofflinepilot/.PilotInstrumentation | tee -a android-device-results.txt
+          grep -q 'PASS_ANDROID_EXACT_DRY_RUN' android-device-results.txt
+          ! grep -q 'FAIL_ANDROID' android-device-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: min4-native-dry-run-evidence
+          path: |
+            tests/pilot/bel-v3-native-offline/*-results.txt
+            tests/pilot/bel-v3-native-offline/emulator.log
+          if-no-files-found: warn
+          retention-days: 7

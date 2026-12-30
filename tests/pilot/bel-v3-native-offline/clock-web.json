@@ -1,0 +1,268 @@
+{
+  "sourceSha256": "571a5dc8be7e0d534f0c448755d68a8ebb8bdb29c5d47aeb1a9126fb893115f4",
+  "note": "Snapshot kode lokal V2, bukan jadwal/cloud aktual.",
+  "clock": {
+    "Senin": {
+      "slots": [
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Selasa": {
+      "slots": [
+        {
+          "start": "07:15",
+          "end": "07:50"
+        },
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Rabu": {
+      "slots": [
+        {
+          "start": "07:15",
+          "end": "07:50"
+        },
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Kamis": {
+      "slots": [
+        {
+          "start": "07:15",
+          "end": "07:50"
+        },
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Jumat": {
+      "slots": [
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:00"
+        },
+        {
+          "start": "10:00",
+          "end": "10:30"
+        },
+        {
+          "start": "10:30",
+          "end": "11:00"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        }
+      ]
+    }
+  }
+}
