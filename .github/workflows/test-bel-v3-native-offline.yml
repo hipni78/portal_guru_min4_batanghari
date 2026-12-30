@@ -53,10 +53,17 @@ jobs:
           set -euo pipefail
           if [ ! -e /dev/kvm ]; then
             echo 'BLOCKED: runner has no /dev/kvm; Android emulator test not run.' | tee android-device-results.txt
-            exit 0
+            exit 1
           fi
           if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          managers="$(find "$ANDROID_HOME" -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          if [ -z "$managers" ] || [ ! -x "$managers" ]; then
+            echo 'BLOCKED: Android command-line tools sdkmanager unavailable; no device test executed.' | tee android-device-results.txt
+            exit 1
+          fi
+          export PATH="$(dirname "$managers"):$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          command -v sdkmanager
+          command -v avdmanager
           sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
           echo no | avdmanager create avd --force -n min4-offline-test -k 'system-images;android-34;google_apis;x86_64'
           emulator -avd min4-offline-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > emulator.log 2>&1 &
