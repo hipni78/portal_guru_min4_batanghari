@@ -1,0 +1,64 @@
+name: Compile-only Bel Adaptif GR-08 V2 (pilot)
+on:
+  push:
+    branches:
+      - uji-bel-adaptif-gr08-v2-20261230
+    paths:
+      - '.github/workflows/compile-bel-adaptif-pilot.yml'
+      - 'tests/pilot/bel-adaptif-gr08-v2.patch'
+permissions:
+  contents: read
+concurrency:
+  group: compile-bel-adaptif-gr08-v2
+  cancel-in-progress: false
+jobs:
+  compile-pilot:
+    if: github.ref == 'refs/heads/uji-bel-adaptif-gr08-v2-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout isolated pilot branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact patch and apply only in runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "c0105a85f5396edff5896f5d2e3c09db5bc1fbeb9747a577157043c005667275  tests/pilot/bel-adaptif-gr08-v2.patch" | sha256sum -c -
+          git apply --check "tests/pilot/bel-adaptif-gr08-v2.patch"
+          git apply "tests/pilot/bel-adaptif-gr08-v2.patch"
+          git diff --stat
+          git diff --exit-code -- backend/Code.gs version.json android-webview-app/app/build.gradle
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle 8.13 without shared cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - name: Set up Android SDK 34
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+      - name: Run isolated regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node tools/test_adaptive_bell_candidate.cjs
+          node tools/test_school_bell_dev.cjs
+          node tools/test_special_bell_dev.cjs
+          node tools/test_bell_simulation_dev.cjs
+      - name: Compile Java using real Android SDK only
+        working-directory: android-webview-app
+        run: gradle :app:compileDebugJavaWithJavac --no-daemon --console=plain --stacktrace
+      - name: Confirm new policy class compiled
+        working-directory: android-webview-app
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$(find app/build -type f -name AdaptiveBellPolicy.class -print -quit)"
+          echo "PASS Android Java compilation; no APK assembly, signing, upload, release, Pages deployment or update metadata"
