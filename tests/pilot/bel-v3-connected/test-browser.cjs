@@ -7,7 +7,7 @@ const {harness}=require('./harness.cjs'),{fixture,at}=require('./fixture.cjs');
  console.log('Chromium '+browser.version());
  try{
  for(const width of [360,390,768,1280]){
-  const x=await harness();const context=await browser.newContext({viewport:{width,height:900}});
+  const x=await harness({signed:true});const context=await browser.newContext({viewport:{width,height:900}});
   const errors=[],external=[];
   const poll=async(fn,msg)=>{for(let i=0;i<200;i++){if(await fn())return;await new Promise(r=>setTimeout(r,50));}throw Error('Browser timed out: '+msg);};
   await context.route('**/*',r=>{if(new URL(r.request().url()).origin!==x.origin){external.push(r.request().url());return r.abort();}return r.continue();});
@@ -25,6 +25,10 @@ const {harness}=require('./harness.cjs'),{fixture,at}=require('./fixture.cjs');
    for(const t of ['09:00','09:30','11:50','12:40'])await useTime(a,t,6);
    await a.locator('#breakStart').uncheck();await a.locator('#apply').click();await value(a,'status','Pengaturan uji tersimpan • revisi server 3');await stable(a);
    await useTime(a,'09:00',0);await useTime(a,'09:30',6);await useTime(a,'08:25',2);
+   const revision=(await x.call('/v3/me')).data.snapshotRevision;
+   for(let i=0;i<3;i++)assert.equal((await x.sync()).status,'UNCHANGED');
+   assert.equal((await x.call('/v3/me')).data.snapshotRevision,revision);
+   await a.locator('#reload').click();await value(a,'sent','2');await stable(a);
    await b.locator('#breakEnd').uncheck();await b.locator('#apply').click();await value(b,'sent','—');await stable(b);
    assert(await b.locator('#apply').isDisabled());assert.equal((await x.call('/v3/config')).data.settings.breakEnd,true);
    await b.locator('#reload').click();await value(b,'sent','2');await stable(b);
@@ -33,12 +37,14 @@ const {harness}=require('./harness.cjs'),{fixture,at}=require('./fixture.cjs');
    for(const page of [a,g])assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'horizontal overflow');
    await a.screenshot({path:'browser-proof/wakakur-'+width+'.png',fullPage:true});
    if(width===390)await g.screenshot({path:'browser-proof/guru-390.png',fullPage:true});
-   x.importData(fixture({revision:'holiday',kbmActive:false}));await a.locator('#reload').click();await value(a,'sent','0');await value(a,'mode','Non-KBM');await stable(a);
+   x.source.mode('UNAVAILABLE');await assert.rejects(x.sync());await a.locator('#reload').click();await value(a,'sent','0');await value(a,'mode','Jadwal tidak valid');await stable(a);
+   x.source.mode('NORMAL');assert.equal((await x.sync()).status,'RESTORED');await a.locator('#reload').click();await value(a,'sent','2');await stable(a);
+   await x.importData(fixture({revision:'2',kbmActive:false}));await a.locator('#reload').click();await value(a,'sent','0');await value(a,'mode','Non-KBM');await stable(a);
    await a.locator('#logout').click();await value(a,'who','Sesi uji tidak aktif');assert(await a.locator('#apply').isDisabled());
    assert.equal((await x.call('/v3/config')).status,401);
    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
    assert.equal(x.pilot.countClaims(),0);
-   console.log('PASS '+width+'px real Chromium + HTTP + SQLite: saved config, recipients, conflict, role, holiday, logout, no external requests/audio, no overflow');
+   console.log('PASS '+width+'px real Chromium + HTTP + SQLite: signed source, identical sync, outage/recovery, saved config, recipient targeting, role, holiday, logout, no external browser requests/audio, no overflow');
   }finally{await context.close();await x.close();}
  }
  }finally{await browser.close();}

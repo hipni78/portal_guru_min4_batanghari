@@ -51,6 +51,12 @@ function openPilotStore(file){
    const insert=db.prepare('INSERT INTO accounts(id,label,role,type,active,must_change) VALUES (?,?,?,?,1,0)');
    for(const a of fixtureStaff)insert.run(a.id,a.label,a.role,a.type);
   }
+  // Only the explicitly marked PILOT database is ever migrated.
+  db.exec(`CREATE TABLE IF NOT EXISTS snapshot_ingest(
+    date TEXT PRIMARY KEY REFERENCES snapshots(date),
+    source_kind TEXT NOT NULL, source_revision TEXT NOT NULL, source_sequence INTEGER,
+    digest TEXT NOT NULL
+  );`);
   return db;
  }catch(e){db.close();throw e;}
 }
@@ -92,23 +98,53 @@ function openPilot({file,now=()=>Date.now(),uiHtml=null}){
   const token=randomToken();db.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,0)').run(sha(token),randomUUID(),id,a.role,expiresAt);
   return token;
  }
- function seedSnapshot({date,revision,validUntil,kbmActive,verified=true,rows}){
-  // Trusted fixture importer ONLY. No HTTP endpoint; not an actual cloud sync.
-  if(!dateValid(date)||typeof revision!=='string'||!revision.startsWith('test-')||!integer(validUntil)||
-   typeof kbmActive!=='boolean'||typeof verified!=='boolean'||!Array.isArray(rows)||rows.some(r=>!r||!assertFixture(r.pengampuId)))throw Error('Invalid test snapshot');
-  // All dates/revisions in tests. Ensure source changes invalidate old tickets.
-  const old=db.prepare('SELECT revision FROM snapshots WHERE date=?').get(date);
-  if(old?.revision===revision)throw Error('Snapshot revision must change');
-  db.prepare(`INSERT INTO snapshots VALUES (?,?,?,?,?,?) ON CONFLICT(date) DO UPDATE SET
-    revision=excluded.revision,valid_until=excluded.valid_until,kbm_active=excluded.kbm_active,verified=excluded.verified,rows_json=excluded.rows_json`)
-    .run(date,revision,validUntil,kbmActive?1:0,verified?1:0,JSON.stringify(rows));
+ function seedSnapshot({date,revision,validUntil,kbmActive,verified=true,rows,sourceKind='TRUSTED_TEST',sourceSequence=null}){
+  // Internal staging interface, never exposed by HTTP; only TEST records.
+  const signed=sourceKind==='SIGNED_HTTP';
+  if(!dateValid(date)||typeof revision!=='string'||!/^test-[-a-zA-Z0-9_]{1,100}$/.test(revision)||!integer(validUntil)||
+   typeof kbmActive!=='boolean'||typeof verified!=='boolean'||!Array.isArray(rows)||rows.some(r=>!r||!assertFixture(r.pengampuId))||
+   !['TRUSTED_TEST','LOCAL_FIXTURE','SIGNED_HTTP'].includes(sourceKind)||(signed?(!integer(sourceSequence)||sourceSequence<1):sourceSequence!==null))throw Error('Invalid test snapshot');
+  // Every changed/restored decision gets a new UUID; do not resurrect an old ticket if A -> B -> A.
+  const json=JSON.stringify(rows),digest=sha(JSON.stringify({validUntil,kbmActive,rows,verified}));
+  return txn(()=>{
+   const old=db.prepare('SELECT * FROM snapshots WHERE date=?').get(date);
+   const meta=db.prepare('SELECT * FROM snapshot_ingest WHERE date=?').get(date);
+   if(meta&&meta.source_kind!==sourceKind)throw Error('Snapshot source kind changed');
+   if(signed&&meta&&sourceSequence<meta.source_sequence)throw Error('Snapshot source rollback');
+   const sameSource=!!meta&&meta.source_revision===revision&&meta.source_sequence===sourceSequence;
+   if(signed&&meta&&sourceSequence===meta.source_sequence&&(!sameSource||meta.digest!==digest))throw Error('Snapshot source revision conflict');
+   if(sameSource&&meta.digest!==digest)throw Error('Snapshot source revision conflict');
+   // Unmodified valid state: leave SQLite row and effective revision exactly unchanged.
+   if(sameSource&&meta.digest===digest&&old&&!!old.verified===verified&&old.valid_until===validUntil&&
+      !!old.kbm_active===kbmActive&&old.rows_json===json)
+    return {status:'UNCHANGED',revision:old.revision,sourceRevision:revision};
+   const effective='test-'+randomUUID();
+   db.prepare(`INSERT INTO snapshots VALUES (?,?,?,?,?,?) ON CONFLICT(date) DO UPDATE SET
+      revision=excluded.revision,valid_until=excluded.valid_until,kbm_active=excluded.kbm_active,verified=excluded.verified,rows_json=excluded.rows_json`)
+     .run(date,effective,validUntil,kbmActive?1:0,verified?1:0,json);
+   db.prepare(`INSERT INTO snapshot_ingest VALUES (?,?,?,?,?) ON CONFLICT(date) DO UPDATE SET
+      source_kind=excluded.source_kind,source_revision=excluded.source_revision,source_sequence=excluded.source_sequence,digest=excluded.digest`)
+     .run(date,sourceKind,revision,sourceSequence,digest);
+   return {status:old&&!old.verified&&verified?'RESTORED':old?'UPDATED':'IMPORTED',revision:effective,sourceRevision:revision};
+  });
  }
- function invalidateSnapshot(date){if(!dateValid(date))throw Error("Invalid test date");db.prepare("UPDATE snapshots SET verified=0 WHERE date=?").run(date);}
+ function invalidateSnapshot(date){
+  if(!dateValid(date))throw Error('Invalid test date');
+  // Invalidate existing grants immediately; repeated bad reads do not churn revisions.
+  db.prepare('UPDATE snapshots SET verified=0,revision=? WHERE date=? AND verified=1').run('test-'+randomUUID(),date);
+ }
  function setFixtureAccount(id,{active,mustChange,role}){
   if(!assertFixture(id))throw Error('Test identity only');
-  const a=db.prepare('SELECT * FROM accounts WHERE id=?').get(id);
-  if(!a||!['guru','wakakur','tendik'].includes(role??a.role))throw Error('Invalid test identity');
-  db.prepare('UPDATE accounts SET active=?,must_change=?,role=? WHERE id=?').run(active===undefined?a.active:+active,mustChange===undefined?a.must_change:+mustChange,role??a.role,id);
+  return txn(()=>{
+   const a=db.prepare('SELECT * FROM accounts WHERE id=?').get(id);
+   if(!a||!['guru','wakakur','tendik'].includes(role??a.role))throw Error('Invalid test identity');
+   if(active!==undefined&&typeof active!=='boolean'||mustChange!==undefined&&typeof mustChange!=='boolean')throw Error('Invalid test account state');
+   const next={active:active===undefined?a.active:+active,mustChange:mustChange===undefined?a.must_change:+mustChange,role:role??a.role};
+   db.prepare('UPDATE accounts SET active=?,must_change=?,role=? WHERE id=?').run(next.active,next.mustChange,next.role,id);
+   // Do not resurrect grants after reactivation, role reversal, or clearing forced password change.
+   if(next.active!==a.active||next.role!==a.role||(a.must_change===1&&next.mustChange===0))
+    db.prepare('UPDATE sessions SET revoked=1 WHERE account_id=?').run(id);
+  });
  }
  function sign(payload){
   const data=Buffer.from(JSON.stringify(payload)).toString('base64url');
