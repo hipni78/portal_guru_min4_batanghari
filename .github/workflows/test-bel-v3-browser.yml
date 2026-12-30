@@ -1,0 +1,58 @@
+name: Test isolated V3 bell menu in real browser
+on:
+  push:
+    branches:
+      - uji-bel-adaptif-gr08-v2-20261230
+    paths:
+      - '.github/workflows/test-bel-v3-browser.yml'
+      - 'tests/pilot/bel-v3-browser/**'
+permissions:
+  contents: read
+concurrency:
+  group: bell-v3-browser-pilot
+  cancel-in-progress: false
+jobs:
+  browser-pilot:
+    if: github.ref == 'refs/heads/uji-bel-adaptif-gr08-v2-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: tests/pilot/bel-v3-browser
+    steps:
+      - name: Checkout isolated branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact offline prototype
+        run: |
+          set -euo pipefail
+          echo "855462d85383ff9690fa075524887e405c9cdb6380d30440a0a7b4b3bb7d12b8  Simulasi_Pengaturan_Bel_MIN4_V3.html" | sha256sum -c -
+          test -s test-browser.cjs
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependency only
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund --ignore-scripts playwright@1.51.1
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "CHROME_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Real Chromium offline UI test
+        run: |
+          set -euo pipefail
+          node test-browser.cjs | tee browser-results.txt
+      - name: Retain only dummy browser proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bell-v3-offline-browser-proof
+          path: |
+            tests/pilot/bel-v3-browser/browser-results.txt
+            tests/pilot/bel-v3-browser/browser-proof/*.png
+          if-no-files-found: warn
+          retention-days: 7
