@@ -10,7 +10,10 @@ import java.util.function.Function;
 /** Isolated app-private DB. Every decision/claim is committed atomically before return. */
 public final class SqliteStore extends SQLiteOpenHelper implements UnifiedGate.Store {
     private static final String NAME="min4_bell_output_test_only.db";
-    public SqliteStore(Context c){super(c.getApplicationContext(),NAME,null,1);}
+    static final String BG_NAME="min4_bell_background_test_only.db";
+    public SqliteStore(Context c){this(c,NAME);}
+    private SqliteStore(Context c,String name){super(c.getApplicationContext(),name,null,1);}
+    static SqliteStore background(Context c){return new SqliteStore(c,BG_NAME);}
     @Override public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE offline_test_state(singleton INTEGER PRIMARY KEY CHECK(singleton=1), state BLOB NOT NULL)");}
     @Override public void onUpgrade(SQLiteDatabase db,int old,int next){throw new IllegalStateException("Test DB version refused");}
     @Override public <T>T tx(Function<UnifiedGate.State,T> work){

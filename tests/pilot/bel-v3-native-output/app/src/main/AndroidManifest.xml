@@ -2,10 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
     <application android:allowBackup="false" android:label="MIN4 Native Output TEST ONLY" android:usesCleartextTraffic="false">
         <receiver android:name=".UnifiedReceiver" android:exported="false"/>
         <receiver android:name=".MockSpecialReceiver" android:exported="false"/>
+        <receiver android:name=".BackgroundAlarmReceiver" android:exported="false" android:process=":bell_bg"/>
+        <service android:name=".BackgroundPlaybackService" android:exported="false" android:process=":bell_bg" android:foregroundServiceType="mediaPlayback"/>
     </application>
     <instrumentation android:name=".NativeOutputInstrumentation" android:targetPackage="id.min4.belloutputpilot" android:functionalTest="true"/>
 </manifest>

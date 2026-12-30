@@ -3,6 +3,7 @@ package id.min4.belloutputpilot;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.Context;
+import android.content.BroadcastReceiver;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -25,12 +26,13 @@ public final class UnifiedScheduler {
     }
     static String action(UnifiedGate.Engine e){return e==UnifiedGate.Engine.LEGACY?LEGACY_ACTION:V3_ACTION;}
     static String key(UnifiedGate.Ticket x){return x.engine.name()+"|"+x.epoch+"|"+x.digest+"|"+x.at;}
-    private static Intent base(Context c,UnifiedGate.Engine engine,long epoch,String digest,long at){
-        return new Intent(c,UnifiedReceiver.class).setAction(action(engine))
+    private static Intent base(Context c,Class<? extends BroadcastReceiver> receiver,UnifiedGate.Engine engine,long epoch,String digest,long at){
+        return new Intent(c,receiver).setAction(action(engine))
             .setData(Uri.parse("min4gatetest://alarm/"+engine.name()+"/"+epoch+"/"+digest+"/"+at));
     }
-    static Intent intent(Context c,UnifiedGate.Ticket x){
-        return base(c,x.engine,x.epoch,x.digest,x.at).putExtra("epoch",x.epoch).putExtra("digest",x.digest)
+    static Intent intent(Context c,UnifiedGate.Ticket x){return intent(c,x,UnifiedReceiver.class);}
+    static Intent intent(Context c,UnifiedGate.Ticket x,Class<? extends BroadcastReceiver> receiver){
+        return base(c,receiver,x.engine,x.epoch,x.digest,x.at).putExtra("epoch",x.epoch).putExtra("digest",x.digest)
             .putExtra("at",x.at).putExtra("elapsedAt",x.elapsedAt).putExtra("account",x.account).putExtra("session",x.session);
     }
     static UnifiedGate.Ticket ticket(Intent i){
@@ -47,10 +49,11 @@ public final class UnifiedScheduler {
         return new UnifiedGate.Ticket(engine,epoch,acct,ses,d,at,el);
     }
     static final class AndroidPlatform implements AlarmController.Platform {
-        final Context c;
-        AndroidPlatform(Context c){this.c=c.getApplicationContext();}
+        final Context c;final Class<? extends BroadcastReceiver> receiver;final String ledger;
+        AndroidPlatform(Context c){this(c,UnifiedReceiver.class,PREF);}
+        AndroidPlatform(Context c,Class<? extends BroadcastReceiver> receiver,String ledger){this.c=c.getApplicationContext();this.receiver=receiver;this.ledger=ledger;}
         AlarmManager manager(){return c.getSystemService(AlarmManager.class);}
-        SharedPreferences prefs(){return c.getSharedPreferences(PREF,Context.MODE_PRIVATE);}
+        SharedPreferences prefs(){return c.getSharedPreferences(ledger,Context.MODE_PRIVATE);}
         Set<String> records(){return new HashSet<>(prefs().getStringSet("armed",Collections.emptySet()));}
         void save(Set<String> records){if(!prefs().edit().putStringSet("armed",records).commit())throw new IllegalStateException("PendingIntent ledger write refused");}
         @Override public UnifiedGate.Time now(){return UnifiedScheduler.now(c);}
@@ -58,13 +61,13 @@ public final class UnifiedScheduler {
         @Override public void recordStage(List<UnifiedGate.Ticket> xs){Set<String> records=records();for(UnifiedGate.Ticket x:xs)records.add(key(x));save(records);}
         @Override public void arm(UnifiedGate.Ticket x){
             AlarmManager m=manager();if(m==null||!exactAllowed())throw new IllegalStateException("Exact alarm unavailable");
-            PendingIntent pi=PendingIntent.getBroadcast(c,0,intent(c,x),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent pi=PendingIntent.getBroadcast(c,0,intent(c,x,receiver),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
             m.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.elapsedAt,pi);
         }
         void cancelRecord(String k){
             String[] p=k.split("\\|",-1);if(p.length!=4)throw new IllegalStateException("Bad alarm ledger");
             UnifiedGate.Engine e=UnifiedGate.Engine.valueOf(p[0]);long epoch=Long.parseLong(p[1]),at=Long.parseLong(p[3]);
-            PendingIntent pi=PendingIntent.getBroadcast(c,0,base(c,e,epoch,p[2],at),PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE);
+            PendingIntent pi=PendingIntent.getBroadcast(c,0,base(c,receiver,e,epoch,p[2],at),PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE);
             if(pi!=null){AlarmManager m=manager();if(m==null)throw new IllegalStateException("No AlarmManager");m.cancel(pi);pi.cancel();}
         }
         void cleanup(java.util.function.LongPredicate remove){

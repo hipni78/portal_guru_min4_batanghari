@@ -175,13 +175,47 @@ public final class NativeOutputInstrumentation extends Instrumentation {
         emit("ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1");
         // The disconnected wrapper emits PASS only after network state and callback checks.
     }
+    // Arm only, then exit instrumentation before the real AlarmManager event is delivered.
+    private void armBackground(Context c)throws Exception{
+        check(BackgroundAlarmReceiver.emulator(),"Emulator only");
+        UnifiedScheduler.AndroidPlatform platform=BackgroundAlarmReceiver.platform(c);
+        platform.cancelAll();c.deleteDatabase(SqliteStore.BG_NAME);
+        KeyPairGenerator g=KeyPairGenerator.getInstance("EC");g.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));KeyPair key=g.generateKeyPair();
+        UnifiedGate.Time t=UnifiedScheduler.now(c);check(t.boot>=0&&platform.exactAllowed(),"BLOCKED_EXACT_ALARM");
+        long at=((t.wall+25000+59999)/60000)*60000;
+        long end=Math.min(t.wall+300000L,Instant.ofEpochMilli(t.wall).atOffset(ZoneOffset.ofHours(7)).toLocalDate().plusDays(1).atStartOfDay().toInstant(ZoneOffset.ofHours(7)).toEpochMilli());
+        check(at+10000<end,"Not enough time before midnight");
+        String body=String.join("\n","MIN4-OFFLINE-TEST-V1","TEST-BG-DEVICE",BackgroundAlarmReceiver.ACCOUNT,BackgroundAlarmReceiver.SESSION,"1",""+t.wall,""+end,Lease.date(t.wall),"background-test","1","1",at+"|"+(at+10000)+"|PERGANTIAN_JAM");
+        String[] grant=sign(key,body);
+        try(SqliteStore db=SqliteStore.background(c)){
+            UnifiedGate gate=new UnifiedGate(db);
+            gate.bind("TEST-BG-DEVICE",BackgroundAlarmReceiver.ACCOUNT,BackgroundAlarmReceiver.SESSION,b64(key.getPublic().getEncoded()));gate.enabled(true);
+            eq(gate.install(grant[0],grant[1],t),"INSTALLED","Signed background lease");
+            eq(new AlarmController(gate,platform).activate(UnifiedGate.Engine.V3),"COMMITTED","Exact wakeup alarm armed");
+            eq(gate.view().claims,0,"No playback claim before OS alarm");
+        }
+        emit("ANDROID_BG_ARMED pid="+android.os.Process.myPid()+" due_wall="+at+" lead_ms="+(at-System.currentTimeMillis())+" durable_claims=0");
+    }
+    private void inspectBackground(Context c){
+        try(SqliteStore db=SqliteStore.background(c)){
+            UnifiedGate gate=new UnifiedGate(db);UnifiedGate.View v=gate.view();
+            emit("ANDROID_BG_SQLITE routine_claims="+v.claims+" special_claims="+v.specialClaims+" owner="+v.owner);
+            try{eq(v.claims,1,"One persisted claim");eq(v.specialClaims,0,"No special claim");eq(v.owner,UnifiedGate.Engine.V3,"Active owner");}
+            finally{new AlarmController(gate,BackgroundAlarmReceiver.platform(c)).logout();}
+        }
+    }
     @Override public void onStart(){
         Bundle result=new Bundle();int status=Activity.RESULT_CANCELED;Context c=getTargetContext();boolean safe=false;
         String lane=args==null?"":args.getString("lane","");
         try{
             String identity=(Build.FINGERPRINT+" "+Build.MODEL+" "+Build.PRODUCT+" "+Build.HARDWARE).toLowerCase(Locale.ROOT);
             check(args!=null&&"yes".equals(args.getString("allowEmulator"))&&(identity.contains("generic")||identity.contains("emulator")||identity.contains("sdk_gphone")||identity.contains("ranchu")||identity.contains("goldfish")),"Emulator only");
-            check("tone".equals(lane)||"tts".equals(lane)||"catalog".equals(lane),"Explicit independent lane required");
+            check("tone".equals(lane)||"tts".equals(lane)||"catalog".equals(lane)||"backgroundArm".equals(lane)||"backgroundInspect".equals(lane),"Explicit independent lane required");
+            if("backgroundArm".equals(lane)||"backgroundInspect".equals(lane)){
+                if("backgroundArm".equals(lane))armBackground(c);else inspectBackground(c);
+                result.putString("stream","LANE_COMPLETED "+lane+"\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
             if("catalog".equals(lane)){
                 catalog(c);
                 result.putString("stream","LANE_COMPLETED catalog\n");
@@ -200,7 +234,7 @@ public final class NativeOutputInstrumentation extends Instrumentation {
             if("tone".equals(lane))toneMute(c,key);else disconnectedTts(c,key);
             runOnMainSync(()->AndroidAudioHub.logout(c));
             result.putString("stream","LANE_COMPLETED "+lane+"\n");status=Activity.RESULT_OK;
-        }catch(Throwable ex){String marker="catalog".equals(lane)?"FAIL_ANDROID_TTS_CATALOG":"tone".equals(lane)?"FAIL_ANDROID_TONE_MUTE_API":"FAIL_ANDROID_TTS_OFFLINE_API";emit(marker+": "+ex);result.putString("stream",marker+": "+ex+"\n");}
+        }catch(Throwable ex){String marker=lane.startsWith("background")?"FAIL_ANDROID_BG_OUTPUT":"catalog".equals(lane)?"FAIL_ANDROID_TTS_CATALOG":"tone".equals(lane)?"FAIL_ANDROID_TONE_MUTE_API":"FAIL_ANDROID_TTS_OFFLINE_API";emit(marker+": "+ex);result.putString("stream",marker+": "+ex+"\n");}
         finally{if(safe)try{runOnMainSync(()->AndroidAudioHub.logout(c));}catch(Exception ignored){}}
         finish(status,result);
     }

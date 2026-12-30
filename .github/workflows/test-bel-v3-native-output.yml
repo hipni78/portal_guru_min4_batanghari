@@ -1,5 +1,5 @@
 # Pilot-only CI for isolated Android emulator testing; no production deployment.
-name: Bell V3 isolated official Indonesian TTS provisioning
+name: Bell V3 actual screen-off Doze foreground output pilot
 on:
   push:
     branches:
@@ -53,6 +53,8 @@ jobs:
           grep -q "^package: name='id.min4.belloutputpilot'" manifest-results.txt
           ! grep -q 'android.permission.INTERNET' manifest-results.txt
           grep -q 'android.permission.ACCESS_NETWORK_STATE' manifest-results.txt
+          grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' manifest-results.txt
+          grep -q 'android.permission.WAKE_LOCK' manifest-results.txt
       - name: Actual emulator API 34, independent tone mute and TTS lanes
         run: |
           set -euo pipefail
@@ -153,7 +155,62 @@ jobs:
           if grep -q 'BLOCKED_ANDROID_TTS_ID_OFFLINE_UNAVAILABLE' tts-results.txt; then echo 'TTS_LANE_BLOCKER=OFFLINE_INDONESIAN_VOICE_UNAVAILABLE' | tee -a android-device-results.txt; fi
           if grep -q 'BLOCKED_ANDROID_TTS_VOICE_REJECTED' tts-results.txt; then echo 'TTS_LANE_BLOCKER=INDONESIAN_OFFLINE_VOICE_REJECTED' | tee -a android-device-results.txt; fi
           if grep -q 'BLOCKED_TTS_NETWORK_ISOLATION\|BLOCKED_TTS_NETWORK_REAPPEARED' tts-results.txt; then echo 'TTS_LANE_BLOCKER=NETWORK_ISOLATION_NOT_VERIFIED' | tee -a android-device-results.txt; fi
-          test "$tone_ok" -eq 1 && test "$tts_ok" -eq 1
+          bg_ok=0
+          if [ "$tts_ok" -eq 1 ]; then
+            # Arm and exit the instrumentation process before a real exact wakeup alarm.
+            adb logcat -c
+            arm_exit=0
+            timeout 45 adb shell am instrument -w -e allowEmulator yes -e lane backgroundArm id.min4.belloutputpilot/.NativeOutputInstrumentation | tee bg-arm-results.txt || arm_exit=$?
+            arm_pid="$(sed -n 's/^ANDROID_BG_ARMED pid=\([0-9]*\) .*/\1/p' bg-arm-results.txt | tail -1)"
+            if [ "$arm_exit" -eq 0 ] && [ -n "$arm_pid" ] && grep -q '^LANE_COMPLETED backgroundArm' bg-arm-results.txt && ! grep -q '^FAIL_ANDROID_BG_OUTPUT' bg-arm-results.txt; then
+              bg_before="$(adb shell pidof id.min4.belloutputpilot:bell_bg | tr -d '\r' || true)"
+              printf 'ANDROID_BG_PROCESS_BEFORE=%s\n' "${bg_before:-none}" | tee bg-shell-state-results.txt
+              # Only disposable emulator: simulate unplugged, enable battery saver, sleep screen,
+              # and enter forced deep idle. No production battery/device setting is touched.
+              adb shell dumpsys battery unplug | tee -a bg-shell-state-results.txt || true
+              adb shell cmd power set-mode 1 | tee -a bg-shell-state-results.txt || true
+              adb shell input keyevent KEYCODE_SLEEP
+              sleep 2
+              adb shell dumpsys deviceidle force-idle | tee -a bg-shell-state-results.txt || true
+              adb shell dumpsys deviceidle get deep | tee -a bg-shell-state-results.txt || true
+              adb shell dumpsys power > bg-power-before-results.txt
+              adb shell dumpsys alarm > bg-alarm-manager-results.txt
+              for n in $(seq 1 55); do
+                adb logcat -d -v raw -s 'MIN4BackgroundPilot:I' '*:S' > bg-logcat-results.txt
+                if grep -Eq '^PASS_ANDROID_BG_OUTPUT$|^FAIL_ANDROID_BG_OUTPUT ' bg-logcat-results.txt; then break; fi
+                sleep 2
+              done
+              sleep 2
+              adb logcat -d -v raw -s 'MIN4BackgroundPilot:I' '*:S' > bg-logcat-results.txt
+              cat bg-logcat-results.txt
+              bg_pid="$(sed -n 's/^ANDROID_BG_ALARM_RECEIVED pid=\([0-9]*\) .*/\1/p' bg-logcat-results.txt | tail -1)"
+              adb shell dumpsys deviceidle unforce || true
+              adb shell cmd power set-mode 0 || true
+              adb shell dumpsys battery reset || true
+              adb shell input keyevent KEYCODE_WAKEUP || true
+              inspect_exit=0
+              timeout 45 adb shell am instrument -w -e allowEmulator yes -e lane backgroundInspect id.min4.belloutputpilot/.NativeOutputInstrumentation | tee bg-inspect-results.txt || inspect_exit=$?
+              if [ "$inspect_exit" -eq 0 ] && [ -n "$bg_pid" ] && [ "$bg_pid" != "$arm_pid" ] && [ -z "$bg_before" ] &&
+                 grep -q '^ANDROID_BG_ALARM_RECEIVED pid=[0-9]* late_ms=[0-9]* interactive=0 idle=1 power_save=1' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_FGS_STARTED pid=[0-9]* interactive=0 idle=1 power_save=1' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_WAKE_ACQUIRED held=1' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_DURABLE_CLAIM reason=DRY_RUN_SILENT action=START' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_OUTPUT_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_TERMINAL reason=TTS_COMPLETE callbacks=1 offline=1 interactive=0 idle=1 power_save=1' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_SERVICE_RELEASE wake_released=1' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_SERVICE_DESTROYED' bg-logcat-results.txt &&
+                 grep -q '^ANDROID_BG_SQLITE routine_claims=1 special_claims=0 owner=V3' bg-inspect-results.txt &&
+                 [ "$(grep -c '^PASS_ANDROID_BG_OUTPUT$' bg-logcat-results.txt)" -eq 1 ] &&
+                 ! grep -q '^FAIL_ANDROID_BG_OUTPUT' bg-logcat-results.txt &&
+                 ! grep -q '^FAIL_ANDROID_BG_OUTPUT' bg-inspect-results.txt; then bg_ok=1; fi
+            else
+              echo 'BG_LANE_BLOCKER=ARM_FAILED' | tee bg-logcat-results.txt
+            fi
+          else
+            echo 'BG_LANE_BLOCKER=PREREQUISITE_OFFLINE_TTS_FAILED' | tee bg-logcat-results.txt
+          fi
+          printf 'BG_LANE_OK=%s\n' "$bg_ok" | tee -a android-device-results.txt
+          test "$tone_ok" -eq 1 && test "$tts_ok" -eq 1 && test "$bg_ok" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
