@@ -3,6 +3,11 @@ package id.min4.belloutputpilot;
 import android.app.*;
 import android.content.*;
 import android.os.*;
+import android.net.*;
+import android.speech.tts.*;
+import android.provider.Settings;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.*;
@@ -84,6 +89,70 @@ public final class NativeOutputInstrumentation extends Instrumentation {
         emit("ANDROID_OUTPUT_MID_MUTE active_stopped=1 replay_starts=0 durable_claims=4");
         emit("PASS_ANDROID_TONE_MUTE_API: actual focus/tone acceptance, timer and resource release, personal mute; no acoustic measurement or TTS.");
     }
+    // Catalog-only inspection: never speaks, registers alarms, or touches the gate DB.
+    private void catalog(Context c)throws Exception{
+        CountDownLatch ready=new CountDownLatch(1);
+        TextToSpeech[] engine={null};int[] init={TextToSpeech.ERROR};
+        try{
+            runOnMainSync(()->engine[0]=new TextToSpeech(c,status->{init[0]=status;ready.countDown();}));
+            check(ready.await(15,TimeUnit.SECONDS)&&init[0]==TextToSpeech.SUCCESS&&engine[0]!=null,"BLOCKED_TTS_ENGINE_INIT");
+            runOnMainSync(()->{
+                TextToSpeech t=engine[0];
+                check("com.google.android.tts".equals(t.getDefaultEngine()),"BLOCKED_UNEXPECTED_TTS_DEFAULT_ENGINE");
+                int lang=t.setLanguage(Locale.forLanguageTag("id-ID"));
+                int total=0,id=0,offline=0,uninstalled=0,candidates=0;
+                Set<Voice> voices=t.getVoices();
+                if(voices!=null)for(Voice v:voices){
+                    if(v==null||v.getLocale()==null)continue;
+                    total++;
+                    if(!TtsVoicePolicy.indonesian(v.getLocale()))continue;
+                    id++;
+                    if(v.isNetworkConnectionRequired())continue;
+                    offline++;
+                    boolean missing=v.getFeatures()!=null&&v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);
+                    if(missing)uninstalled++;
+                    if(TtsVoicePolicy.eligible(v.getLocale(),false,missing))candidates++;
+                }
+                emit("ANDROID_TTS_PROVISION_CATALOG engine="+t.getDefaultEngine()+" locale_status="+lang+" voices="+total+" id_voices="+id+" id_offline="+offline+" id_not_installed="+uninstalled+" id_candidates="+candidates);
+                emit("ANDROID_TTS_PROVISION_READY="+(candidates>0?1:0));
+            });
+        }finally{if(engine[0]!=null)runOnMainSync(()->engine[0].shutdown());}
+    }
+    // Test APK holds only ACCESS_NETWORK_STATE, not INTERNET. This checks OS-reported
+    // connectivity, not packet capture. No changes to connectivity from the app.
+    private void assertOffline(Context c,String phase){
+        ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
+        check(cm!=null,"BLOCKED_NO_CONNECTIVITY_MANAGER");
+        int internet=0;
+        for(Network n:cm.getAllNetworks()){
+            NetworkCapabilities cap=cm.getNetworkCapabilities(n);
+            if(cap!=null&&cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))internet++;
+        }
+        int active=cm.getActiveNetwork()==null?0:1;
+        int airplane=Settings.Global.getInt(c.getContentResolver(),Settings.Global.AIRPLANE_MODE_ON,0);
+        emit("ANDROID_TTS_OFFLINE_STATE phase="+phase+" airplane="+airplane+" active="+active+" internet_networks="+internet);
+        check(airplane==1&&active==0&&internet==0,"BLOCKED_TTS_NETWORK_ISOLATION");
+    }
+    private void disconnectedTts(Context c,KeyPair key)throws Exception{
+        ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
+        check(cm!=null,"BLOCKED_NO_CONNECTIVITY_MANAGER");
+        AtomicBoolean observedInternet=new AtomicBoolean(false);
+        ConnectivityManager.NetworkCallback watch=new ConnectivityManager.NetworkCallback(){
+            @Override public void onAvailable(Network n){observedInternet.set(true);}
+            @Override public void onCapabilitiesChanged(Network n,NetworkCapabilities cap){
+                if(cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))observedInternet.set(true);
+            }
+        };
+        cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),watch);
+        try{
+            assertOffline(c,"before");
+            ttsProbe(c,key);
+            assertOffline(c,"after");
+            check(!observedInternet.get(),"BLOCKED_TTS_NETWORK_REAPPEARED");
+            emit("ANDROID_TTS_DISCONNECTED_CALLBACK_OK=1");
+            emit("PASS_ANDROID_TTS_OFFLINE_API: actual Indonesian offline voice callbacks with OS-reported disconnected network states; no acoustic measurement or FCM.");
+        }finally{cm.unregisterNetworkCallback(watch);}
+    }
     private void ttsProbe(Context c,KeyPair key)throws Exception{
         Locale modern=Locale.forLanguageTag("id-ID"),legacy=new Locale("in","ID");
         check(TtsVoicePolicy.indonesian(modern)&&TtsVoicePolicy.indonesian(legacy)
@@ -104,7 +173,7 @@ public final class NativeOutputInstrumentation extends Instrumentation {
         eq(count(t,generation+" ANDROID_TTS_ON_START"),1,"One actual TTS start");
         eq(count(t,generation+" ANDROID_TTS_ON_DONE"),1,"One actual TTS completion");
         emit("ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1");
-        emit("PASS_ANDROID_TTS_OFFLINE_API: actual Indonesian offline voice callbacks; no acoustic measurement or FCM.");
+        // The disconnected wrapper emits PASS only after network state and callback checks.
     }
     @Override public void onStart(){
         Bundle result=new Bundle();int status=Activity.RESULT_CANCELED;Context c=getTargetContext();boolean safe=false;
@@ -112,7 +181,12 @@ public final class NativeOutputInstrumentation extends Instrumentation {
         try{
             String identity=(Build.FINGERPRINT+" "+Build.MODEL+" "+Build.PRODUCT+" "+Build.HARDWARE).toLowerCase(Locale.ROOT);
             check(args!=null&&"yes".equals(args.getString("allowEmulator"))&&(identity.contains("generic")||identity.contains("emulator")||identity.contains("sdk_gphone")||identity.contains("ranchu")||identity.contains("goldfish")),"Emulator only");
-            check("tone".equals(lane)||"tts".equals(lane),"Explicit independent lane required");
+            check("tone".equals(lane)||"tts".equals(lane)||"catalog".equals(lane),"Explicit independent lane required");
+            if("catalog".equals(lane)){
+                catalog(c);
+                result.putString("stream","LANE_COMPLETED catalog\n");
+                finish(Activity.RESULT_OK,result);return;
+            }
             safe=true;
             PowerManager power=c.getSystemService(PowerManager.class);check(power!=null&&power.isInteractive()&&!power.isDeviceIdleMode(),"Interactive emulator only; no Doze");
             c.deleteDatabase("min4_bell_output_test_only.db");new UnifiedScheduler.AndroidPlatform(c).cancelAll();
@@ -123,10 +197,10 @@ public final class NativeOutputInstrumentation extends Instrumentation {
             UnifiedGate.Time anchor=UnifiedScheduler.now(c);check(anchor.boot>=0,"Unknown boot");
             String[] l=lease(key,anchor.wall);
             try(SqliteStore db=new SqliteStore(c)){UnifiedGate gate=new UnifiedGate(db);gate.bind(DEVICE,ACCOUNT,SESSION,b64(key.getPublic().getEncoded()));gate.enabled(true);eq(gate.install(l[0],l[1],anchor),"INSTALLED","Signed lease");}
-            if("tone".equals(lane))toneMute(c,key);else ttsProbe(c,key);
+            if("tone".equals(lane))toneMute(c,key);else disconnectedTts(c,key);
             runOnMainSync(()->AndroidAudioHub.logout(c));
             result.putString("stream","LANE_COMPLETED "+lane+"\n");status=Activity.RESULT_OK;
-        }catch(Throwable ex){String marker="tone".equals(lane)?"FAIL_ANDROID_TONE_MUTE_API":"FAIL_ANDROID_TTS_OFFLINE_API";emit(marker+": "+ex);result.putString("stream",marker+": "+ex+"\n");}
+        }catch(Throwable ex){String marker="catalog".equals(lane)?"FAIL_ANDROID_TTS_CATALOG":"tone".equals(lane)?"FAIL_ANDROID_TONE_MUTE_API":"FAIL_ANDROID_TTS_OFFLINE_API";emit(marker+": "+ex);result.putString("stream",marker+": "+ex+"\n");}
         finally{if(safe)try{runOnMainSync(()->AndroidAudioHub.logout(c));}catch(Exception ignored){}}
         finish(status,result);
     }

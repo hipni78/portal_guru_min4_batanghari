@@ -1,5 +1,5 @@
 # Pilot-only CI for isolated Android emulator testing; no production deployment.
-name: Bell V3 native output Indonesian locale compatibility
+name: Bell V3 isolated official Indonesian TTS provisioning
 on:
   push:
     branches:
@@ -28,6 +28,7 @@ jobs:
       - name: JVM gate and audio arbitration checks
         run: |
           set -euo pipefail
+          python3 tools/test_provision_voice.py 2>&1 | tee provisioning-ui-unit-results.txt
           bash test-jvm.sh | tee jvm-results.txt
           grep -q 'TOTAL 28 Java native ownership/controller checks PASS' jvm-results.txt
           grep -q 'TOTAL 22 proposed audio arbitration checks PASS' jvm-results.txt
@@ -51,6 +52,7 @@ jobs:
           "$aapt" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee -a manifest-results.txt
           grep -q "^package: name='id.min4.belloutputpilot'" manifest-results.txt
           ! grep -q 'android.permission.INTERNET' manifest-results.txt
+          grep -q 'android.permission.ACCESS_NETWORK_STATE' manifest-results.txt
       - name: Actual emulator API 34, independent tone mute and TTS lanes
         run: |
           set -euo pipefail
@@ -81,6 +83,9 @@ jobs:
             sleep 2
           done
           adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'
+          export ANDROID_SERIAL="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/{print $1}')"
+          [[ "$ANDROID_SERIAL" =~ ^emulator-[0-9]+$ ]]
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
           timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell getprop ro.build.version.sdk | tr -d '\r' | tee android-device-results.txt
           grep -qx '34' android-device-results.txt
@@ -102,10 +107,43 @@ jobs:
              grep -q 'PASS_ANDROID_TONE_MUTE_API' tone-results.txt &&
              ! grep -q 'FAIL_ANDROID_TONE_MUTE_API' tone-results.txt; then tone_ok=1; fi
           printf 'TONE_MUTE_LANE_OK=%s\n' "$tone_ok" | tee -a android-device-results.txt
+          # Catalog-only before/after official Google installer; no account and no external APK.
+          catalog() {
+            timeout 45 adb shell am instrument -w -e allowEmulator yes -e lane catalog id.min4.belloutputpilot/.NativeOutputInstrumentation | tee "$1"
+          }
+          before_ok=0
+          catalog catalog-before-results.txt || true
+          if grep -q '^ANDROID_TTS_PROVISION_READY=1' catalog-before-results.txt; then before_ok=1; fi
+          printf 'TTS_PROVISION_READY_BEFORE=%s\n' "$before_ok" | tee -a android-device-results.txt
+          if [ "$before_ok" -eq 0 ]; then
+            timeout 110 python3 -u tools/provision_voice.py | tee provisioning-ui-results.txt || true
+          else
+            echo 'TTS_PROVISION_ATTEMPT=ALREADY_READY' | tee provisioning-ui-results.txt
+          fi
+          post_ok=0
+          for n in 1 2 3 4; do
+            catalog "catalog-post-$n-results.txt" || true
+            if grep -q '^ANDROID_TTS_PROVISION_READY=1' "catalog-post-$n-results.txt"; then post_ok=1; break; fi
+            if [ "$n" -lt 4 ]; then sleep 15; fi
+          done
+          printf 'TTS_PROVISION_READY_AFTER=%s\n' "$post_ok" | tee -a android-device-results.txt
+          adb shell input keyevent KEYCODE_HOME
+          # Disconnect only the disposable emulator. Android instrumentation must independently
+          # establish no active network / INTERNET-capable visible network before and after TTS.
+          adb shell cmd connectivity airplane-mode enable | tee connectivity-results.txt || true
+          adb shell svc wifi disable || true
+          adb shell svc data disable || true
+          sleep 5
+          adb shell settings get global airplane_mode_on | tee -a connectivity-results.txt
+          adb shell settings get global wifi_on | tee -a connectivity-results.txt
+          adb shell settings get global mobile_data | tee -a connectivity-results.txt
           tts_exit=0
           timeout 120 adb shell am instrument -w -e allowEmulator yes -e lane tts id.min4.belloutputpilot/.NativeOutputInstrumentation | tee tts-results.txt || tts_exit=$?
           tts_ok=0
-          if [ "$tts_exit" -eq 0 ] &&
+          if [ "$tts_exit" -eq 0 ] && [ "$post_ok" -eq 1 ] &&
+             grep -q '^ANDROID_TTS_OFFLINE_STATE phase=before airplane=1 active=0 internet_networks=0' tts-results.txt &&
+             grep -q '^ANDROID_TTS_OFFLINE_STATE phase=after airplane=1 active=0 internet_networks=0' tts-results.txt &&
+             grep -q '^ANDROID_TTS_DISCONNECTED_CALLBACK_OK=1' tts-results.txt &&
              grep -q '^ANDROID_TTS_LOCALE_COMPAT modern_raw=.* tag=id-ID' tts-results.txt &&
              grep -q '^ANDROID_TTS_SELECTED locale=id.* network_required=0 not_installed=0' tts-results.txt &&
              grep -q 'ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' tts-results.txt &&
@@ -114,6 +152,7 @@ jobs:
           printf 'TTS_LANE_OK=%s\n' "$tts_ok" | tee -a android-device-results.txt
           if grep -q 'BLOCKED_ANDROID_TTS_ID_OFFLINE_UNAVAILABLE' tts-results.txt; then echo 'TTS_LANE_BLOCKER=OFFLINE_INDONESIAN_VOICE_UNAVAILABLE' | tee -a android-device-results.txt; fi
           if grep -q 'BLOCKED_ANDROID_TTS_VOICE_REJECTED' tts-results.txt; then echo 'TTS_LANE_BLOCKER=INDONESIAN_OFFLINE_VOICE_REJECTED' | tee -a android-device-results.txt; fi
+          if grep -q 'BLOCKED_TTS_NETWORK_ISOLATION\|BLOCKED_TTS_NETWORK_REAPPEARED' tts-results.txt; then echo 'TTS_LANE_BLOCKER=NETWORK_ISOLATION_NOT_VERIFIED' | tee -a android-device-results.txt; fi
           test "$tone_ok" -eq 1 && test "$tts_ok" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()
@@ -122,5 +161,6 @@ jobs:
           path: |
             tests/pilot/bel-v3-native-output/*-results.txt
             tests/pilot/bel-v3-native-output/emulator.log
+            tests/pilot/bel-v3-native-output/tts-ui-*.xml
           if-no-files-found: warn
           retention-days: 7
