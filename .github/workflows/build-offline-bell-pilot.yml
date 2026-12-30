@@ -4,7 +4,7 @@ on:
     branches:
       - uji-bel-adaptif-gr08-v2-20261230
     paths:
-      - 'tests/pilot/build-offline-bell-pilot.py'
+      - 'tests/pilot/build-offline-bell-pilot-v2.py'
       - '.github/workflows/build-offline-bell-pilot.yml'
 permissions:
   contents: read
@@ -26,10 +26,10 @@ jobs:
         run: |
           set -euo pipefail
           echo "c0105a85f5396edff5896f5d2e3c09db5bc1fbeb9747a577157043c005667275  tests/pilot/bel-adaptif-gr08-v2.patch" | sha256sum -c -
-          echo "b8aa7c5109ca629eb0d48c288b0514d0ecb94827dbf0d4526c951276a63d42b3  tests/pilot/build-offline-bell-pilot.py" | sha256sum -c -
+          echo "5b1a1259372c452dbb8fe13f257ddb6066d4486f8e254d966a539e555304b871  tests/pilot/build-offline-bell-pilot-v2.py" | sha256sum -c -
           git apply --check "tests/pilot/bel-adaptif-gr08-v2.patch"
           git apply "tests/pilot/bel-adaptif-gr08-v2.patch"
-          python3 "tests/pilot/build-offline-bell-pilot.py"
+          python3 "tests/pilot/build-offline-bell-pilot-v2.py"
           test -z "$(find pilot-build -name 'google-services.json' -o -name 'index.html')"
           git diff --exit-code -- backend/Code.gs version.json android-webview-app/app/build.gradle
       - name: Set up JDK 17
