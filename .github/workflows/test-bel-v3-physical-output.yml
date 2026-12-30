@@ -31,6 +31,8 @@ jobs:
           grep -q '^TOTAL 20 physical policy checks PASS' jvm-results.txt
           python3 tools/test_provision_voice.py 2>&1 | tee ui-policy-results.txt
           grep -q "Ran 20 tests" ui-policy-results.txt
+          python3 tools/test_physical_ui.py 2>&1 | tee fresh-catalog-policy-results.txt
+          grep -q "Ran 14 tests" fresh-catalog-policy-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -95,16 +97,16 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell settings put global stay_on_while_plugged_in 3
           catalog_ok() {
-            grep -Eq '^PHYSICAL_CATALOG engine=com.google.android.tts init_status=0 .*id_candidates=[1-9][0-9]*$' "$1"
+            grep -Eq "^PHYSICAL_CATALOG engine=com\.google\.android\.tts init_status=0 .*id_candidates=[1-9][0-9]* probe_id=[0-9a-f-]{36} offline=$2$" "$1"
           }
           # Inspect the actual app catalog while the emulator is online. If missing,
           # use only the official installer; keep network up until catalog confirmation.
           adb logcat -c
           adb shell am start -W -n "$pkg/.PhysicalTestActivity"
           before_ok=0
-          if python3 tools/physical_ui.py catalog 22 | tee catalog-before-ui-results.txt; then
+          if python3 tools/physical_ui.py catalog 22 0 | tee catalog-before-ui-results.txt; then
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > catalog-before-results.txt
-            if catalog_ok catalog-before-results.txt; then before_ok=1; fi
+            if catalog_ok catalog-before-results.txt 0; then before_ok=1; fi
           fi
           adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee catalog-before-results.txt
           echo "PHYSICAL_CATALOG_READY_BEFORE=$before_ok"
@@ -114,12 +116,13 @@ jobs:
             echo 'TTS_PROVISION_ATTEMPT=ALREADY_READY' | tee provision-results.txt
           fi
           adb shell input keyevent KEYCODE_HOME
-          adb shell am start -W -n "$pkg/.PhysicalTestActivity"
+          adb shell am force-stop "$pkg"
           adb logcat -c
+          adb shell am start -W -n "$pkg/.PhysicalTestActivity"
           ready=0
-          if python3 tools/physical_ui.py catalog 150 | tee catalog-online-ui-results.txt; then
+          if python3 tools/physical_ui.py catalog 150 0 | tee catalog-online-ui-results.txt; then
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > catalog-online-results.txt
-            if catalog_ok catalog-online-results.txt; then ready=1; fi
+            if catalog_ok catalog-online-results.txt 0; then ready=1; fi
           fi
           adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee catalog-online-results.txt
           echo "PHYSICAL_CATALOG_READY_ONLINE=$ready"
@@ -140,9 +143,16 @@ jobs:
             adb shell appops set "$pkg" SCHEDULE_EXACT_ALARM allow
             adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
             adb shell am start -W -n "$pkg/.PhysicalTestActivity"
-            python3 tools/physical_ui.py catalog 45
+            if ! python3 tools/physical_ui.py catalog 60 1; then
+              echo "PHYSICAL_LANE_BLOCKER lane=$lane FRESH_OFFLINE_CATALOG_UI_LOG_UNMATCHED"
+              adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee "catalog-offline-$lane-results.txt"
+              return 1
+            fi
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee "catalog-offline-$lane-results.txt"
-            catalog_ok "catalog-offline-$lane-results.txt"
+            if ! catalog_ok "catalog-offline-$lane-results.txt" 1; then
+              echo "PHYSICAL_LANE_BLOCKER lane=$lane OFFLINE_CATALOG_LOG_MISSING"
+              return 1
+            fi
             python3 tools/physical_ui.py tap 'Siapkan satu bel uji'
             python3 tools/physical_ui.py tap 'Ya, jadwalkan'
             python3 tools/physical_ui.py wait 'Status uji: ARMED'
@@ -155,6 +165,8 @@ jobs:
             adb shell wm dismiss-keyguard || true
           }
           alarm_lane() {
+            # Start a new Activity/process, not the online-provisioning UI.
+            adb shell am force-stop "$pkg"
             adb logcat -c
             prep alarm | tee ui-arm-results.txt
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee arm-log-results.txt
@@ -186,12 +198,14 @@ jobs:
             grep -q '^PHYSICAL_TERMINAL reason=TTS_COMPLETE callbacks=1 wake_released=1 cleanup=1 interactive=0 idle=1 power_save=1 offline=1' alarm-results.txt
             grep -q '^PHYSICAL_SERVICE_DESTROYED' alarm-results.txt
             test "$(grep -c '^PASS_PHYSICAL_TECHNICAL' alarm-results.txt)" -eq 1
+            if grep -Eq '^PHYSICAL_TECHNICAL_NOT_PASS|^PHYSICAL_BLOCKED|^PHYSICAL_FGS_BLOCKED|^PHYSICAL_ARM_FAILED|^PHYSICAL_INCOMPLETE' alarm-results.txt; then return 1; fi
             restore_power
             adb shell am start -W -n "$pkg/.PhysicalTestActivity"
             python3 tools/physical_ui.py wait 'Status uji: TECHNICAL_PASS'
             adb shell uiautomator dump /sdcard/min4-result.xml
             adb shell cat /sdcard/min4-result.xml > ui-result.xml
             grep -q 'observation=NOT_RECORDED' ui-result.xml
+            grep -q 'Status uji: TECHNICAL_PASS' ui-result.xml
             echo 'PHYSICAL_UI_WITNESS=NOT_RECORDED'
           }
           cancel_lane() {
