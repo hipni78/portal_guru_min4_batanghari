@@ -65,11 +65,34 @@ jobs:
           command -v sdkmanager
           command -v avdmanager
           sdkmanager 'emulator' 'platform-tools' 'system-images;android-34;google_apis;x86_64'
-          echo no | avdmanager create avd --force -n min4-offline-test -k 'system-images;android-34;google_apis;x86_64'
+          # avdmanager and emulator must use the same isolated AVD metadata directory.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/min4-native-android-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          unset ANDROID_SDK_HOME
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_path="$ANDROID_AVD_HOME/min4-offline-test.avd"
+          printf 'no\n' | avdmanager create avd --force -n min4-offline-test --path "$avd_path" -k 'system-images;android-34;google_apis;x86_64'
+          echo "AVD_HOME=$ANDROID_AVD_HOME"
+          find "$ANDROID_USER_HOME" -maxdepth 3 -type f -printf '%p\n' | sed -n '1,50p'
+          test -s "$avd_path/config.ini" || { echo 'BLOCKED: AVD config was not created'; exit 1; }
+          if [ ! -s "$ANDROID_AVD_HOME/min4-offline-test.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/min4-offline-test.avd\ntarget=android-34\n' "$avd_path" > "$ANDROID_AVD_HOME/min4-offline-test.ini"
+          fi
+          cat "$ANDROID_AVD_HOME/min4-offline-test.ini"
+          emulator -list-avds | tee avd-list-results.txt
+          grep -qx 'min4-offline-test' avd-list-results.txt || { echo 'BLOCKED: AVD not recognized'; exit 1; }
           emulator -avd min4-offline-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > emulator.log 2>&1 &
           ep=$!
-          trap 'adb emu kill || true; kill "$ep" 2>/dev/null || true' EXIT
-          timeout 180 adb wait-for-device
+          trap 'adb emu kill || true; kill "$ep" 2>/dev/null || true; tail -100 emulator.log || true' EXIT
+          # Do not wait three minutes if emulator fails to start.
+          for i in $(seq 1 90); do
+            kill -0 "$ep" || { echo 'BLOCKED: emulator exited during startup'; exit 1; }
+            if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then break; fi
+            sleep 2
+          done
+          adb devices | tee -a avd-list-results.txt
+          grep -qE '^emulator-[0-9]+[[:space:]]+device$' avd-list-results.txt || { echo 'BLOCKED: no running emulator'; exit 1; }
           timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
           adb shell getprop ro.build.version.sdk | tee android-device-results.txt
           adb install app/build/outputs/apk/debug/app-debug.apk
