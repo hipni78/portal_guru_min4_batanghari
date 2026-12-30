@@ -85,15 +85,23 @@ public final class NativeOutputInstrumentation extends Instrumentation {
         emit("PASS_ANDROID_TONE_MUTE_API: actual focus/tone acceptance, timer and resource release, personal mute; no acoustic measurement or TTS.");
     }
     private void ttsProbe(Context c,KeyPair key)throws Exception{
+        Locale modern=Locale.forLanguageTag("id-ID"),legacy=new Locale("in","ID");
+        check(TtsVoicePolicy.indonesian(modern)&&TtsVoicePolicy.indonesian(legacy)
+            &&!TtsVoicePolicy.indonesian(Locale.ENGLISH),"Indonesian locale compatibility");
+        emit("ANDROID_TTS_LOCALE_COMPAT modern_raw="+modern.getLanguage()+" legacy_raw="+legacy.getLanguage()+" tag="+modern.toLanguageTag());
         long generation=send(c,"voice",special(key,"voice-probe",true),"SPECIAL_CLAIMED","START");
         await(c,generation+" ANDROID_TONE_ACCEPTED",3000);
         String t=awaitTerminal(c,generation,30000);
+        for(String line:t.split("\n"))if(line.startsWith(generation+" ANDROID_TTS_")||line.startsWith(generation+" BLOCKED_TTS_"))emit(line.substring((generation+" ").length()));
         if(!t.contains(generation+" TERMINAL TTS_COMPLETE")){
             emit("ANDROID_OUTPUT_TTS_BLOCKED_OR_FAILED "+t.replace('\n',';'));
             if(t.contains("BLOCKED_TTS_ID_OFFLINE_UNAVAILABLE"))emit("BLOCKED_ANDROID_TTS_ID_OFFLINE_UNAVAILABLE");
+            if(t.contains("BLOCKED_TTS_VOICE_REJECTED"))emit("BLOCKED_ANDROID_TTS_VOICE_REJECTED");
             throw new AssertionError("Real offline Indonesian TTS did not complete");
         }
         check(t.contains(generation+" FOCUS_GRANTED")&&t.contains(generation+" ANDROID_TONE_TIMER_DONE")&&t.contains(generation+" ANDROID_TTS_ON_START")&&t.contains(generation+" ANDROID_TTS_ON_DONE")&&t.contains(generation+" ANDROID_RELEASED"),"Actual callback/release evidence missing");
+        check(t.contains(generation+" ANDROID_TTS_SELECTED locale=id")&&t.contains("network_required=0 not_installed=0"),"Selected offline Indonesian voice evidence");
+        eq(count(t,generation+" ANDROID_TTS_ON_START"),1,"One actual TTS start");
         eq(count(t,generation+" ANDROID_TTS_ON_DONE"),1,"One actual TTS completion");
         emit("ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1");
         emit("PASS_ANDROID_TTS_OFFLINE_API: actual Indonesian offline voice callbacks; no acoustic measurement or FCM.");

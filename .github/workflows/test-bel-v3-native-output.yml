@@ -1,5 +1,5 @@
 # Pilot-only CI for isolated Android emulator testing; no production deployment.
-name: Bell V3 isolated native tone mute and TTS lanes
+name: Bell V3 native output Indonesian locale compatibility
 on:
   push:
     branches:
@@ -33,6 +33,9 @@ jobs:
           grep -q 'TOTAL 22 proposed audio arbitration checks PASS' jvm-results.txt
           grep -q 'TOTAL 21 integrated audio gate/JVM checks PASS' jvm-results.txt
           grep -q 'TOTAL 22 lifecycle checks PASS' jvm-results.txt
+          test "$(grep -c '^TOTAL 12 TTS locale policy checks PASS' jvm-results.txt)" -eq 2
+          grep -q '^JVM_TTS_LOCALE modern_raw=id legacy_raw=id modern_tag=id-ID' jvm-results.txt
+          grep -q '^JVM_TTS_LOCALE modern_raw=in legacy_raw=in modern_tag=id-ID' jvm-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -103,11 +106,14 @@ jobs:
           timeout 120 adb shell am instrument -w -e allowEmulator yes -e lane tts id.min4.belloutputpilot/.NativeOutputInstrumentation | tee tts-results.txt || tts_exit=$?
           tts_ok=0
           if [ "$tts_exit" -eq 0 ] &&
+             grep -q '^ANDROID_TTS_LOCALE_COMPAT modern_raw=.* tag=id-ID' tts-results.txt &&
+             grep -q '^ANDROID_TTS_SELECTED locale=id.* network_required=0 not_installed=0' tts-results.txt &&
              grep -q 'ANDROID_OUTPUT_TTS_CALLBACK focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' tts-results.txt &&
              grep -q 'PASS_ANDROID_TTS_OFFLINE_API' tts-results.txt &&
              ! grep -q 'FAIL_ANDROID_TTS_OFFLINE_API' tts-results.txt; then tts_ok=1; fi
           printf 'TTS_LANE_OK=%s\n' "$tts_ok" | tee -a android-device-results.txt
           if grep -q 'BLOCKED_ANDROID_TTS_ID_OFFLINE_UNAVAILABLE' tts-results.txt; then echo 'TTS_LANE_BLOCKER=OFFLINE_INDONESIAN_VOICE_UNAVAILABLE' | tee -a android-device-results.txt; fi
+          if grep -q 'BLOCKED_ANDROID_TTS_VOICE_REJECTED' tts-results.txt; then echo 'TTS_LANE_BLOCKER=INDONESIAN_OFFLINE_VOICE_REJECTED' | tee -a android-device-results.txt; fi
           test "$tone_ok" -eq 1 && test "$tts_ok" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()
