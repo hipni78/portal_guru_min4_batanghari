@@ -38,6 +38,8 @@ jobs:
           grep -q "Ran 20 tests" ui-policy-results.txt
           python3 tools/test_physical_ui.py 2>&1 | tee fresh-catalog-policy-results.txt
           grep -q "Ran 14 tests" fresh-catalog-policy-results.txt
+          python3 tools/test_expiry_evidence.py 2>&1 | tee expiry-evidence-policy-results.txt
+          grep -q "Ran 20 tests" expiry-evidence-policy-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -258,16 +260,39 @@ jobs:
             grep -q '^PHYSICAL_CANCEL_GATE_REVOKED=1' cancel-results.txt
             if grep -Eq '^PHYSICAL_NATIVE .*ANDROID_TONE_ACCEPTED|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_ALARM_RECEIVED|^PHYSICAL_RECEIVER_ENTRY' cancel-results.txt; then echo 'PHYSICAL_CANCEL_BLOCKER=UNEXPECTED_DELIVERY_OR_OUTPUT'; return 1; fi
           }
+          expiry_state() {
+            local phase="$1" due_elapsed="$2"
+            adb shell dumpsys package "$pkg" > "expiry-package-$phase-results.txt"
+            adb shell dumpsys alarm > "expiry-alarms-$phase-results.txt"
+            adb shell ps -A -o NAME > "expiry-processes-$phase-results.txt"
+            python3 tools/expiry_evidence.py state "$phase" "$due_elapsed" \
+              "expiry-package-$phase-results.txt" "expiry-alarms-$phase-results.txt" "expiry-processes-$phase-results.txt" \
+              | tee "expiry-state-$phase-results.txt"
+          }
           expiry_lane() {
+            local due due_elapsed dev_now before_stop after_stop wait_s observed_now
+            # Fresh, same APK, test-only process control on the disposable AVD.
+            [[ "$ANDROID_SERIAL" =~ ^emulator-[0-9]+$ ]]
+            test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+            test "$pkg" = id.min4.bellphysicalpilot
             adb logcat -c
             prep expiry | tee ui-expiry-arm-results.txt
             due="$(sed -n 's/^PHYSICAL_ARMED .*due_wall=\([0-9]*\) .*/\1/p' registered-expiry-results.txt | tail -1)"
-            test -n "$due"
-            # Deliberate receiver suppression ONLY on the disposable emulator.
-            # This is a controlled missing-delivery test, not a reproduced OEM failure.
-            adb shell pm disable-user --user 0 "$pkg/.PhysicalAlarmReceiver" | tee expiry-disable-results.txt
-            grep -Ei 'disabled' expiry-disable-results.txt
-            echo 'PHYSICAL_EXPIRY_CONTROLLED_RECEIVER_DISABLED=1'
+            due_elapsed="$(sed -n 's/^PHYSICAL_ALARM_REGISTERED .* due_elapsed=\([0-9]*\) .*/\1/p' registered-expiry-results.txt | tail -1)"
+            [[ "$due" =~ ^[0-9]+$ && "$due_elapsed" =~ ^[0-9]+$ ]]
+            expiry_state armed "$due_elapsed"
+            # Android rejected shell changing a private receiver component on
+            # both APIs in run 52830882598. Do not elevate privileges or change
+            # component state. Force-stop only our disposable test package:
+            # OS intentionally prevents delivery. Preserve its persisted ARMED
+            # state (no pm clear here). This is NOT spontaneous OEM delivery loss.
+            before_stop="$(adb shell date +%s | tr -d '\r')"
+            test "$before_stop" -lt "$((due/1000))"
+            adb shell am force-stop --user 0 "$pkg"
+            expiry_state stopped "$due_elapsed"
+            after_stop="$(adb shell date +%s | tr -d '\r')"
+            test "$after_stop" -lt "$((due/1000))"
+            echo "PHYSICAL_EXPIRY_CONTROLLED_FORCE_STOP=1 before_due=1 observed_epoch_s=$after_stop"
             adb shell input keyevent KEYCODE_SLEEP
             dev_now="$(adb shell date +%s | tr -d '\r')"
             wait_s=$((due/1000-dev_now+40))
@@ -275,18 +300,27 @@ jobs:
             observed_now="$(adb shell date +%s | tr -d '\r')"
             test "$observed_now" -ge "$((due/1000+35))"
             echo "PHYSICAL_EXPIRY_WINDOW due_wall=$due observed_epoch_s=$observed_now"
+            expiry_state past_due_stopped "$due_elapsed"
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee expiry-before-reopen-results.txt
+            python3 tools/expiry_evidence.py log before_reopen "$TEST_API" "$due" "$due_elapsed" expiry-before-reopen-results.txt
             restore_power
+            # Explicit launch clears OS stopped state; app must expire the
+            # original durable ARMED run, not silently rearm or claim it.
             adb shell am start -W -n "$pkg/.PhysicalTestActivity"
             python3 tools/physical_ui.py wait 'Status uji: FAILED'
+            adb shell uiautomator dump /sdcard/min4-expiry-result.xml
+            adb shell cat /sdcard/min4-expiry-result.xml > ui-result-expiry.xml
+            grep -q 'Status uji: FAILED' ui-result-expiry.xml
+            grep -q 'observation=NOT_RECORDED' ui-result-expiry.xml
+            grep -q 'audibility=TECHNICAL_NOT_PASS' ui-result-expiry.xml
+            expiry_state reopened "$due_elapsed"
+            echo 'PHYSICAL_EXPIRY_REOPENED=1'
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee expiry-results.txt
-            grep -q '^PHYSICAL_UNDELIVERED_EXPIRED reason=DELIVERY_NOT_COMMITTED' expiry-results.txt
-            grep -q '^PHYSICAL_EXPIRY_GATE_REVOKED=1' expiry-results.txt
-            if grep -Eq '^PHYSICAL_NATIVE .*ANDROID_TONE_ACCEPTED|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_ALARM_RECEIVED|^PHYSICAL_RECEIVER_ENTRY' expiry-results.txt; then return 1; fi
-            adb shell pm enable "$pkg/.PhysicalAlarmReceiver" | tee expiry-enable-results.txt
-            grep -Ei 'enabled' expiry-enable-results.txt
+            python3 tools/expiry_evidence.py log after_reopen "$TEST_API" "$due" "$due_elapsed" expiry-results.txt
             sleep 15
+            expiry_state final "$due_elapsed"
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee expiry-final-results.txt
-            if grep -Eq '^PHYSICAL_NATIVE .*ANDROID_TONE_ACCEPTED|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_ALARM_RECEIVED|^PHYSICAL_RECEIVER_ENTRY' expiry-final-results.txt; then return 1; fi
+            python3 tools/expiry_evidence.py log final "$TEST_API" "$due" "$due_elapsed" expiry-final-results.txt
           }
           reset_pilot() {
             restore_power
