@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'self'; object-src 'none'">
+<title>Simulasi Pengaturan Bel MIN 4 Batang Hari</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f2;color:#173b2f;font:16px/1.45 system-ui,-apple-system,sans-serif}main{max-width:1100px;margin:auto;padding:24px 16px 40px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;background:#075b46;color:#fff;border-radius:16px}header h1{font-size:clamp(20px,3vw,28px);line-height:1.2;margin:0}header p{margin:4px 0 0;font-size:13px;color:#c6e3d7}header .tag{flex:none;color:#fff6d5;border:1px solid #e8c97a;border-radius:99px;padding:8px 12px;font-size:12px;font-weight:700}.notice{padding:12px 16px;background:#fff8e7;border:1px solid #e7cec0;border-left:4px solid #ad7e2b;border-radius:9px;color:#6f4b15;margin:16px 0;font-size:14px}.toolbar{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin:18px 0}.toolbar label{min-width:145px;flex:1;font-size:13px;font-weight:650}.toolbar select{display:block;width:100%;padding:10px 12px;margin-top:5px;border:1px solid #a4b9ae;border-radius:8px;font:inherit;background:white;color:#173b2f}.layout{display:grid;grid-template-columns:minmax(270px,.88fr) minmax(330px,1.35fr);gap:16px;align-items:start}.panel{background:#fff;border-radius:14px;border:1px solid #d8e1d9;padding:20px;box-shadow:0 2px 8px #173b2f08}.panel h2{font-size:19px;line-height:1.25;margin:0 0 14px}.panel h3{font-size:14px;margin:16px 0 3px;color:#426b59}.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:57px;border-bottom:1px solid #e7eee9;padding:9px 0}.setting span{display:block;font-weight:600;font-size:14px}.setting small{display:block;color:#587367;font-size:12px;margin-top:2px}.setting input{appearance:none;flex:none;width:44px;height:26px;border:1px solid #a2b5a9;background:#c4d1c8;border-radius:24px;margin:0;cursor:pointer;position:relative}.setting input:before{content:'';position:absolute;border-radius:50%;width:18px;height:18px;background:white;left:3px;top:3px}.setting input:checked{background:#0a7b56;border-color:#0a7b56}.setting input:checked:before{left:21px}.setting input:disabled{opacity:.55;cursor:not-allowed}fieldset{padding:0;margin:0;border:0;min-width:0}button{font:inherit;border-radius:8px;min-height:44px;cursor:pointer;font-size:14px;font-weight:650;padding:10px 14px;border:none}button.primary{background:#075b46;color:white;flex:1}button.secondary{background:#edf3ee;color:#205a41;border:1px solid #c8dacd}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.status{font-size:12px;color:#426558;margin:10px 0 0;min-height:35px}.status[aria-live]{overflow-wrap:anywhere}.title-row{display:flex;gap:10px;align-items:center;justify-content:space-between}.title-row h2{margin:0}.pill{display:inline-block;background:#ecf5ef;border-radius:10px;color:#166840;font-size:12px;font-weight:650;padding:5px 8px}.pill.warn{background:#fff1d4;color:#805b14}.time-select{margin:15px 0}.time-select label{display:block;font-size:13px;font-weight:600}.time-select select{width:100%;padding:11px;border:1px solid #a4b9ae;border-radius:8px;margin-top:5px;background:white;font:inherit;color:#173b2f}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}.stat{padding:14px;background:#eaf4ed;border-radius:10px}.stat.quiet{background:#edf0ef}.stat strong{display:block;font-size:32px;line-height:1.05}.stat span{font-size:12px;color:#3b6952}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:320px}th{text-align:left;color:#4e6a5c;border-bottom:2px solid #d8e3db;font-size:12px;padding:8px}td{padding:10px 8px;border-bottom:1px solid #e4ece6;vertical-align:top}td:first-child{font-weight:650}.receive{display:inline-block;padding:4px 7px;background:#dcf1e4;color:#0d6038;border-radius:6px;white-space:nowrap;font-weight:650}.silent{display:inline-block;padding:4px 7px;background:#edf0ee;color:#5c7064;border-radius:6px;font-weight:600}.muted{color:#577466;font-size:12px;margin:12px 0 0}.foot{font-size:12px;margin-top:16px;color:#5c7367}select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #d0a13e;outline-offset:2px}@media(max-width:720px){main{padding:12px}header{padding:14px;align-items:start;flex-wrap:wrap}.layout{grid-template-columns:1fr}.toolbar{gap:9px;margin:12px 0}.toolbar label{min-width:130px}.panel{padding:16px}.table-wrap{margin:0 -4px}header .tag{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Pengaturan Bel MIN 4 Batang Hari</h1><p>Pengaturan dan pratinjau penerima</p></div><span class="tag">UJI SERVER LOKAL</span></header>
+<div class="notice" role="note">Server uji terisolasi • akun dan jadwal fiktif • tidak ada audio, FCM, atau perubahan portal.</div>
+<div class="toolbar">
+<div><strong id="who">Memeriksa sesi uji…</strong><p class="muted" id="context">Menunggu server</p></div>
+<button type="button" class="secondary" id="reload">Muat ulang dari server</button>
+<button type="button" class="secondary" id="logout">Keluar sesi uji</button>
+</div>
+<div class="layout">
+<section class="panel" aria-labelledby="settings-title">
+<h2 id="settings-title">Pengaturan bel rutin</h2>
+<fieldset id="settingFields" disabled>
+<label class="setting" for="enabled"><span>Aktifkan mode bel terarah<small>Nonaktif secara bawaan</small></span><input id="enabled" type="checkbox"></label>
+<h3>Bel umum</h3>
+<label class="setting" for="breakStart"><span>Masuk istirahat / ISOMA</span><input id="breakStart" type="checkbox" checked></label>
+<label class="setting" for="breakEnd"><span>Selesai istirahat / ISOMA</span><input id="breakEnd" type="checkbox" checked></label>
+<h3>Bel sesuai jadwal pribadi</h3>
+<label class="setting" for="transition"><span>Pergantian jam pelajaran<small>Guru mulai, selesai, atau pindah kelas</small></span><input id="transition" type="checkbox" checked></label>
+<label class="setting" for="notifySubjectChangeSameClass"><span>Ganti mapel di kelas yang sama<small>Opsional; biasanya tidak perlu bunyi</small></span><input id="notifySubjectChangeSameClass" type="checkbox"></label>
+</fieldset>
+<div class="actions"><button type="button" class="primary" id="apply" disabled>Simpan pengaturan uji</button><button type="button" class="secondary" id="reset" disabled>Siapkan reset</button></div>
+<p id="status" class="status" aria-live="polite">Memeriksa sesi dan pengaturan server.</p>
+<p class="muted">Hari non-KBM selalu senyap. Bel khusus tidak diubah. Bel rutin tidak memakai narasi.</p>
+</section>
+<section class="panel" aria-labelledby="preview-title">
+<div class="title-row"><h2 id="preview-title">Pratinjau penerima bel</h2><span class="pill warn" id="mode">Nonaktif</span></div>
+<div class="time-select"><label for="time">Waktu peristiwa (WIB)</label><select id="time" disabled></select></div>
+<div class="stats"><div class="stat"><strong id="sent">—</strong><span>Calon penerima bel</span></div><div class="stat quiet"><strong id="quiet">—</strong><span>Tidak menerima bel</span></div></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Akun contoh</th><th scope="col">Hasil</th><th scope="col">Alasan</th></tr></thead><tbody id="roster"></tbody></table></div>
+<p id="previewHint" class="muted">Belum ada hasil server.</p>
+</section>
+</div>
+<p class="foot">Data uji saja. Tidak ada alarm perangkat. Jadwal dan sesi portal aktif belum terhubung.</p>
+</main>
+<script>__SCRIPT__</script>
+</body>
+</html>

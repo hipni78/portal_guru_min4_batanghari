@@ -1,0 +1,55 @@
+name: Test connected bel V3 pilot only
+on:
+  push:
+    branches:
+      - uji-bel-adaptif-gr08-v2-20261230
+    paths:
+      - '.github/workflows/test-bel-v3-connected.yml'
+      - 'tests/pilot/bel-v3-connected/**'
+permissions:
+  contents: read
+jobs:
+  connected-pilot:
+    if: github.ref == 'refs/heads/uji-bel-adaptif-gr08-v2-20261230' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: tests/pilot/bel-v3-connected
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate server and fixture integration
+        run: |
+          set -euo pipefail
+          node build.cjs
+          node test-http.cjs | tee test-http-results.txt
+          node test-integrated.cjs | tee test-integrated-results.txt
+          node test-routing.cjs | tee test-routing-results.txt
+      - name: Install browser test dependency
+        run: |
+          set -euo pipefail
+          npm install --ignore-scripts --no-save --no-audit --no-fund playwright@1.51.1
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "CHROME_EXECUTABLE=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Chromium against local fixture server only
+        run: |
+          set -euo pipefail
+          node test-browser.cjs | tee browser-results.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: connected-bel-v3-pilot-proof
+          path: |
+            tests/pilot/bel-v3-connected/*-results.txt
+            tests/pilot/bel-v3-connected/browser-results.txt
+            tests/pilot/bel-v3-connected/browser-proof/*.png
+          retention-days: 7
+          if-no-files-found: warn
