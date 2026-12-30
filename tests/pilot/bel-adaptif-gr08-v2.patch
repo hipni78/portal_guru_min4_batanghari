@@ -1,0 +1,675 @@
+--- a/android-webview-app/app/src/main/assets/index.html
++++ b/android-webview-app/app/src/main/assets/index.html
+@@ -1623,7 +1623,9 @@
+         }
+ 
+         if (!timeline.isKbm || !isKaldikKbmActiveForDate(todayIso)) return;
+-        var evList = timeline.events || [];
++        if(adaptiveBellOpted_()&&!window.__portalAuthAccount)return;
++        var adaptiveProfile = adaptiveBellProfile_(Date.now());
++        var evList = adaptiveBellEvents_(timeline, todayIso, adaptiveProfile);
+         if (!evList.length) return;
+ 
+         if (state.pengingatWaktu.enabled === false) return;
+@@ -1640,7 +1642,8 @@
+               state.pengingatWaktu.lastTriggeredKey = trigKey;
+               saveState();
+               showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
+-              playReminderChimeAndVoice(ev.narration || (ev.title + " pukul " + ev.timeStr + " WIB."), ev.id);
++              var decision=adaptiveBellDecision_(adaptiveProfile,Date.now(),false,false);
++              if(decision)adaptiveBellWebPlay_(decision);else playReminderChimeAndVoice(ev.narration || (ev.title + " pukul " + ev.timeStr + " WIB."), ev.id);
+             }
+           }
+         }
+@@ -1650,10 +1653,98 @@
+       // Sinkronkan jadwal bel yang sudah ada ke AlarmManager Android.
+       // Waktu diambil langsung dari getDailyBellTimeline() dan kalender pendidikan.
+       // Native menyimpan 180 hari dan mengisi ulang jendela alarm saat satu bel berbunyi.
++// Candidate opt-in pilot for authenticated Wakakur only. No cloud writes.
++function adaptiveBellOpted_(){try{return localStorage.getItem("MIN4_BELL_ADAPTIVE_GR08")==="1";}catch(e){return false;}}
++function adaptiveBellPilot_() {
++  var a=window.__portalAuthAccount;
++  if(!a || a.ptkId!=="GR-08" || a.role!=="wakakur" || a.mustChangePassword || !state || state.activePtkId!==a.ptkId)return false;
++  return adaptiveBellOpted_();
++}
++function adaptiveBellAvailable_(){
++  var a=window.__portalAuthAccount;
++  return !!a && a.ptkId==="GR-08" && a.role==="wakakur" && !a.mustChangePassword && !!state && state.activePtkId===a.ptkId;
++}
++function adaptiveBellProfile_(at) {
++  // Build from immutable slot mapping, not a block's spanning time (breaks remain breaks).
++  var p={enabled:adaptiveBellPilot_(),known:false,from:at,until:at,windows:[],sound:false,voice:false};
++  if(!p.enabled)return p;
++  var pref=state.pengingatWaktu||{};
++  p.sound=pref.soundEnabled!==false;p.voice=pref.voiceEnabled!==false;
++  var list=state.jadwalList;
++  if(!Array.isArray(list)||!list.length)return p;
++  var wib=new Date(at+7*3600000), y=wib.getUTCFullYear(),m=wib.getUTCMonth(),d=wib.getUTCDate();
++  var start=Date.UTC(y,m,d)-7*3600000;
++  p.from=start;p.until=start+2*86400000;
++  var days=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
++  for(var n=0;n<2;n++){
++    var dayDate=new Date(Date.UTC(y,m,d+n)), iso=dayDate.toISOString().slice(0,10),day=days[dayDate.getUTCDay()];
++    if(!isKaldikKbmActiveForDate(iso)||HARI_LIST.indexOf(day)<0)continue;
++    var own=list.filter(function(r){return r&&r.pengampuId==="GR-08"&&r.hari===day;});
++    for(var j=0;j<own.length;j++){
++      var first=Number(own[j].jamKeMulai),count=Number(own[j].jtm);
++      if(!Number.isInteger(first)||!Number.isInteger(count)||first<1||count<1||first+count-1>getMaxJamForDay(day))return p;
++      for(var k=first;k<first+count;k++){
++        var t=computeJamStrByDay(day,k,1).split(" - ");
++        if(t.length!==2||!/^\d{2}:\d{2}$/.test(t[0])||!/^\d{2}:\d{2}$/.test(t[1]))return p;
++        var s=Date.parse(iso+"T"+t[0]+":00+07:00"),e=Date.parse(iso+"T"+t[1]+":00+07:00");
++        if(!Number.isFinite(s)||!Number.isFinite(e)||e<=s)return p;
++        p.windows.push([s,e]);
++      }
++    }
++  }
++  p.windows.sort(function(a,b){return a[0]-b[0];});
++  var merged=[];
++  p.windows.forEach(function(v){var last=merged[merged.length-1];if(last&&v[0]<=last[1])last[1]=Math.max(last[1],v[1]);else merged.push(v.slice());});
++  p.windows=merged;p.known=true;return p;
++}
++function adaptiveBellDecision_(p,at,special,important){
++  if(!p||!p.enabled)return null; // preserve legacy
++  var decision={sound:false,voice:false,vibrate:false,adaptive:true,priority:0};
++  if(!p.known||at<p.from||at>=p.until)return decision;
++  if(special&&!important)return decision;
++  var teaching=p.windows.some(function(w){return at>=w[0]&&at<w[1];});
++  if(teaching){decision.vibrate=true;return decision;}
++  decision.sound=p.sound===true;
++  decision.voice=special&&important&&p.voice===true;
++  decision.priority=special&&important?2:1;
++  decision.vibrate=!decision.sound&&!decision.voice;
++  return decision;
++}
++function adaptiveBellEvents_(timeline,iso,p){
++  var events=timeline.events||[];
++  if(!p||!p.enabled||!p.known)return events;
++  var extra=[],times=Object.create(null);
++  events.forEach(function(e){times[e.timeStr]=true;});
++  p.windows.forEach(function(w){
++    var reminder=w[0]-300000,local=new Date(reminder+7*3600000);
++    if(local.toISOString().slice(0,10)!==iso)return;
++    var tm=local.toISOString().slice(11,16);
++    if(times[tm])return;
++    times[tm]=true;
++    extra.push({id:"ADAPTIF_SEBELUM_KBM_"+tm.replace(":",""),timeStr:tm,title:"Persiapan Mengajar",desc:"Lima menit lagi jadwal mengajar Anda dimulai."});
++  });
++  return events.concat(extra).sort(function(a,b){return a.timeStr.localeCompare(b.timeStr);});
++}
++var adaptiveBellNativeStatus_="Belum diperiksa";
++function adaptiveBellNativeSync_(profile){
++  if(!window.Min4SpecialBellNative || typeof specialBellNative_!=="function" || !adaptiveBellAvailable_())return;
++  // Keep only the pilot's local schedule snapshot, never passwords/tokens.
++  var payload={ptk:"GR-08",profile:profile};
++  specialBellNative_("adaptive",payload,function(r){adaptiveBellNativeStatus_=r&&r.ok?"Preferensi khusus tersimpan di APK":"Preferensi khusus belum dikonfirmasi APK";});
++}
++function adaptiveBellWebPlay_(decision){
++  // No TTS or second Web Audio path for adaptive routine.
++  if(decision.sound){try{var a=new Audio(getChimeWavDataUri(true));a.volume=0.35;var promise=a.play();if(promise&&promise.catch)promise.catch(function(){});}catch(e){}}
++  else if(decision.vibrate){try{if(typeof navigator.vibrate==="function")navigator.vibrate(180);}catch(e){}}
++}
++
+       var __min4NativeBellLastSync = "";
+       function syncNativeBellSchedule() {
+         try {
+           if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return;
++          if(adaptiveBellOpted_()&&!window.__portalAuthAccount){if(window.AndroidBell.cancelSchedule)window.AndroidBell.cancelSchedule();__min4NativeBellLastSync="";return;}
++          var adaptiveProfile=adaptiveBellProfile_(Date.now());
++          adaptiveBellNativeSync_(adaptiveProfile);
+           if (!state || !state.pengingatWaktu || state.pengingatWaktu.enabled === false) {
+             if (window.AndroidBell.cancelSchedule) window.AndroidBell.cancelSchedule();
+             __min4NativeBellLastSync = "";
+@@ -1669,15 +1760,17 @@
+             if (!timeline || !timeline.isKbm || !Array.isArray(timeline.events)) continue;
+             var iso = d.toISOString().slice(0,10);
+             if (!isKaldikKbmActiveForDate(iso)) continue;
+-            timeline.events.forEach(function(ev) {
++            adaptiveBellEvents_(timeline,iso,adaptiveProfile).forEach(function(ev) {
+               if (!ev || !/^\d{2}:\d{2}$/.test(String(ev.timeStr || ""))) return;
+               var at = Date.parse(iso + "T" + ev.timeStr + ":00+07:00");
+               if (at <= Date.now()) return;
++              var decision=adaptiveBellDecision_(adaptiveProfile,at,false,false);
+               items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
+                 title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
+                 message:ev.narration ? ev.desc : (ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)",
+-                soundEnabled:state.pengingatWaktu.soundEnabled !== false,
+-                voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
++                soundEnabled:decision?decision.sound:state.pengingatWaktu.soundEnabled !== false,
++                voiceEnabled:decision?decision.voice:state.pengingatWaktu.voiceEnabled !== false,
++                ...(decision?{adaptive:true,adaptiveVibrate:decision.vibrate,adaptiveUntil:adaptiveProfile.until}: {})});
+             });
+           }
+           var signature = JSON.stringify(items);
+@@ -1710,6 +1803,7 @@
+         specialBellRegister_();
+       }
+       function specialBellLogout_(){
++        if(adaptiveBellPilot_()&&window.AndroidBell&&window.AndroidBell.cancelSchedule){window.AndroidBell.cancelSchedule();__min4NativeBellLastSync="";}
+         specialBellContext_=null;
+         if(window.Min4SpecialBellNative)specialBellNative_("clear",{},function(){});
+       }
+@@ -1721,7 +1815,7 @@
+           if(!r.ok||specialBellContext_!==ctx){specialBellInFlight_=false;return;}
+           window.portalAuthAdminCall("auth_special_bell_register",{deviceId:r.deviceId,proof:r.proof,fcmToken:r.fcmToken},function(res){
+             specialBellInFlight_=false;
+-            if(res&&res.ok&&specialBellContext_===ctx&&res.ptkId===ctx.ptk)specialBellNative_("bind",{ptk:res.ptkId,gasUrl:ctx.gasUrl,expiresAt:res.expiresAt},function(){});
++            if(res&&res.ok&&specialBellContext_===ctx&&res.ptkId===ctx.ptk)specialBellNative_("bind",{ptk:res.ptkId,gasUrl:ctx.gasUrl,expiresAt:res.expiresAt},function(r){if(r&&r.ok&&specialBellContext_===ctx)adaptiveBellNativeSync_(adaptiveBellProfile_(Date.now()));});
+           });
+         });
+       }
+@@ -1955,6 +2049,7 @@
+ 
+         var tlJumat = getDailyBellTimeline("Jumat");
+         var html = '' +
++          (adaptiveBellAvailable_()?'<div class="p-3 rounded-xl border border-emerald-300"><button type="button" data-action="toggle-adaptive-bell" class="px-3 py-2 bg-emerald-900 text-white rounded-lg">Bel adaptif uji: '+(adaptiveBellPilot_()?'ON':'OFF')+'</button><p class="text-xs mt-1">Uji GR-08 saja. Saat mengajar getar, nada rutin pendek tanpa narasi; bel penting di luar kelas mengikuti izin suara. Status bel khusus: '+esc(adaptiveBellNativeStatus_)+'.</p></div>':'') +
+           '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
+             '<div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">' +
+               '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Masuk / Mulai KBM</p>' +
+@@ -21190,6 +21285,10 @@
+             if (window.AndroidBell && typeof window.AndroidBell.openSimulationAlarmPermission === "function") window.AndroidBell.openSimulationAlarmPermission();
+           } else if (act === "tes-bunyi-isoma-selesai") {
+             checkDailyBellReminders("SELESAI_ISOMA");
++          } else if (act === "toggle-adaptive-bell") {
++            if(!adaptiveBellAvailable_())return;
++            try{localStorage.setItem("MIN4_BELL_ADAPTIVE_GR08",adaptiveBellPilot_()?"0":"1");}catch(e){showToast("Pengaturan bel tidak dapat disimpan.","warn");return;}
++            syncNativeBellSchedule();openPengingatWaktuSubModal();
+           } else if (act === "toggle-pengingat-aktif") {
+             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
+             state.pengingatWaktu.enabled = !(state.pengingatWaktu.enabled !== false);
+--- /dev/null
++++ b/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/AdaptiveBellPolicy.java
+@@ -0,0 +1,92 @@
++package id.kemenag.min4batanghari.portal;
++
++import android.app.NotificationManager;
++import android.content.Context;
++import android.content.Intent;
++import android.content.SharedPreferences;
++import android.media.AudioManager;
++import android.os.Build;
++import org.json.JSONArray;
++import org.json.JSONObject;
++
++/** Opt-in GR-08 candidate only. The old path remains untouched for non-pilot events. */
++final class AdaptiveBellPolicy {
++    static final class Decision {
++        boolean sound,voice,vibrate;
++        int priority;
++        Decision(boolean s,boolean v,boolean b,int p){sound=s;voice=v;vibrate=b;priority=p;}
++    }
++    private static Decision quiet(){return new Decision(false,false,false,0);}
++    private static boolean validProfile(SharedPreferences prefs,JSONObject p,long now){
++        return "GR-08".equals(prefs.getString("ptk",""))
++            && prefs.getLong("expiresAt",0)>now
++            && p.optBoolean("enabled",false) && p.optBoolean("known",false)
++            && now>=p.optLong("from",Long.MAX_VALUE) && now<p.optLong("until",0);
++    }
++    // Null indicates malformed/incomplete windows. Validate all rows before allowing audio.
++    private static Boolean teachingNow(JSONObject p,long now){
++        JSONArray windows=p.optJSONArray("windows");
++        if(windows==null||windows.length()>200)return null;
++        boolean teaching=false;
++        for(int j=0;j<windows.length();j++){
++            JSONArray w=windows.optJSONArray(j);
++            if(w==null||w.length()!=2)return null;
++            long start=w.optLong(0,0),end=w.optLong(1,0);
++            if(start<=0||end<=start)return null;
++            if(now>=start&&now<end)teaching=true;
++        }
++        return teaching;
++    }
++    static Decision resolve(Context c,Intent i,String id,boolean sound,boolean voice){
++        if(i==null)return null;
++        long now=System.currentTimeMillis();
++        Decision d;
++        if(id.startsWith("school-")&&i.getBooleanExtra("adaptive",false)){
++            long due=i.getLongExtra("adaptiveDue",0L),until=i.getLongExtra("adaptiveUntil",0L);
++            if(due<=0||now<due-5000||now-due>90000||now>=until)return quiet();
++            // An already queued alarm must never revive pilot audio after logout,
++            // account switch, opt-out or expiry. Recheck the latest local profile
++            // at delivery, not only at the time it was scheduled.
++            try{
++                SharedPreferences prefs=SpecialBellBridge.prefs(c);
++                JSONObject p=new JSONObject(prefs.getString("adaptiveProfile","{}"));
++                if(!validProfile(prefs,p,now))return quiet();
++                Boolean teaching=teachingNow(p,now);
++                if(teaching==null)return quiet();
++                if(teaching)return respectDevice(c,new Decision(false,false,true,0));
++                d=new Decision(sound&&p.optBoolean("sound",false),false,i.getBooleanExtra("adaptiveVibrate",false),1);
++            }catch(Exception e){return quiet();}
++        }else if(id.matches("SPECIAL_(PULANG|RAPAT|PENTING|KHUSUS|UMUM)_[a-f0-9]{32}")){
++            SharedPreferences prefs=SpecialBellBridge.prefs(c);
++            if(!"GR-08".equals(prefs.getString("ptk","")))return null;
++            try{
++                JSONObject p=new JSONObject(prefs.getString("adaptiveProfile","{}"));
++                if(!p.optBoolean("enabled",false))return null;
++                if(!validProfile(prefs,p,now))return quiet();
++                boolean important=id.startsWith("SPECIAL_PENTING_")||id.startsWith("SPECIAL_PULANG_");
++                if(!important)return quiet();
++                Boolean teaching=teachingNow(p,now);
++                if(teaching==null)return quiet();
++                if(teaching)return respectDevice(c,new Decision(false,false,true,0));
++                boolean s=p.optBoolean("sound",false),v=p.optBoolean("voice",false);
++                d=new Decision(s,v,!s&&!v,2);
++            }catch(Exception e){return quiet();}
++        }else return null;
++        return respectDevice(c,d);
++    }
++    private static Decision respectDevice(Context c,Decision d){
++        try{
++            AudioManager am=(AudioManager)c.getSystemService(Context.AUDIO_SERVICE);
++            if(am==null)return quiet();
++            if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.M){
++                NotificationManager nm=(NotificationManager)c.getSystemService(Context.NOTIFICATION_SERVICE);
++                if(nm==null||nm.getCurrentInterruptionFilter()!=NotificationManager.INTERRUPTION_FILTER_ALL)return quiet();
++            }
++            int mode=am.getRingerMode();
++            if(mode==AudioManager.RINGER_MODE_SILENT)return quiet();
++            if(mode==AudioManager.RINGER_MODE_VIBRATE)return new Decision(false,false,d.vibrate||d.sound||d.voice,0);
++            if(am.getStreamVolume(AudioManager.STREAM_ALARM)==0)return new Decision(false,false,d.vibrate,0);
++            return d;
++        }catch(RuntimeException e){return quiet();}
++    }
++}
+--- a/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/BellAlarmReceiver.java
++++ b/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/BellAlarmReceiver.java
+@@ -37,16 +37,22 @@
+         final String message = valueOr(intent == null ? null : intent.getStringExtra("message"),
+             "Waktunya kegiatan sekolah.");
+         final String id = valueOr(intent == null ? null : intent.getStringExtra("id"), "bell");
+-        final boolean soundEnabled = intent == null || intent.getBooleanExtra("soundEnabled", true);
+-        final boolean voiceEnabled = intent == null || intent.getBooleanExtra("voiceEnabled", true);
+-
+-        showNotification(context, title, message, id);
++        boolean soundEnabled = intent == null || intent.getBooleanExtra("soundEnabled", true);
++        boolean voiceEnabled = intent == null || intent.getBooleanExtra("voiceEnabled", true);
++        AdaptiveBellPolicy.Decision decision = simulation ? null : AdaptiveBellPolicy.resolve(context,intent,id,soundEnabled,voiceEnabled);
++        if(decision!=null){soundEnabled=decision.sound;voiceEnabled=decision.voice;}
++        showNotification(context, title, message, id, decision);
++        if(decision!=null&&!soundEnabled&&!voiceEnabled){
++            if (id.startsWith("school-")) NativeBellScheduler.restore(context);
++            return;
++        }
+         Intent audio = new Intent(context, BellAudioService.class);
+         audio.putExtra("title", title);
+         audio.putExtra("message", message);
+         audio.putExtra("id", id);
+         audio.putExtra("soundEnabled", soundEnabled);
+         audio.putExtra("voiceEnabled", voiceEnabled);
++        if(decision!=null){audio.putExtra("adaptive",true);audio.putExtra("adaptivePriority",decision.priority);}
+         final String runToken = simulation ? intent.getStringExtra("simulationToken") : null;
+         if (runToken != null) audio.putExtra("simulationToken", runToken);
+         // AlarmManager's wake lock ends when onReceive returns; bridge that gap
+@@ -68,27 +74,28 @@
+         return value == null || value.trim().isEmpty() ? fallback : value.trim();
+     }
+ 
+-    private void showNotification(Context context, String title, String message, String id) {
++    private void showNotification(Context context, String title, String message, String id, AdaptiveBellPolicy.Decision decision) {
+         NotificationManager nm = (NotificationManager)
+             context.getSystemService(Context.NOTIFICATION_SERVICE);
+         if (nm == null) return;
+ 
++        String channelId=decision==null?CHANNEL_ID:(decision.vibrate?"min4_adaptive_vibrate_v1":"min4_adaptive_silent_v1");
+         Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+-            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+-                "Bel dan Narasi MIN4", NotificationManager.IMPORTANCE_HIGH);
++            NotificationChannel channel = new NotificationChannel(channelId,
++                decision==null?"Bel dan Narasi MIN4":(decision.vibrate?"Bel adaptif getar":"Bel adaptif senyap"), decision==null||decision.vibrate?NotificationManager.IMPORTANCE_HIGH:NotificationManager.IMPORTANCE_LOW);
+             channel.setDescription("Suara dan narasi jadwal kegiatan MIN 4 Batang Hari");
+             // Kanal notifikasi dibuat senyap karena nada bel diputar satu kali
+             // oleh BellAudioService melalui STREAM_ALARM. Ini mencegah bunyi ganda.
+             channel.setSound(null, null);
+-            channel.enableVibration(true);
++            channel.enableVibration(decision==null||decision.vibrate);
+             nm.createNotificationChannel(channel);
+         }
+ 
+         Intent open = new Intent(context, MainActivity.class);
+         PendingIntent content = PendingIntent.getActivity(context, 0, open,
+             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
++        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
+             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+             .setContentTitle(title)
+             .setContentText(message)
+--- a/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/BellAudioService.java
++++ b/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/BellAudioService.java
+@@ -38,6 +38,8 @@
+     private PowerManager.WakeLock playbackWakeLock;
+     private String simulationToken;
+     private boolean toneAccepted;
++    private boolean adaptivePlayback;
++    private int adaptivePriority;
+ 
+     // The alarm broadcast's system lock is released on return from onReceive.
+     // A short launch lock covers service startup; it never turns on the screen.
+@@ -99,6 +101,13 @@
+             stopSelf(startId);
+             return START_NOT_STICKY;
+         }
++        boolean nextAdaptive=intent.getBooleanExtra("adaptive",false);
++        int nextPriority=intent.getIntExtra("adaptivePriority",0);
++        if(nextAdaptive&&adaptivePlayback&&!finished&&nextPriority<=adaptivePriority){
++            releaseLaunchWakeLock();
++            return START_NOT_STICKY; // current playback keeps ownership of this latest startId
++        }
++        adaptivePlayback=nextAdaptive;adaptivePriority=nextPriority;
+         // A newer bell supersedes a previous playback; stale callbacks must not stop the new bell.
+         if (!finished && simulationToken != null) report("FAILED", "Audio test sebelumnya digantikan oleh bel baru", null);
+         playbackGeneration++;
+@@ -186,7 +195,7 @@
+             done.run();
+             return;
+         }
+-        int[][] pattern = BellAlarmReceiver.nativeTonePattern(id);
++        int[][] pattern = adaptivePlayback&&adaptivePriority==1?new int[][]{{ToneGenerator.TONE_PROP_BEEP2,240}}:BellAlarmReceiver.nativeTonePattern(id);
+         playToneStep(pattern, 0, done);
+     }
+ 
+--- a/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/NativeBellScheduler.java
++++ b/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/NativeBellScheduler.java
+@@ -44,6 +44,12 @@
+                 intent.putExtra("message", item.optString("message", "Waktunya kegiatan sekolah."));
+                 intent.putExtra("soundEnabled", item.optBoolean("soundEnabled", true));
+                 intent.putExtra("voiceEnabled", item.optBoolean("voiceEnabled", true));
++                if(item.optBoolean("adaptive",false)){
++                    intent.putExtra("adaptive",true);
++                    intent.putExtra("adaptiveVibrate",item.optBoolean("adaptiveVibrate",false));
++                    intent.putExtra("adaptiveUntil",item.optLong("adaptiveUntil",0L));
++                    intent.putExtra("adaptiveDue",at);
++                }
+                 int requestCode = id.hashCode();
+                 PendingIntent pi = PendingIntent.getBroadcast(app, requestCode, intent,
+                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+--- a/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/SpecialBellBridge.java
++++ b/android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal/SpecialBellBridge.java
+@@ -42,12 +42,13 @@
+                 String op=req.getString("op");
+                 SharedPreferences p=prefs(app);
+                 if ("clear".equals(op)) {
+-                    p.edit().remove("ptk").remove("expiresAt").remove("gasUrl").apply();
++                    p.edit().remove("ptk").remove("expiresAt").remove("gasUrl").remove("adaptiveProfile").apply();
+                     res.put("ok",true);
+                 } else if ("bind".equals(op)) {
+                     String ptk=req.optString("ptk"), gas=req.optString("gasUrl");
+                     long expiry=req.optLong("expiresAt");
+                     if (!ptk.matches("(?:GR|TK|KM)-[A-Za-z0-9_-]{1,20}") || !gas.matches("https://script\\.google\\.com/macros/s/[A-Za-z0-9_-]+/exec") || expiry<=System.currentTimeMillis() || expiry>System.currentTimeMillis()+8L*86400000) throw new IllegalArgumentException();
++                    if(!ptk.equals(p.getString("ptk","")))p.edit().remove("adaptiveProfile").apply();
+                     p.edit().putString("ptk",ptk).putLong("expiresAt",expiry).putString("gasUrl",gas).apply();
+                     res.put("ok",true);
+                     if (c instanceof MainActivity) ((MainActivity)c).onSpecialBellBound();
+@@ -63,6 +64,12 @@
+                         }catch(Exception ignored){}
+                     });
+                     return;
++                } else if ("adaptive".equals(op)) {
++                    if(!"GR-08".equals(req.optString("ptk"))||!"GR-08".equals(p.getString("ptk",""))||p.getLong("expiresAt",0)<=System.currentTimeMillis())throw new IllegalArgumentException();
++                    JSONObject profile=req.optJSONObject("profile");
++                    if(profile==null||profile.toString().length()>10000)throw new IllegalArgumentException();
++                    p.edit().putString("adaptiveProfile",profile.toString()).apply();
++                    res.put("ok",true);
+                 } else if ("preview".equals(op)) {
+                     String tone=req.optString("tone"),title=req.optString("title"),message=req.optString("message");
+                     if(!tone.matches("PULANG|RAPAT|PENTING|KHUSUS|UMUM")||title.isEmpty()||title.length()>80||message.isEmpty()||message.length()>3000)throw new IllegalArgumentException();
+--- a/index.html
++++ b/index.html
+@@ -1623,7 +1623,9 @@
+         }
+ 
+         if (!timeline.isKbm || !isKaldikKbmActiveForDate(todayIso)) return;
+-        var evList = timeline.events || [];
++        if(adaptiveBellOpted_()&&!window.__portalAuthAccount)return;
++        var adaptiveProfile = adaptiveBellProfile_(Date.now());
++        var evList = adaptiveBellEvents_(timeline, todayIso, adaptiveProfile);
+         if (!evList.length) return;
+ 
+         if (state.pengingatWaktu.enabled === false) return;
+@@ -1640,7 +1642,8 @@
+               state.pengingatWaktu.lastTriggeredKey = trigKey;
+               saveState();
+               showToast("🔔 " + ev.title + " (" + ev.timeStr + " WIB) — " + ev.desc, "warn");
+-              playReminderChimeAndVoice(ev.narration || (ev.title + " pukul " + ev.timeStr + " WIB."), ev.id);
++              var decision=adaptiveBellDecision_(adaptiveProfile,Date.now(),false,false);
++              if(decision)adaptiveBellWebPlay_(decision);else playReminderChimeAndVoice(ev.narration || (ev.title + " pukul " + ev.timeStr + " WIB."), ev.id);
+             }
+           }
+         }
+@@ -1650,10 +1653,98 @@
+       // Sinkronkan jadwal bel yang sudah ada ke AlarmManager Android.
+       // Waktu diambil langsung dari getDailyBellTimeline() dan kalender pendidikan.
+       // Native menyimpan 180 hari dan mengisi ulang jendela alarm saat satu bel berbunyi.
++// Candidate opt-in pilot for authenticated Wakakur only. No cloud writes.
++function adaptiveBellOpted_(){try{return localStorage.getItem("MIN4_BELL_ADAPTIVE_GR08")==="1";}catch(e){return false;}}
++function adaptiveBellPilot_() {
++  var a=window.__portalAuthAccount;
++  if(!a || a.ptkId!=="GR-08" || a.role!=="wakakur" || a.mustChangePassword || !state || state.activePtkId!==a.ptkId)return false;
++  return adaptiveBellOpted_();
++}
++function adaptiveBellAvailable_(){
++  var a=window.__portalAuthAccount;
++  return !!a && a.ptkId==="GR-08" && a.role==="wakakur" && !a.mustChangePassword && !!state && state.activePtkId===a.ptkId;
++}
++function adaptiveBellProfile_(at) {
++  // Build from immutable slot mapping, not a block's spanning time (breaks remain breaks).
++  var p={enabled:adaptiveBellPilot_(),known:false,from:at,until:at,windows:[],sound:false,voice:false};
++  if(!p.enabled)return p;
++  var pref=state.pengingatWaktu||{};
++  p.sound=pref.soundEnabled!==false;p.voice=pref.voiceEnabled!==false;
++  var list=state.jadwalList;
++  if(!Array.isArray(list)||!list.length)return p;
++  var wib=new Date(at+7*3600000), y=wib.getUTCFullYear(),m=wib.getUTCMonth(),d=wib.getUTCDate();
++  var start=Date.UTC(y,m,d)-7*3600000;
++  p.from=start;p.until=start+2*86400000;
++  var days=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
++  for(var n=0;n<2;n++){
++    var dayDate=new Date(Date.UTC(y,m,d+n)), iso=dayDate.toISOString().slice(0,10),day=days[dayDate.getUTCDay()];
++    if(!isKaldikKbmActiveForDate(iso)||HARI_LIST.indexOf(day)<0)continue;
++    var own=list.filter(function(r){return r&&r.pengampuId==="GR-08"&&r.hari===day;});
++    for(var j=0;j<own.length;j++){
++      var first=Number(own[j].jamKeMulai),count=Number(own[j].jtm);
++      if(!Number.isInteger(first)||!Number.isInteger(count)||first<1||count<1||first+count-1>getMaxJamForDay(day))return p;
++      for(var k=first;k<first+count;k++){
++        var t=computeJamStrByDay(day,k,1).split(" - ");
++        if(t.length!==2||!/^\d{2}:\d{2}$/.test(t[0])||!/^\d{2}:\d{2}$/.test(t[1]))return p;
++        var s=Date.parse(iso+"T"+t[0]+":00+07:00"),e=Date.parse(iso+"T"+t[1]+":00+07:00");
++        if(!Number.isFinite(s)||!Number.isFinite(e)||e<=s)return p;
++        p.windows.push([s,e]);
++      }
++    }
++  }
++  p.windows.sort(function(a,b){return a[0]-b[0];});
++  var merged=[];
++  p.windows.forEach(function(v){var last=merged[merged.length-1];if(last&&v[0]<=last[1])last[1]=Math.max(last[1],v[1]);else merged.push(v.slice());});
++  p.windows=merged;p.known=true;return p;
++}
++function adaptiveBellDecision_(p,at,special,important){
++  if(!p||!p.enabled)return null; // preserve legacy
++  var decision={sound:false,voice:false,vibrate:false,adaptive:true,priority:0};
++  if(!p.known||at<p.from||at>=p.until)return decision;
++  if(special&&!important)return decision;
++  var teaching=p.windows.some(function(w){return at>=w[0]&&at<w[1];});
++  if(teaching){decision.vibrate=true;return decision;}
++  decision.sound=p.sound===true;
++  decision.voice=special&&important&&p.voice===true;
++  decision.priority=special&&important?2:1;
++  decision.vibrate=!decision.sound&&!decision.voice;
++  return decision;
++}
++function adaptiveBellEvents_(timeline,iso,p){
++  var events=timeline.events||[];
++  if(!p||!p.enabled||!p.known)return events;
++  var extra=[],times=Object.create(null);
++  events.forEach(function(e){times[e.timeStr]=true;});
++  p.windows.forEach(function(w){
++    var reminder=w[0]-300000,local=new Date(reminder+7*3600000);
++    if(local.toISOString().slice(0,10)!==iso)return;
++    var tm=local.toISOString().slice(11,16);
++    if(times[tm])return;
++    times[tm]=true;
++    extra.push({id:"ADAPTIF_SEBELUM_KBM_"+tm.replace(":",""),timeStr:tm,title:"Persiapan Mengajar",desc:"Lima menit lagi jadwal mengajar Anda dimulai."});
++  });
++  return events.concat(extra).sort(function(a,b){return a.timeStr.localeCompare(b.timeStr);});
++}
++var adaptiveBellNativeStatus_="Belum diperiksa";
++function adaptiveBellNativeSync_(profile){
++  if(!window.Min4SpecialBellNative || typeof specialBellNative_!=="function" || !adaptiveBellAvailable_())return;
++  // Keep only the pilot's local schedule snapshot, never passwords/tokens.
++  var payload={ptk:"GR-08",profile:profile};
++  specialBellNative_("adaptive",payload,function(r){adaptiveBellNativeStatus_=r&&r.ok?"Preferensi khusus tersimpan di APK":"Preferensi khusus belum dikonfirmasi APK";});
++}
++function adaptiveBellWebPlay_(decision){
++  // No TTS or second Web Audio path for adaptive routine.
++  if(decision.sound){try{var a=new Audio(getChimeWavDataUri(true));a.volume=0.35;var promise=a.play();if(promise&&promise.catch)promise.catch(function(){});}catch(e){}}
++  else if(decision.vibrate){try{if(typeof navigator.vibrate==="function")navigator.vibrate(180);}catch(e){}}
++}
++
+       var __min4NativeBellLastSync = "";
+       function syncNativeBellSchedule() {
+         try {
+           if (!window.AndroidBell || typeof window.AndroidBell.replaceSchedule !== "function") return;
++          if(adaptiveBellOpted_()&&!window.__portalAuthAccount){if(window.AndroidBell.cancelSchedule)window.AndroidBell.cancelSchedule();__min4NativeBellLastSync="";return;}
++          var adaptiveProfile=adaptiveBellProfile_(Date.now());
++          adaptiveBellNativeSync_(adaptiveProfile);
+           if (!state || !state.pengingatWaktu || state.pengingatWaktu.enabled === false) {
+             if (window.AndroidBell.cancelSchedule) window.AndroidBell.cancelSchedule();
+             __min4NativeBellLastSync = "";
+@@ -1669,15 +1760,17 @@
+             if (!timeline || !timeline.isKbm || !Array.isArray(timeline.events)) continue;
+             var iso = d.toISOString().slice(0,10);
+             if (!isKaldikKbmActiveForDate(iso)) continue;
+-            timeline.events.forEach(function(ev) {
++            adaptiveBellEvents_(timeline,iso,adaptiveProfile).forEach(function(ev) {
+               if (!ev || !/^\d{2}:\d{2}$/.test(String(ev.timeStr || ""))) return;
+               var at = Date.parse(iso + "T" + ev.timeStr + ":00+07:00");
+               if (at <= Date.now()) return;
++              var decision=adaptiveBellDecision_(adaptiveProfile,at,false,false);
+               items.push({id:"school-"+iso+"-"+String(ev.id || ev.title || "event"),at:at,
+                 title:ev.title || "Pengingat kegiatan MIN 4 Batang Hari",
+                 message:ev.narration ? ev.desc : (ev.desc || ev.title || "Waktunya kegiatan sekolah")+" ("+ev.timeStr+" WIB)",
+-                soundEnabled:state.pengingatWaktu.soundEnabled !== false,
+-                voiceEnabled:state.pengingatWaktu.voiceEnabled !== false});
++                soundEnabled:decision?decision.sound:state.pengingatWaktu.soundEnabled !== false,
++                voiceEnabled:decision?decision.voice:state.pengingatWaktu.voiceEnabled !== false,
++                ...(decision?{adaptive:true,adaptiveVibrate:decision.vibrate,adaptiveUntil:adaptiveProfile.until}: {})});
+             });
+           }
+           var signature = JSON.stringify(items);
+@@ -1710,6 +1803,7 @@
+         specialBellRegister_();
+       }
+       function specialBellLogout_(){
++        if(adaptiveBellPilot_()&&window.AndroidBell&&window.AndroidBell.cancelSchedule){window.AndroidBell.cancelSchedule();__min4NativeBellLastSync="";}
+         specialBellContext_=null;
+         if(window.Min4SpecialBellNative)specialBellNative_("clear",{},function(){});
+       }
+@@ -1721,7 +1815,7 @@
+           if(!r.ok||specialBellContext_!==ctx){specialBellInFlight_=false;return;}
+           window.portalAuthAdminCall("auth_special_bell_register",{deviceId:r.deviceId,proof:r.proof,fcmToken:r.fcmToken},function(res){
+             specialBellInFlight_=false;
+-            if(res&&res.ok&&specialBellContext_===ctx&&res.ptkId===ctx.ptk)specialBellNative_("bind",{ptk:res.ptkId,gasUrl:ctx.gasUrl,expiresAt:res.expiresAt},function(){});
++            if(res&&res.ok&&specialBellContext_===ctx&&res.ptkId===ctx.ptk)specialBellNative_("bind",{ptk:res.ptkId,gasUrl:ctx.gasUrl,expiresAt:res.expiresAt},function(r){if(r&&r.ok&&specialBellContext_===ctx)adaptiveBellNativeSync_(adaptiveBellProfile_(Date.now()));});
+           });
+         });
+       }
+@@ -1955,6 +2049,7 @@
+ 
+         var tlJumat = getDailyBellTimeline("Jumat");
+         var html = '' +
++          (adaptiveBellAvailable_()?'<div class="p-3 rounded-xl border border-emerald-300"><button type="button" data-action="toggle-adaptive-bell" class="px-3 py-2 bg-emerald-900 text-white rounded-lg">Bel adaptif uji: '+(adaptiveBellPilot_()?'ON':'OFF')+'</button><p class="text-xs mt-1">Uji GR-08 saja. Saat mengajar getar, nada rutin pendek tanpa narasi; bel penting di luar kelas mengikuti izin suara. Status bel khusus: '+esc(adaptiveBellNativeStatus_)+'.</p></div>':'') +
+           '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">' +
+             '<div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">' +
+               '<p class="text-[10px] font-extrabold uppercase text-emerald-800">Masuk / Mulai KBM</p>' +
+@@ -21309,6 +21404,10 @@
+             if (window.AndroidBell && typeof window.AndroidBell.openSimulationAlarmPermission === "function") window.AndroidBell.openSimulationAlarmPermission();
+           } else if (act === "tes-bunyi-isoma-selesai") {
+             checkDailyBellReminders("SELESAI_ISOMA");
++          } else if (act === "toggle-adaptive-bell") {
++            if(!adaptiveBellAvailable_())return;
++            try{localStorage.setItem("MIN4_BELL_ADAPTIVE_GR08",adaptiveBellPilot_()?"0":"1");}catch(e){showToast("Pengaturan bel tidak dapat disimpan.","warn");return;}
++            syncNativeBellSchedule();openPengingatWaktuSubModal();
+           } else if (act === "toggle-pengingat-aktif") {
+             if (!state.pengingatWaktu) state.pengingatWaktu = { enabled: true, soundEnabled: true, voiceEnabled: true };
+             state.pengingatWaktu.enabled = !(state.pengingatWaktu.enabled !== false);
+--- /dev/null
++++ b/tools/test_adaptive_bell_candidate.cjs
+@@ -0,0 +1,66 @@
++const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),path=require('path');
++const root=path.resolve(__dirname,'..');
++const at=(s)=>Date.parse('2027-01-04T'+s+':00+07:00');
++const fixed=at('07:00');
++let passed=0;
++const check=(name,fn)=>{fn();passed++;console.log('PASS '+name);};
++for(const filename of ['index.html','android-webview-app/app/src/main/assets/index.html']){
++ const html=fs.readFileSync(path.join(root,filename),'utf8');
++ const slice=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i+1);assert(i>=0&&j>i,a);return html.slice(i,j);};
++ const days=['Senin','Selasa','Rabu','Kamis','Jumat'];
++ const state={activePtkId:'GR-08',jadwalList:[
++   {hari:'Senin',jamKeMulai:2,jtm:2,pengampuId:'GR-08'},
++   {hari:'Senin',jamKeMulai:1,jtm:8,pengampuId:'GR-01'},
++   {hari:'Selasa',jamKeMulai:1,jtm:1,pengampuId:'GR-08'}
++ ],pengingatWaktu:{enabled:true,soundEnabled:true,voiceEnabled:true},settings:{}};
++ let opted='0', sent=[], cancelled=0, calls=[], vibrations=[];
++ const win={__portalAuthAccount:{ptkId:'GR-08',role:'wakakur'},AndroidBell:{replaceSchedule:x=>sent.push(JSON.parse(x)),cancelSchedule:()=>cancelled++}};
++ class Clock extends Date{static now(){return fixed;}}
++ const ctx=vm.createContext({state,HARI_LIST:days,Date:Clock,window:win,console,localStorage:{getItem:()=>opted},getTodayISO:()=> '2027-01-04',getDayNameIndo:()=> 'Senin',getNowHHMM:()=> '07:00',isKaldikKbmActiveForDate:iso=>iso!=='2027-01-05',setTimeout:()=>{},setInterval:()=>{},document:{addEventListener:()=>{}},navigator:{vibrate:v=>vibrations.push(v)},Audio:class{play(){calls.push('audio');return Promise.resolve()}},getChimeWavDataUri:()=> 'dummy'});
++ vm.runInContext([slice('      function getDailyBellTimeline(dayName)','            function buildChimeWavDataUri'),slice('      function computeJamStrByDay(','      // Selaraskan jamStr'),slice('      function getMaxJamForDay(','      function scanAllJadwalConflicts('),slice('// Candidate opt-in pilot for authenticated Wakakur only.','      // === Bel khusus:')].join('\n'),ctx);
++ const plain=x=>JSON.parse(JSON.stringify(x));
++ const profile=()=>ctx.adaptiveBellProfile_(fixed);
++ const decide=(time,special=false,important=false)=>plain(ctx.adaptiveBellDecision_(profile(),at(time),special,important));
++ const before=JSON.stringify(state.jadwalList);
++ check(filename+' default OFF',()=>assert.equal(ctx.adaptiveBellPilot_(),false));
++ check(filename+' legacy decision untouched',()=>assert.equal(decide('08:30'),null));
++ opted='1';
++ check(filename+' pilot authenticated',()=>assert.equal(ctx.adaptiveBellPilot_(),true));
++ check(filename+' personal windows exclude break & other GTK',()=>assert.deepEqual(plain(profile().windows),[[at('08:25'),at('09:00')],[at('09:30'),at('10:05')]]));
++ check(filename+' class getar, no audio',()=>assert.deepEqual(decide('08:30'),{sound:false,voice:false,vibrate:true,adaptive:true,priority:0}));
++ check(filename+' break short',()=>assert.deepEqual(decide('09:10'),{sound:true,voice:false,vibrate:false,adaptive:true,priority:1}));
++ check(filename+' exactly end is not teaching',()=>assert.equal(decide('09:00').sound,true));
++ check(filename+' normal special silent',()=>assert.deepEqual(decide('09:10',true,false),{sound:false,voice:false,vibrate:false,adaptive:true,priority:0}));
++ check(filename+' important special in class vibrates',()=>assert.deepEqual(decide('08:30',true,true),{sound:false,voice:false,vibrate:true,adaptive:true,priority:0}));
++ check(filename+' important special outside class respects prefs',()=>assert.deepEqual(decide('09:10',true,true),{sound:true,voice:true,vibrate:false,adaptive:true,priority:2}));
++ state.pengingatWaktu.soundEnabled=false;state.pengingatWaktu.voiceEnabled=false;
++ check(filename+' both preferences OFF do not play special',()=>assert.deepEqual(decide('09:10',true,true),{sound:false,voice:false,vibrate:true,adaptive:true,priority:2}));
++ state.pengingatWaktu.soundEnabled=true;state.pengingatWaktu.voiceEnabled=true;
++ check(filename+' reminders five min before both distinct class periods',()=>{
++   const timeline=ctx.getDailyBellTimeline('Senin');
++   const ev=plain(ctx.adaptiveBellEvents_(timeline,'2027-01-04',profile()));
++   assert(ev.some(x=>x.id.startsWith('ADAPTIF_')&&x.timeStr==='08:20'));
++   assert(ev.some(x=>x.id.startsWith('ADAPTIF_')&&x.timeStr==='09:25'));
++   assert.equal(new Set(ev.map(x=>x.timeStr)).size,ev.length);
++ });
++ check(filename+' Kaldik holiday not armed',()=>{ctx.syncNativeBellSchedule();assert.equal(sent.length,1);assert(!sent[0].some(x=>x.id.includes('2027-01-05')));});
++ check(filename+' one per time, routine voice false',()=>{const items=sent[0];assert.equal(new Set(items.map(e=>e.at)).size,items.length);assert(items.every(e=>e.adaptive&&e.voiceEnabled===false));});
++ check(filename+' future expired snapshot quiet',()=>{const d=ctx.adaptiveBellDecision_(profile(),Date.parse('2027-01-07T08:30:00+07:00'),true,true);assert(!d.sound&&!d.voice&&!d.vibrate);});
++ check(filename+' web audio once / no extra fallback',()=>{ctx.adaptiveBellWebPlay_(decide('09:10'));assert.equal(calls.length,1);ctx.adaptiveBellWebPlay_(decide('08:30'));assert.equal(calls.length,1);assert.deepEqual(vibrations,[180]);});
++ check(filename+' schedule unchanged',()=>assert.equal(JSON.stringify(state.jadwalList),before));
++ check(filename+' missing schedule quiet',()=>{const old=state.jadwalList;state.jadwalList=[];assert.equal(profile().known,false);assert.equal(decide('09:10',true,true).voice,false);state.jadwalList=old;});
++ check(filename+' malformed personal row quiet',()=>{state.jadwalList.push({hari:'Senin',jamKeMulai:99,jtm:1,pengampuId:'GR-08'});assert.equal(profile().known,false);state.jadwalList.pop();});
++ check(filename+' unauthorized GR-28 unchanged',()=>{win.__portalAuthAccount={ptkId:'GR-28',role:'guru'};state.activePtkId='GR-28';assert.equal(ctx.adaptiveBellPilot_(),false);assert.equal(decide('08:30'),null);});
++ check(filename+' logout cancels pilot schedule',()=>{win.__portalAuthAccount=null;ctx.syncNativeBellSchedule();assert(cancelled>0);});
++}
++const javaRoot=path.join(root,'android-webview-app/app/src/main/java/id/kemenag/min4batanghari/portal');
++const read=n=>fs.readFileSync(path.join(javaRoot,n),'utf8');
++check('native integration static: opt-in, silence, expiry, DND',()=>{
++ const p=read('AdaptiveBellPolicy.java');assert(p.includes('"GR-08".equals(prefs.getString("ptk",""))'));assert(p.includes('now-due>90000'));assert(p.includes('INTERRUPTION_FILTER_ALL'));assert(p.includes('RINGER_MODE_SILENT'));assert(p.includes('RINGER_MODE_VIBRATE'));
++ const r=read('BellAlarmReceiver.java');assert(r.includes('decision!=null&&!soundEnabled&&!voiceEnabled'));assert(r.includes('min4_adaptive_silent_v1'));
++ const s=read('NativeBellScheduler.java');assert(s.includes('intent.putExtra("adaptiveDue",at)'));
++ const a=read('BellAudioService.java');assert(a.includes('nextPriority<=adaptivePriority'));assert(a.includes('ToneGenerator.TONE_PROP_BEEP2,240'));
++ const b=read('SpecialBellBridge.java');assert(b.includes('remove("adaptiveProfile")'));assert(b.includes('p.getLong("expiresAt",0)<=System.currentTimeMillis()'));
++ const f=read('SpecialBellMessagingService.java');assert(f.includes('seen.has(id)'));assert(f.includes('expires<=now'));
++});
++console.log('TOTAL '+passed+' checks (JS policy + integration source assertions; not Android runtime).');
+--- a/tools/test_school_bell_dev.cjs
++++ b/tools/test_school_bell_dev.cjs
+@@ -25,7 +25,7 @@
+   slice('      function getMaxJamForDay(', '      function scanAllJadwalConflicts('),
+   slice('      var KALDIK_MODE_MAP = {', '      function buildPortalJsonExportPayload'),
+   slice('      function getKaldikStatusForDate(', '      function renderKaldikNoticeHtml('),
+-  slice('      var __min4NativeBellLastSync', '      // === Bel khusus:')
++  slice('// Candidate opt-in pilot for authenticated Wakakur only.', '      // === Bel khusus:')
+ ].join('\n'),ctx);
+ const asJSON=x=>JSON.parse(JSON.stringify(x));
+ const transitions=day=>asJSON(ctx.getDailyBellTimeline(day).events).filter(e=>e.id.startsWith('PERGANTIAN_JAM_'));
