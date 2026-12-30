@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-vnWo/hA2QhfzAj+5s3+LXZW4I/evWxqi/sSOvIv2lQg='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+<title>Simulasi Pengaturan Bel MIN 4 Batang Hari</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f2;color:#173b2f;font:16px/1.45 system-ui,-apple-system,sans-serif}main{max-width:1100px;margin:auto;padding:24px 16px 40px}header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;background:#075b46;color:#fff;border-radius:16px}header h1{font-size:clamp(20px,3vw,28px);line-height:1.2;margin:0}header p{margin:4px 0 0;font-size:13px;color:#c6e3d7}header .tag{flex:none;color:#fff6d5;border:1px solid #e8c97a;border-radius:99px;padding:8px 12px;font-size:12px;font-weight:700}.notice{padding:12px 16px;background:#fff8e7;border:1px solid #e7cec0;border-left:4px solid #ad7e2b;border-radius:9px;color:#6f4b15;margin:16px 0;font-size:14px}.toolbar{display:flex;align-items:end;gap:16px;flex-wrap:wrap;margin:18px 0}.toolbar label{min-width:145px;flex:1;font-size:13px;font-weight:650}.toolbar select{display:block;width:100%;padding:10px 12px;margin-top:5px;border:1px solid #a4b9ae;border-radius:8px;font:inherit;background:white;color:#173b2f}.layout{display:grid;grid-template-columns:minmax(270px,.88fr) minmax(330px,1.35fr);gap:16px;align-items:start}.panel{background:#fff;border-radius:14px;border:1px solid #d8e1d9;padding:20px;box-shadow:0 2px 8px #173b2f08}.panel h2{font-size:19px;line-height:1.25;margin:0 0 14px}.panel h3{font-size:14px;margin:16px 0 3px;color:#426b59}.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:57px;border-bottom:1px solid #e7eee9;padding:9px 0}.setting span{display:block;font-weight:600;font-size:14px}.setting small{display:block;color:#587367;font-size:12px;margin-top:2px}.setting input{appearance:none;flex:none;width:44px;height:26px;border:1px solid #a2b5a9;background:#c4d1c8;border-radius:24px;margin:0;cursor:pointer;position:relative}.setting input:before{content:'';position:absolute;border-radius:50%;width:18px;height:18px;background:white;left:3px;top:3px}.setting input:checked{background:#0a7b56;border-color:#0a7b56}.setting input:checked:before{left:21px}.setting input:disabled{opacity:.55;cursor:not-allowed}fieldset{padding:0;margin:0;border:0;min-width:0}button{font:inherit;border-radius:8px;min-height:44px;cursor:pointer;font-size:14px;font-weight:650;padding:10px 14px;border:none}button.primary{background:#075b46;color:white;flex:1}button.secondary{background:#edf3ee;color:#205a41;border:1px solid #c8dacd}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.status{font-size:12px;color:#426558;margin:10px 0 0;min-height:35px}.status[aria-live]{overflow-wrap:anywhere}.title-row{display:flex;gap:10px;align-items:center;justify-content:space-between}.title-row h2{margin:0}.pill{display:inline-block;background:#ecf5ef;border-radius:10px;color:#166840;font-size:12px;font-weight:650;padding:5px 8px}.pill.warn{background:#fff1d4;color:#805b14}.time-select{margin:15px 0}.time-select label{display:block;font-size:13px;font-weight:600}.time-select select{width:100%;padding:11px;border:1px solid #a4b9ae;border-radius:8px;margin-top:5px;background:white;font:inherit;color:#173b2f}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}.stat{padding:14px;background:#eaf4ed;border-radius:10px}.stat.quiet{background:#edf0ef}.stat strong{display:block;font-size:32px;line-height:1.05}.stat span{font-size:12px;color:#3b6952}.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px;min-width:320px}th{text-align:left;color:#4e6a5c;border-bottom:2px solid #d8e3db;font-size:12px;padding:8px}td{padding:10px 8px;border-bottom:1px solid #e4ece6;vertical-align:top}td:first-child{font-weight:650}.receive{display:inline-block;padding:4px 7px;background:#dcf1e4;color:#0d6038;border-radius:6px;white-space:nowrap;font-weight:650}.silent{display:inline-block;padding:4px 7px;background:#edf0ee;color:#5c7064;border-radius:6px;font-weight:600}.muted{color:#577466;font-size:12px;margin:12px 0 0}.foot{font-size:12px;margin-top:16px;color:#5c7367}select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid #d0a13e;outline-offset:2px}@media(max-width:720px){main{padding:12px}header{padding:14px;align-items:start;flex-wrap:wrap}.layout{grid-template-columns:1fr}.toolbar{gap:9px;margin:12px 0}.toolbar label{min-width:130px}.panel{padding:16px}.table-wrap{margin:0 -4px}header .tag{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>Pengaturan Bel MIN 4 Batang Hari</h1><p>Pratinjau pengaturan Wakakur</p></div><span class="tag">SIMULASI OFFLINE</span></header>
+<div class="notice" role="note">Menggunakan akun dan jadwal contoh, bukan data guru asli. Tidak mengirim suara, notifikasi, atau perubahan ke portal.</div>
+<div class="toolbar">
+<label for="role">Akun simulasi<select id="role"><option value="wakakur">Wakakur</option><option value="guru">Guru A — hanya lihat</option></select></label>
+<label for="day">Hari pembelajaran<select id="day"><option>Senin</option><option>Selasa</option><option>Rabu</option><option>Kamis</option><option>Jumat</option></select></label>
+<label for="calendar">Kalender<select id="calendar"><option value="kbm">KBM aktif</option><option value="non-kbm">Libur / ujian / non-KBM</option></select></label>
+</div>
+<div class="layout">
+<section class="panel" aria-labelledby="settings-title">
+<h2 id="settings-title">Pengaturan bel rutin</h2>
+<fieldset id="settingFields">
+<label class="setting" for="enabled"><span>Aktifkan mode bel terarah<small>Nonaktif secara bawaan</small></span><input id="enabled" type="checkbox"></label>
+<h3>Bel umum</h3>
+<label class="setting" for="breakStart"><span>Masuk istirahat / ISOMA</span><input id="breakStart" type="checkbox" checked></label>
+<label class="setting" for="breakEnd"><span>Selesai istirahat / ISOMA</span><input id="breakEnd" type="checkbox" checked></label>
+<h3>Bel sesuai jadwal pribadi</h3>
+<label class="setting" for="transition"><span>Pergantian jam pelajaran<small>Guru mulai, selesai, atau pindah kelas</small></span><input id="transition" type="checkbox" checked></label>
+<label class="setting" for="notifySubjectChangeSameClass"><span>Ganti mapel di kelas yang sama<small>Opsional; biasanya tidak perlu bunyi</small></span><input id="notifySubjectChangeSameClass" type="checkbox"></label>
+</fieldset>
+<div class="actions"><button type="button" class="primary" id="apply">Terapkan simulasi</button><button type="button" class="secondary" id="reset">Reset</button></div>
+<p id="status" class="status" aria-live="polite">Mode baru nonaktif. Tidak ada pengiriman.</p>
+<p class="muted">Hari non-KBM selalu senyap. Bel khusus tidak diubah. Bel rutin tidak memakai narasi.</p>
+</section>
+<section class="panel" aria-labelledby="preview-title">
+<div class="title-row"><h2 id="preview-title">Pratinjau penerima bel</h2><span class="pill warn" id="mode">Nonaktif</span></div>
+<div class="time-select"><label for="time">Waktu peristiwa (WIB)</label><select id="time"></select></div>
+<div class="stats"><div class="stat"><strong id="sent">0</strong><span>Calon penerima bel</span></div><div class="stat quiet"><strong id="quiet">5</strong><span>Tidak menerima bel</span></div></div>
+<div class="table-wrap"><table><thead><tr><th scope="col">Akun contoh</th><th scope="col">Hasil</th><th scope="col">Alasan</th></tr></thead><tbody id="roster"></tbody></table></div>
+<p id="previewHint" class="muted">Perhitungan logika saja. Tidak ada alarm perangkat yang dijalankan.</p>
+</section>
+</div>
+<p class="foot">Jam acuan dari salinan kode web/APK kandidat V2. Jadwal cloud, akun, ketepatan alarm layar terkunci dan penerimaan notifikasi nyata belum diverifikasi. Jangan gunakan untuk kegiatan madrasah.</p>
+</main>
+<script>(function(){
+"use strict";
+const modules=Object.create(null),cache=Object.create(null);
+modules['./route.cjs']=function(require,module,exports){'use strict';
+
+/*
+ * MIN4 candidate V3: pure routing and last-moment safety checks, offline only.
+ * No access to portal state, storage, authentication, network, audio or Android.
+ * "verified" inputs are placeholders for an authenticated trusted adapter;
+ * never accept these flags directly from a browser/client in production.
+ */
+const DAYS=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const WORKDAYS=DAYS.slice(1,6);
+const DEFAULTS=Object.freeze({
+  enabled:false, breakStart:true, breakEnd:true, transition:true,
+  notifySubjectChangeSameClass:false, maxLateMs:10000
+});
+const BREAK_IDS=Object.freeze({ISTIRAHAT_1:'breakStart',SELESAI_ISTIRAHAT_1:'breakEnd',
+  ISTIRAHAT_2_ISOMA:'breakStart',SELESAI_ISOMA:'breakEnd'});
+const expectedSlots={Senin:8,Selasa:9,Rabu:9,Kamis:9,Jumat:5};
+const isTime=x=>typeof x==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x);
+function dateDay(iso){
+  if(typeof iso!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(iso))return null;
+  const d=new Date(iso+'T00:00:00Z');
+  if(!Number.isFinite(+d)||d.toISOString().slice(0,10)!==iso)return null;
+  return DAYS[d.getUTCDay()];
+}
+const stamp=(iso,hm)=>Date.parse(iso+'T'+hm+':00+07:00');
+const str=x=>typeof x==='string'&&x.trim()!==''&&x.length<=128;
+const live=(a,now)=>a&&a.verified===true&&str(a.accountId)&&str(a.sessionId)
+  &&Number.isFinite(a.expiresAt)&&a.expiresAt>now;
+const validSnapshot=(s,now)=>s&&s.verified===true&&str(s.revision)&&str(s.date)
+  &&Number.isFinite(s.validUntil)&&s.validUntil>now&&Array.isArray(s.staff)&&Array.isArray(s.rows);
+function normalizeSettings(x){
+  const s={...DEFAULTS,...x};
+  if(!['enabled','breakStart','breakEnd','transition','notifySubjectChangeSameClass'].every(k=>typeof s[k]==='boolean')
+     ||!Number.isInteger(s.maxLateMs)||s.maxLateMs<0||s.maxLateMs>30000) return null;
+  return s;
+}
+function clockFor(clock,day){
+  const c=clock&&clock[day]; if(!c||!Array.isArray(c.slots)||c.slots.length!==expectedSlots[day]
+    ||!Array.isArray(c.breaks)) return null;
+  let last=null; const gaps=[];
+  for(const x of c.slots){
+    if(!x||!isTime(x.start)||!isTime(x.end)||x.start>=x.end||(last&&last.end>x.start)) return null;
+    if(last&&last.end<x.start) gaps.push(last.end,x.start);
+    last=x;
+  }
+  const expected=day==='Jumat'?['ISTIRAHAT_1','SELESAI_ISTIRAHAT_1']:
+    ['ISTIRAHAT_1','SELESAI_ISTIRAHAT_1','ISTIRAHAT_2_ISOMA','SELESAI_ISOMA'];
+  if(gaps.length!==expected.length||c.breaks.length!==expected.length) return null;
+  if(c.breaks.some((b,i)=>!b||b.id!==expected[i]||b.timeStr!==gaps[i]))return null;
+  return c;
+}
+function ownSlots(rows,accountId,day,size){
+  const result=Array(size).fill(null);
+  for(const row of rows){
+    if(!row||row.pengampuId!==accountId) continue;
+    if(!WORKDAYS.includes(row.hari)) return null;
+    if(row.hari!==day) continue;
+    const first=Number(row.jamKeMulai), count=Number(row.jtm);
+    if(!Number.isInteger(first)||!Number.isInteger(count)||first<1||count<1||
+      first+count-1>size||!str(row.kelas)||!str(row.mapel))return null;
+    const value={kelas:row.kelas.trim(),mapel:row.mapel.trim()};
+    for(let i=first-1;i<first+count-1;i++){
+      if(result[i]&&(result[i].kelas!==value.kelas||result[i].mapel!==value.mapel))return null;
+      result[i]=value;
+    }
+  }
+  return result;
+}
+function change(before,after,subjectChange){
+  if(!before&&!after)return null;
+  if(!before)return {type:'MULAI',next:after};
+  if(!after)return {type:'SELESAI',previous:before};
+  if(before.kelas!==after.kelas)return {type:'PINDAH_KELAS',previous:before,next:after};
+  if(subjectChange&&before.mapel!==after.mapel)return {type:'GANTI_MAPEL',previous:before,next:after};
+  return null;
+}
+function planDay({snapshot,session,settings,clock,now}){
+  const reject=reason=>({events:[],reason,personalValid:false});
+  if(!Number.isFinite(now))return reject('WAKTU_INVALID');
+  const cfg=normalizeSettings(settings); if(!cfg||!cfg.enabled)return reject('FITUR_NONAKTIF');
+  if(!live(session,now))return reject('SESI_INVALID');
+  if(!validSnapshot(snapshot,now))return reject('SNAPSHOT_TIDAK_TERVERIFIKASI');
+  const day=dateDay(snapshot.date);
+  if(!WORKDAYS.includes(day)||snapshot.kbmActive!==true)return reject('BUKAN_KBM');
+  const staff=snapshot.staff.filter(x=>x&&x.id===session.accountId);
+  if(staff.length!==1||staff[0].active!==true||!['guru','tendik'].includes(staff[0].type))
+    return reject('AKUN_TIDAK_AKTIF');
+  const c=clockFor(clock,day); if(!c)return reject('JAM_ISTIRAHAT_TIDAK_VALID');
+  const own=ownSlots(snapshot.rows,session.accountId,day,c.slots.length);
+  const events=[];
+  function add(hm,kind,detail){
+    const at=stamp(snapshot.date,hm);
+    if(!Number.isFinite(at)||at<=now||at>=snapshot.validUntil||at>=session.expiresAt)return;
+    events.push({id:`${snapshot.date}|${hm}|${session.accountId}`,accountId:session.accountId,
+      sessionId:session.sessionId,revision:snapshot.revision,date:snapshot.date,at,timeStr:hm,
+      kind,detail,voice:false,tone:'SHORT_ONCE',deadline:Math.min(at+cfg.maxLateMs,snapshot.validUntil-1,session.expiresAt-1)});
+  }
+  // A break is reserved even when its toggle is off. No disguised personal
+  // transition at the same boundary. Only general start/end of scheduled breaks.
+  for(const b of c.breaks) if(cfg[BREAK_IDS[b.id]])add(b.timeStr,b.id,{scope:'SEMUA_AKUN_AKTIF'});
+  // Only internal, adjacent JP boundaries: exclude school entry/exit and gaps.
+  if(own&&cfg.transition){
+    for(let i=1;i<c.slots.length;i++){
+      if(c.slots[i-1].end!==c.slots[i].start)continue;
+      const d=change(own[i-1],own[i],cfg.notifySubjectChangeSameClass);
+      if(d)add(c.slots[i].start,'PERGANTIAN_JAM',{scope:'AKUN_SENDIRI',...d});
+    }
+  }
+  events.sort((a,b)=>a.at-b.at);
+  return {events,reason:own?'OK':'JADWAL_PRIBADI_BERMASALAH',personalValid:!!own};
+}
+
+// Prototype playback gate. "seen" is an in-memory test ledger, NOT durable
+// deduplication. Production must claim atomically in persistent storage.
+function admitDelivery({event,now,session,snapshot,settings,clock,seen,deviceSoundAllowed,personalSoundEnabled}){
+  const reject=reason=>({deliver:false,sound:false,voice:false,reason});
+  if(!event||!Number.isFinite(now)||!Number.isFinite(event.at)||now<event.at)return reject('BELUM_WAKTU');
+  const cfg=normalizeSettings(settings);
+  if(!cfg||!cfg.enabled)return reject('FITUR_NONAKTIF');
+  if(!live(session,now)||event.accountId!==session.accountId||event.sessionId!==session.sessionId)return reject('SESI_BERUBAH');
+  if(!validSnapshot(snapshot,now)||snapshot.revision!==event.revision||snapshot.date!==event.date)return reject('SNAPSHOT_BERUBAH');
+  if(now>event.deadline||now-event.at>cfg.maxLateMs)return reject('TERLAMBAT');
+  // Recompute exact candidate using current calendar, settings, and timetable.
+  const valid=planDay({snapshot,session,settings:cfg,clock,now:event.at-1}).events.find(e=>e.id===event.id&&e.kind===event.kind&&e.at===event.at);
+  if(!valid||now>valid.deadline||!seen||typeof seen.has!=='function'||typeof seen.add!=='function')return reject('TIDAK_VALID');
+  if(seen.has(valid.id))return reject('DUPLIKAT');
+  seen.add(valid.id);
+  return {deliver:true,sound:deviceSoundAllowed===true&&personalSoundEnabled===true,voice:false,
+    reason:'OK',tone:'SHORT_ONCE',kind:valid.kind,detail:valid.detail};
+}
+module.exports={DEFAULTS,planDay,admitDelivery};
+
+};
+modules['./clock-web.json']=function(require,module,exports){module.exports={
+  "sourceSha256": "571a5dc8be7e0d534f0c448755d68a8ebb8bdb29c5d47aeb1a9126fb893115f4",
+  "note": "Snapshot kode lokal V2, bukan jadwal/cloud aktual.",
+  "clock": {
+    "Senin": {
+      "slots": [
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Selasa": {
+      "slots": [
+        {
+          "start": "07:15",
+          "end": "07:50"
+        },
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Rabu": {
+      "slots": [
+        {
+          "start": "07:15",
+          "end": "07:50"
+        },
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Kamis": {
+      "slots": [
+        {
+          "start": "07:15",
+          "end": "07:50"
+        },
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:05"
+        },
+        {
+          "start": "10:05",
+          "end": "10:40"
+        },
+        {
+          "start": "10:40",
+          "end": "11:15"
+        },
+        {
+          "start": "11:15",
+          "end": "11:50"
+        },
+        {
+          "start": "12:40",
+          "end": "13:10"
+        },
+        {
+          "start": "13:10",
+          "end": "13:40"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        },
+        {
+          "id": "ISTIRAHAT_2_ISOMA",
+          "timeStr": "11:50"
+        },
+        {
+          "id": "SELESAI_ISOMA",
+          "timeStr": "12:40"
+        }
+      ]
+    },
+    "Jumat": {
+      "slots": [
+        {
+          "start": "07:50",
+          "end": "08:25"
+        },
+        {
+          "start": "08:25",
+          "end": "09:00"
+        },
+        {
+          "start": "09:30",
+          "end": "10:00"
+        },
+        {
+          "start": "10:00",
+          "end": "10:30"
+        },
+        {
+          "start": "10:30",
+          "end": "11:00"
+        }
+      ],
+      "breaks": [
+        {
+          "id": "ISTIRAHAT_1",
+          "timeStr": "09:00"
+        },
+        {
+          "id": "SELESAI_ISTIRAHAT_1",
+          "timeStr": "09:30"
+        }
+      ]
+    }
+  }
+}
+;};
+modules['./admin-model.cjs']=function(require,module,exports){'use strict';
+const {DEFAULTS,planDay}=require('./route.cjs');
+const {clock}=require('./clock-web.json');
+const DAYS=['Senin','Selasa','Rabu','Kamis','Jumat'];
+const DAY_DATE={Senin:'2027-01-04',Selasa:'2027-01-05',Rabu:'2027-01-06',Kamis:'2027-01-07',Jumat:'2027-01-08'};
+const STAFF=[
+  {id:'TEST-GR-A',label:'Guru A',type:'guru',active:true},
+  {id:'TEST-GR-B',label:'Guru B',type:'guru',active:true},
+  {id:'TEST-GR-C',label:'Guru C',type:'guru',active:true},
+  {id:'TEST-GR-D',label:'Guru D',type:'guru',active:true},
+  {id:'TEST-TK-E',label:'Tendik E',type:'tendik',active:true}
+];
+const fields=['enabled','breakStart','breakEnd','transition','notifySubjectChangeSameClass'];
+const defaults=()=>Object.fromEntries(fields.map(k=>[k,DEFAULTS[k]]));
+const row=(id,day,kelas,first,count,mapel='Fiqih')=>({pengampuId:id,hari:day,kelas,jamKeMulai:first,jtm:count,mapel});
+// Deliberate fictitious schedule: A finishes first JP; B begins second;
+// C continues the same class; D and E have no lesson; A changes rooms after break.
+function demoRows(day){
+  const firstAfterBreak=day==='Senin'||day==='Jumat'?3:4;
+  return [
+    row(STAFF[0].id,day,'1A',1,1),
+    row(STAFF[1].id,day,'1A',2,1),
+    row(STAFF[2].id,day,'4A',1,1),
+    row(STAFF[2].id,day,'4A',2,1),
+    row(STAFF[0].id,day,'2A',firstAfterBreak,1),
+    row(STAFF[0].id,day,'3A',firstAfterBreak+1,1),
+    row(STAFF[1].id,day,'5A',firstAfterBreak,1),
+    row(STAFF[1].id,day,'5A',firstAfterBreak+1,1,'Bahasa Arab')
+  ];
+}
+function optionsForDay(day){
+  const c=clock[day], byTime=new Map();
+  for(let i=1;i<c.slots.length;i++)if(c.slots[i-1].end===c.slots[i].start){
+    byTime.set(c.slots[i].start,{time:c.slots[i].start,label:'Pergantian JP '+(i+1),kind:'transition'});
+  }
+  for(const b of c.breaks){
+    const label={ISTIRAHAT_1:'Masuk istirahat',SELESAI_ISTIRAHAT_1:'Selesai istirahat',ISTIRAHAT_2_ISOMA:'Masuk ISOMA',SELESAI_ISOMA:'Selesai ISOMA'}[b.id];
+    byTime.set(b.timeStr,{time:b.timeStr,label,kind:b.id});
+  }
+  return [...byTime.values()].sort((a,b)=>a.time.localeCompare(b.time));
+}
+const same=(a,b)=>fields.every(k=>a[k]===b[k]);
+function init(){return {role:'wakakur',day:'Senin',calendar:'kbm',time:'08:25',draft:defaults(),applied:defaults(),status:'Mode baru nonaktif. Tidak ada pengiriman.'};}
+function reduce(s,a){
+  if(!a||typeof a.type!=='string')return s;
+  if(a.type==='role'&&['wakakur','guru'].includes(a.value)){
+    return {...s,role:a.value,draft:{...s.applied},status:a.value==='guru'?'Akun guru simulasi hanya melihat penerimaan dirinya.':'Simulasi akun Wakakur.'};
+  }
+  if(a.type==='day'&&DAYS.includes(a.value)){
+    const options=optionsForDay(a.value);
+    return {...s,day:a.value,time:options.find(x=>x.kind==='transition')?.time||options[0].time};
+  }
+  if(a.type==='calendar'&&['kbm','non-kbm'].includes(a.value))return {...s,calendar:a.value};
+  if(a.type==='time'&&optionsForDay(s.day).some(x=>x.time===a.value))return {...s,time:a.value};
+  // Local demonstration only: actual authority MUST be verified server-side.
+  if(s.role!=='wakakur')return s;
+  if(a.type==='toggle'&&fields.includes(a.key)&&typeof a.value==='boolean')return {...s,draft:{...s.draft,[a.key]:a.value},status:'Perubahan belum diterapkan ke simulasi.'};
+  if(a.type==='apply')return {...s,applied:{...s.draft},status:'Pengaturan diterapkan hanya pada simulasi ini.'};
+  if(a.type==='reset')return {...s,draft:defaults(),applied:defaults(),status:'Simulasi dikembalikan ke mode nonaktif.'};
+  return s;
+}
+const at=(d,t)=>Date.parse(d+'T'+t+':00+07:00');
+function getPreview(s){
+  const date=DAY_DATE[s.day], rows=demoRows(s.day), selected=optionsForDay(s.day).find(x=>x.time===s.time);
+  const now=at(date,'06:30');
+  const snapshot={verified:true,revision:'demo-'+date,validUntil:at(date,'23:59'),date,
+    staff:STAFF.map(x=>({...x})),rows,kbmActive:s.calendar==='kbm'};
+  // In teacher view, only its own dummy account is visible. No backend exists.
+  const staff=s.role==='wakakur'?STAFF:[STAFF[0]];
+  const roster=staff.map(person=>{
+    const session={verified:true,sessionId:'fake-session-'+person.id,accountId:person.id,expiresAt:snapshot.validUntil};
+    const plan=planDay({snapshot,session,settings:{...s.applied,maxLateMs:DEFAULTS.maxLateMs},clock,now});
+    const event=plan.events.find(x=>x.timeStr===s.time);
+    const detail=event?.detail;
+    let reason;
+    if(!s.applied.enabled)reason='Mode baru nonaktif';
+    else if(s.calendar!=='kbm')reason='Libur / ujian / non-KBM';
+    else if(event&&event.kind!=='PERGANTIAN_JAM')reason='Bel umum madrasah';
+    else if(event&&detail.type==='PINDAH_KELAS')reason=detail.previous.kelas+' → '+detail.next.kelas;
+    else if(event&&detail.type==='MULAI')reason='Mulai mengajar di '+detail.next.kelas;
+    else if(event&&detail.type==='SELESAI')reason='Selesai mengajar di '+detail.previous.kelas;
+    else if(event&&detail.type==='GANTI_MAPEL')reason='Ganti mapel di '+detail.next.kelas;
+    else if(selected.kind==='transition'&&!s.applied.transition)reason='Bel pergantian JP nonaktif';
+    else if(selected.kind!=='transition')reason='Bel umum pada waktu ini nonaktif';
+    else {
+      const dayClock=clock[s.day],slot=dayClock.slots.findIndex(x=>x.start===s.time);
+      const own=rows.filter(x=>x.pengampuId===person.id);
+      const before=own.find(x=>x.jamKeMulai<=slot&&x.jamKeMulai+x.jtm>slot);
+      const after=own.find(x=>x.jamKeMulai<=slot+1&&x.jamKeMulai+x.jtm>slot+1);
+      reason=before&&after&&before.kelas===after.kelas?'Melanjutkan kelas '+before.kelas:
+       (!before&&!after?'Tidak ada jadwal pada waktu ini':'Tidak ada pergantian yang memenuhi aturan');
+    }
+    return {id:person.id,label:person.label,type:person.type,bell:!!event,scope:event?(event.kind==='PERGANTIAN_JAM'?'Individual':'Umum'):'—',reason};
+  });
+  return {selected,roster,sent:roster.filter(x=>x.bell).length,quiet:roster.filter(x=>!x.bell).length,dirty:!same(s.draft,s.applied)};
+}
+module.exports={init,reduce,getPreview,optionsForDay,DAYS,fields};
+
+};
+modules['./ui.cjs']=function(require,module,exports){'use strict';
+const model=require('./admin-model.cjs');
+function mount(doc){
+ const by=id=>{const el=doc.getElementById(id);if(!el)throw Error('Missing UI element '+id);return el;};
+ let s=model.init();
+ const p=(id,text)=>{by(id).textContent=text;};
+ const dispatch=a=>{s=model.reduce(s,a);render();};
+ function render(){
+  const preview=model.getPreview(s),locked=s.role!=='wakakur';
+  by('role').value=s.role;by('day').value=s.day;by('calendar').value=s.calendar;
+  by('settingFields').disabled=locked;
+  for(const k of model.fields){by(k).checked=s.draft[k];by(k).disabled=locked;}
+  by('apply').disabled=locked||!preview.dirty;
+  by('reset').disabled=locked;
+  p('status',s.status);
+  p('mode',s.calendar!=='kbm'?'Non-KBM':s.applied.enabled?'Mode aktif':'Nonaktif');
+  by('mode').className='pill'+(s.applied.enabled&&s.calendar==='kbm'?'':' warn');
+  const timeChoices=model.optionsForDay(s.day).map(item=>{const o=doc.createElement('option');o.value=item.time;o.textContent=item.time+' — '+item.label;return o;});
+  by('time').replaceChildren(...timeChoices);by('time').value=s.time;
+  p('sent',String(preview.sent));p('quiet',String(preview.quiet));
+  const trs=preview.roster.map(person=>{
+    const tr=doc.createElement('tr'),a=doc.createElement('td'),b=doc.createElement('td'),c=doc.createElement('td'),tag=doc.createElement('span');
+    a.textContent=person.label;tag.className=person.bell?'receive':'silent';tag.textContent=person.bell?'Bel '+person.scope.toLowerCase():'Senyap';b.appendChild(tag);c.textContent=person.reason;tr.appendChild(a);tr.appendChild(b);tr.appendChild(c);return tr;
+  });
+  by('roster').replaceChildren(...trs);
+  p('previewHint',preview.dirty?'Ada perubahan belum diterapkan. Pratinjau memakai pengaturan yang sudah diterapkan.':'Perhitungan logika saja. Tidak ada alarm perangkat yang dijalankan.');
+ }
+ by('role').addEventListener('change',e=>dispatch({type:'role',value:e.target.value}));
+ by('day').addEventListener('change',e=>dispatch({type:'day',value:e.target.value}));
+ by('calendar').addEventListener('change',e=>dispatch({type:'calendar',value:e.target.value}));
+ by('time').addEventListener('change',e=>dispatch({type:'time',value:e.target.value}));
+ for(const k of model.fields)by(k).addEventListener('change',e=>dispatch({type:'toggle',key:k,value:e.target.checked}));
+ by('apply').addEventListener('click',()=>dispatch({type:'apply'}));
+ by('reset').addEventListener('click',()=>dispatch({type:'reset'}));
+ render();
+ return {dispatch,state:()=>s,preview:()=>model.getPreview(s)};
+}
+module.exports={mount};
+
+};
+function load(id){if(!Object.prototype.hasOwnProperty.call(modules,id))throw Error("Unknown local module");if(cache[id])return cache[id].exports;const m={exports:{}};cache[id]=m;modules[id](load,m,m.exports);return m.exports;}
+load('./ui.cjs').mount(document);
+})();</script>
+</body>
+</html>
