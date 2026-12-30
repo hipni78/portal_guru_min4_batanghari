@@ -37,9 +37,22 @@ public final class NativeOutputInstrumentation extends Instrumentation {
     private String trace(Context c){return pref(c).getString("trace","");}
     private long send(Context c,String label,String[] pair,String claim,String action){
         SharedPreferences p=pref(c);String k="special-"+label;
-        c.sendBroadcast(new Intent(c,MockSpecialReceiver.class).setAction(MockSpecialReceiver.ACTION).putExtra("label",label).putExtra("payload",pair[0]).putExtra("signature",pair[1]));
-        long deadline=SystemClock.elapsedRealtime()+5000;
+        Intent message=new Intent(c,MockSpecialReceiver.class).setAction(MockSpecialReceiver.ACTION).putExtra("label",label).putExtra("payload",pair[0]).putExtra("signature",pair[1]);
+        // Deliver the same private dummy broadcast once, with an actual ordered completion observer.
+        // No resend, no direct hub call, no fake receipt. Separate receipt and dispatch evidence.
+        CountDownLatch delivered=new CountDownLatch(1);int[] finalCode={Activity.RESULT_CANCELED};
+        emit("ANDROID_DUMMY_BROADCAST_DISPATCH label="+label);
+        c.sendOrderedBroadcast(message,null,new BroadcastReceiver(){
+            @Override public void onReceive(Context ignored,Intent finalIntent){finalCode[0]=getResultCode();delivered.countDown();}
+        },new Handler(Looper.getMainLooper()),Activity.RESULT_CANCELED,null,null);
+        long deadline=SystemClock.elapsedRealtime()+20000;
         while(!p.contains(k+"-claim")&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(25);
+        long remaining=Math.max(0,deadline-SystemClock.elapsedRealtime());
+        boolean completed=false;
+        try{completed=delivered.await(remaining,TimeUnit.MILLISECONDS);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+        emit("ANDROID_DUMMY_BROADCAST_RESULT label="+label+" receipt="+(p.contains(k+"-claim")?1:0)+" receiver_completed="+(completed?1:0)+" result_code="+finalCode[0]);
+        check(completed&&finalCode[0]==Activity.RESULT_OK,"Ordered dummy receiver completion missing: "+label+" trace="+trace(c).replace('\n',';'));
+        check(p.contains(k+"-claim"),"Dummy durable claim receipt missing: "+label+" trace="+trace(c).replace('\n',';'));
         eq(p.getString(k+"-claim",""),claim,label+" claim");eq(p.getString(k+"-action",""),action,label+" action");
         return p.getLong(k+"-generation",-1);
     }

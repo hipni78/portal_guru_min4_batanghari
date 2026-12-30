@@ -1,5 +1,5 @@
 # Pilot-only CI for isolated Android emulator testing; no production deployment.
-name: Bell V3 actual screen-off Doze foreground output pilot
+name: Bell V3 independent foreground alarm and dummy receiver diagnostics
 on:
   push:
     branches:
@@ -155,8 +155,13 @@ jobs:
           if grep -q 'BLOCKED_ANDROID_TTS_ID_OFFLINE_UNAVAILABLE' tts-results.txt; then echo 'TTS_LANE_BLOCKER=OFFLINE_INDONESIAN_VOICE_UNAVAILABLE' | tee -a android-device-results.txt; fi
           if grep -q 'BLOCKED_ANDROID_TTS_VOICE_REJECTED' tts-results.txt; then echo 'TTS_LANE_BLOCKER=INDONESIAN_OFFLINE_VOICE_REJECTED' | tee -a android-device-results.txt; fi
           if grep -q 'BLOCKED_TTS_NETWORK_ISOLATION\|BLOCKED_TTS_NETWORK_REAPPEARED' tts-results.txt; then echo 'TTS_LANE_BLOCKER=NETWORK_ISOLATION_NOT_VERIFIED' | tee -a android-device-results.txt; fi
+          # Record Android receiver evidence even if the independent dummy-special TTS lane fails.
+          adb logcat -d -v brief -s 'MIN4OutputPilot:I' 'AndroidRuntime:E' 'ActivityManager:W' '*:S' > dummy-broadcast-logcat-results.txt || true
+          if [ "$tts_ok" -ne 1 ]; then tail -100 dummy-broadcast-logcat-results.txt || true; fi
           bg_ok=0
-          if [ "$tts_ok" -eq 1 ]; then
+          # Installed voice is the true prerequisite for background routine output. The background
+          # receiver must prove its own real offline TTS, not depend on dummy-special broadcast success.
+          if [ "$post_ok" -eq 1 ]; then
             # Arm and exit the instrumentation process before a real exact wakeup alarm.
             adb logcat -c
             arm_exit=0
@@ -207,7 +212,7 @@ jobs:
               echo 'BG_LANE_BLOCKER=ARM_FAILED' | tee bg-logcat-results.txt
             fi
           else
-            echo 'BG_LANE_BLOCKER=PREREQUISITE_OFFLINE_TTS_FAILED' | tee bg-logcat-results.txt
+            echo 'BG_LANE_BLOCKER=PREREQUISITE_INSTALLED_VOICE_UNAVAILABLE' | tee bg-logcat-results.txt
           fi
           printf 'BG_LANE_OK=%s\n' "$bg_ok" | tee -a android-device-results.txt
           test "$tone_ok" -eq 1 && test "$tts_ok" -eq 1 && test "$bg_ok" -eq 1
