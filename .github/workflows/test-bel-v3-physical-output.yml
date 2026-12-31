@@ -231,6 +231,14 @@ jobs:
             if [ "$force" -eq 1 ]; then
               adb shell dumpsys deviceidle force-idle | tee "idle-$lane-results.txt"
               grep -q 'Now forced in to deep idle mode' "idle-$lane-results.txt"
+              adb shell dumpsys deviceidle get deep | tr -d '\r' | tee "idle-deep-$lane-results.txt"
+              grep -qx IDLE "idle-deep-$lane-results.txt"
+              due_wall="$(sed -n 's/^PHYSICAL_ARMED .*due_wall=\([0-9]*\) .*/\1/p' "arm-log-$lane-results.txt" | tail -1)"
+              [[ "$due_wall" =~ ^[0-9]+$ ]]
+              local idle_observed_now
+              idle_observed_now="$(adb shell date +%s | tr -d '\r')"
+              test "$idle_observed_now" -lt "$((due_wall/1000))"
+              echo "PHYSICAL_FORCED_IDLE_VERIFIED deep=IDLE before_due=1 observed_epoch_s=$idle_observed_now due_wall=$due_wall"
               echo 'PHYSICAL_FORCED_IDLE_REQUESTED=1 (actual states recorded at delivery)'
             fi
             for n in $(seq 1 75); do
@@ -413,11 +421,50 @@ jobs:
           standalone_ok=0; if [ "$standalone_rc" -eq 0 ]; then standalone_ok=1; fi
           echo "PHYSICAL_UI_MANUAL_STANDALONE_LANE_OK=$standalone_ok"
           reset_pilot forced
+          # Android refuses deep idle with an imminent AlarmClock (actual API34/36
+          # run 52925407344: QUICK_DOZE_DELAY). Shorten ONLY the disposable
+          # emulator's idle-entry lookahead, not any app alarm/FGS deadlines.
+          # Require actual OS IDLE before delivery; preserve natural screen-off
+          # lane on the original system configuration. No real-device changes.
+          [[ "$ANDROID_SERIAL" =~ ^emulator-[0-9]+$ ]]
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          idle_original="$(adb shell device_config get device_idle min_time_to_alarm | tr -d '\r')"
+          [[ "$idle_original" = null || "$idle_original" =~ ^[0-9]+$ ]]
+          adb shell dumpsys deviceidle > idle-fixture-before-results.txt
+          idle_effective_original="$(grep -E '^[[:space:]]*min_time_to_alarm=' idle-fixture-before-results.txt)"
+          echo "PHYSICAL_IDLE_FIXTURE_ORIGINAL config=$idle_original effective=$idle_effective_original"
           # Independent fresh lanes; preserve all diagnostics, require ALL.
           set +e
-          (set -euo pipefail; alarm_lane forced 1) 2>&1 | tee alarm-lane-results.txt
+          (set -euo pipefail
+            adb shell device_config put device_idle min_time_to_alarm 5000
+            for attempt in $(seq 1 10); do
+              adb shell dumpsys deviceidle > idle-fixture-active-results.txt
+              if grep -Eq '^[[:space:]]*min_time_to_alarm=(\+5s(0ms)?|5000)[[:space:]]*$' idle-fixture-active-results.txt; then break; fi
+              sleep 1
+            done
+            test "$(adb shell device_config get device_idle min_time_to_alarm | tr -d '\r')" = 5000
+            grep -Eq '^[[:space:]]*min_time_to_alarm=(\+5s(0ms)?|5000)[[:space:]]*$' idle-fixture-active-results.txt
+            echo 'PHYSICAL_IDLE_FIXTURE_ACTIVE emulator_only=1 min_time_to_alarm_ms=5000'
+            alarm_lane forced 1
+          ) 2>&1 | tee alarm-lane-results.txt
           alarm_rc=$?
           set -e
+          # Restore even if forcing idle or alarm delivery failed; block the
+          # remaining lanes if original configuration cannot be proven restored.
+          restore_power
+          if [ "$idle_original" = null ]; then
+            adb shell device_config delete device_idle min_time_to_alarm
+          else
+            adb shell device_config put device_idle min_time_to_alarm "$idle_original"
+          fi
+          for attempt in $(seq 1 10); do
+            adb shell dumpsys deviceidle > idle-fixture-restored-results.txt
+            if grep -Fxq "$idle_effective_original" idle-fixture-restored-results.txt; then break; fi
+            sleep 1
+          done
+          test "$(adb shell device_config get device_idle min_time_to_alarm | tr -d '\r')" = "$idle_original"
+          grep -Fxq "$idle_effective_original" idle-fixture-restored-results.txt
+          echo 'PHYSICAL_IDLE_FIXTURE_RESTORED=1'
           adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' 'AndroidRuntime:E' '*:S' | tee alarm-final-logcat-results.txt
           alarm_ok=0; if [ "$alarm_rc" -eq 0 ]; then alarm_ok=1; fi
           echo "PHYSICAL_UI_ALARM_LANE_OK=$alarm_ok"
