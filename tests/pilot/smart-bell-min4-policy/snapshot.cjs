@@ -31,7 +31,9 @@ function project({state,accountMetadata,capturedAt,confirmedCoverage,sourceCodeB
   for(const [items,role] of [[state.guruList,"guru"],[state.tendikList,"tendik"]]){
     for(const p of items){
       check(p&&id(p.id)&&nonempty(p.nama)&&!people.has(p.id),"INVALID_OR_DUPLICATE_GTK");
-      people.set(p.id,{ptkId:p.id,name:p.nama.trim(),role:p.id==="GR-08"?"wakakur":p.id==="KM-01"?"kepala":role});
+      // Teaching eligibility is sourced from the roster, not from caller-provided auth metadata.
+      if(role==="tendik")check(p.rangkapMengajar===undefined||typeof p.rangkapMengajar==="boolean","INVALID_RANGKAP_MENGAJAR_FLAG");
+      people.set(p.id,{ptkId:p.id,name:p.nama.trim(),role:p.id==="GR-08"?"wakakur":p.id==="KM-01"?"kepala":role,rangkapMengajar:role==="tendik"&&p.rangkapMengajar===true});
     }
   }
   check(Array.isArray(accountMetadata)&&accountMetadata.length>0,"MISSING_ACCOUNT_METADATA");
@@ -39,7 +41,7 @@ function project({state,accountMetadata,capturedAt,confirmedCoverage,sourceCodeB
   for(const a of accountMetadata){
     check(a&&id(a.ptkId)&&people.has(a.ptkId)&&!seen.has(a.ptkId)&&typeof a.active==="boolean","UNMATCHED_OR_DUPLICATE_ACCOUNT");
     const p=people.get(a.ptkId);check(a.role===p.role,"ACCOUNT_ROLE_MISMATCH");
-    seen.add(a.ptkId);accounts.push({ptkId:p.ptkId,role:p.role,active:a.active,name:p.name});
+    seen.add(a.ptkId);accounts.push({ptkId:p.ptkId,role:p.role,active:a.active,name:p.name,rangkapMengajar:p.rangkapMengajar});
   }
   check(seen.size===people.size,"GTK_WITHOUT_ACCOUNT_METADATA");
   accounts.sort((a,b)=>a.ptkId.localeCompare(b.ptkId));
@@ -51,7 +53,7 @@ function project({state,accountMetadata,capturedAt,confirmedCoverage,sourceCodeB
     rowIds.add(r.id);
     const person=people.get(r.pengampuId);
     check(person&&seen.has(r.pengampuId),"JADWAL_PENGAMPU_UNMATCHED");
-    check(person.role!=="tendik","TENDIK_RANGKAP_REQUIRES_POLICY_DECISION");
+    check(person.role!=="tendik"||person.rangkapMengajar===true,"TENDIK_TEACHING_ASSIGNMENT_UNVERIFIED");
     const start=Number(r.jamKeMulai),duration=Number(r.jtm),max=getMaxJamForDay(r.hari);
     check(Number.isInteger(start)&&start>=1&&Number.isInteger(duration)&&duration>=1&&start+duration-1<=max,"INVALID_JADWAL_SLOT");
     // Canonical time is derived from the actual portal function, not guessed.

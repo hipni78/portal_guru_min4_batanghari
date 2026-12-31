@@ -24,7 +24,8 @@ function roster(raw){
   const map=new Map();
   for(const r of raw){
     check(r&&idOk(r.ptkId)&&["guru","tendik","wakakur","kepala"].includes(r.role)&&!map.has(r.ptkId),"invalid roster");
-    map.set(r.ptkId,{id:r.ptkId,role:r.role==="tendik"?"tendik":"guru",active:flag(r.active,"active")});
+    check(r.rangkapMengajar===undefined||typeof r.rangkapMengajar==="boolean","invalid teaching eligibility");
+    map.set(r.ptkId,{id:r.ptkId,role:r.role==="tendik"?"tendik":"guru",active:flag(r.active,"active"),rangkapMengajar:r.role==="tendik"&&r.rangkapMengajar===true});
   }
   return map;
 }

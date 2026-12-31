@@ -21,6 +21,7 @@ function planDay({date,revision,accounts,rows,policy,source}) {
   for(const a of accounts){
     requireOk(a&&typeof a.id==="string"&&a.id&&["guru","tendik"].includes(a.role)&&!registry.has(a.id),"invalid account registry");
     flag(a.active,"missing account state");
+    requireOk(a.rangkapMengajar===undefined||typeof a.rangkapMengajar==="boolean","invalid teaching eligibility");
     registry.set(a.id,a);
   }
   for(const [id,p] of Object.entries(policy.perAccount)){
@@ -50,7 +51,8 @@ function planDay({date,revision,accounts,rows,policy,source}) {
   const atSlot=Array.from({length:max},()=>new Map());
   for(const r of rows){
     if(!r||r.hari!==day)continue;
-    requireOk(typeof r.pengampuId==="string"&&registry.has(r.pengampuId)&&registry.get(r.pengampuId).role==="guru","unknown assigned teacher");
+    const assignee=registry.get(r.pengampuId);
+    requireOk(typeof r.pengampuId==="string"&&assignee&&(assignee.role==="guru"||(assignee.role==="tendik"&&assignee.rangkapMengajar===true)),"unknown or unauthorized teaching assignment");
     requireOk(typeof r.kelas==="string"&&r.kelas.trim()&&typeof r.mapel==="string"&&r.mapel.trim(),"missing class/subject");
     const start=Number(r.jamKeMulai),count=Number(r.jtm);
     requireOk(Number.isInteger(start)&&Number.isInteger(count)&&start>=1&&count>=1&&start+count-1<=max,"invalid timetable block");
