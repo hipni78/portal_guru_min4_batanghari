@@ -6,7 +6,7 @@ import android.os.SystemClock;
 public final class PhysicalAlarmReceiver extends BroadcastReceiver {
     static final String ACCOUNT="TEST-PHYSICAL-ACCOUNT",DEVICE="TEST-PHYSICAL-DEVICE",LEDGER="physical-once-ledger";
     static UnifiedScheduler.AndroidPlatform platform(Context c){return new UnifiedScheduler.AndroidPlatform(c,PhysicalAlarmReceiver.class,LEDGER);}
-    static boolean valid(UnifiedGate.Ticket t){return t!=null&&t.engine==UnifiedGate.Engine.V3&&ACCOUNT.equals(t.account)&&t.session.startsWith("physical-");}
+    static boolean valid(UnifiedGate.Ticket t){return t!=null&&t.engine==UnifiedGate.Engine.V3&&ACCOUNT.equals(t.account)&&PhysicalTestPolicy.validSession(t.session);}
     @Override public void onReceive(Context c,Intent i){
         // Record the system invocation BEFORE ticket parsing/DB transition. No raw ticket or account is exposed.
         PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_ENTRY pid="+android.os.Process.myPid()+" api="+android.os.Build.VERSION.SDK_INT+" elapsed="+SystemClock.elapsedRealtime()+" action_v3="+(i!=null&&UnifiedScheduler.V3_ACTION.equals(i.getAction())?1:0));

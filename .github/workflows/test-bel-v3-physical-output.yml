@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           bash test-jvm.sh | tee jvm-results.txt
-          grep -q '^TOTAL 52 physical policy checks PASS' jvm-results.txt
+          grep -q '^TOTAL 61 physical policy checks PASS' jvm-results.txt
           python3 tools/test_provision_voice.py 2>&1 | tee ui-policy-results.txt
           grep -q "Ran 20 tests" ui-policy-results.txt
           python3 tools/test_physical_ui.py 2>&1 | tee fresh-catalog-policy-results.txt
@@ -288,28 +288,34 @@ jobs:
             fi
             python3 tools/check_v03_evidence.py archive archived-evidence.db | tee archive-sqlite-results.txt
             rm -f archived-evidence.db archived-evidence.db-wal archived-evidence.db-shm
+            manual_output_lane manual
+          }
+          manual_output_lane() {
+            local label="$1"
+            adb shell appops set "$pkg" SCHEDULE_EXACT_ALARM allow
+            adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS
             adb logcat -c
             adb shell am start -W -n "$pkg/.PhysicalTestActivity"
-            python3 tools/physical_ui.py catalog 60 1 | tee manual-catalog-results.txt
+            python3 tools/physical_ui.py catalog 60 1 | tee "$label-catalog-results.txt"
             python3 tools/physical_ui.py tap_scroll 'Uji nada dan narasi langsung'
             python3 tools/physical_ui.py tap 'Ya, uji suara'
             # Actual callbacks only; wait for explicit native terminal marker.
             for n in $(seq 1 35); do
-              adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > manual-results.txt
-              if grep -Eq '^PASS_PHYSICAL_MANUAL_OUTPUT$|^PHYSICAL_MANUAL_NOT_PASS$' manual-results.txt; then break; fi
+              adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > "$label-results.txt"
+              if grep -Eq '^PASS_PHYSICAL_MANUAL_OUTPUT$|^PHYSICAL_MANUAL_NOT_PASS$' "$label-results.txt"; then break; fi
               sleep 1
             done
-            cat manual-results.txt
-            test "$(grep -c '^PHYSICAL_MANUAL_CONFIRMED$' manual-results.txt)" -eq 1
-            grep -qx 'PHYSICAL_MANUAL_STARTED interactive=1 offline=1' manual-results.txt
+            cat "$label-results.txt"
+            test "$(grep -c '^PHYSICAL_MANUAL_CONFIRMED$' "$label-results.txt")" -eq 1
+            grep -qx 'PHYSICAL_MANUAL_STARTED interactive=1 offline=1' "$label-results.txt"
             for marker in FOCUS_GRANTED ANDROID_TONE_ACCEPTED ANDROID_TONE_MEDIA_COMPLETED ANDROID_TTS_ON_START ANDROID_TTS_ON_DONE ANDROID_RELEASED; do
-              test "$(grep -c "^PHYSICAL_MANUAL_NATIVE 1 $marker$" manual-results.txt)" -eq 1
+              test "$(grep -c "^PHYSICAL_MANUAL_NATIVE 1 $marker$" "$label-results.txt")" -eq 1
             done
-            grep -Eq '^PHYSICAL_MANUAL_NATIVE 1 ANDROID_TONE_SOURCE source=LOCAL_PCM_WAV duration_ms=1[6-9][0-9][0-9] alarm_volume=[1-9][0-9]* alarm_max=[1-9][0-9]*$' manual-results.txt
-            grep -Eq '^PHYSICAL_MANUAL_NATIVE 1 ANDROID_TTS_SELECTED locale=id.*network_required=0 not_installed=0$' manual-results.txt
-            grep -qx 'PHYSICAL_MANUAL_TERMINAL reason=TTS_COMPLETE callbacks=1 released=1 witness=NOT_RECORDED' manual-results.txt
-            grep -qx 'PASS_PHYSICAL_MANUAL_OUTPUT' manual-results.txt
-            if grep -Eq '^PHYSICAL_MANUAL_NOT_PASS|^PHYSICAL_MANUAL_STORAGE_ERROR|^PHYSICAL_ALARM_REGISTERED|^PHYSICAL_ARMED|^PHYSICAL_RECEIVER_ENTRY|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_NATIVE ' manual-results.txt; then return 1; fi
+            grep -Eq '^PHYSICAL_MANUAL_NATIVE 1 ANDROID_TONE_SOURCE source=LOCAL_PCM_WAV duration_ms=1[6-9][0-9][0-9] alarm_volume=[1-9][0-9]* alarm_max=[1-9][0-9]*$' "$label-results.txt"
+            grep -Eq '^PHYSICAL_MANUAL_NATIVE 1 ANDROID_TTS_SELECTED locale=id.*network_required=0 not_installed=0$' "$label-results.txt"
+            grep -qx 'PHYSICAL_MANUAL_TERMINAL reason=TTS_COMPLETE callbacks=1 released=1 witness=NOT_RECORDED' "$label-results.txt"
+            grep -qx 'PASS_PHYSICAL_MANUAL_OUTPUT' "$label-results.txt"
+            if grep -Eq '^PHYSICAL_MANUAL_NOT_PASS|^PHYSICAL_MANUAL_STORAGE_ERROR|^PHYSICAL_ALARM_REGISTERED|^PHYSICAL_ARMED|^PHYSICAL_RECEIVER_ENTRY|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_NATIVE ' "$label-results.txt"; then return 1; fi
           }
           cancel_lane() {
             adb logcat -c
@@ -398,6 +404,15 @@ jobs:
             adb shell pm clear "$pkg" | tee "$1-reset-results.txt"
             grep -qx 'Success' "$1-reset-results.txt"
           }
+          # Fresh standalone manual lane does not depend on successful scheduled alarm/archival.
+          reset_pilot manual-standalone
+          set +e
+          (set -euo pipefail; manual_output_lane manual-standalone) 2>&1 | tee manual-standalone-lane-results.txt
+          standalone_rc=$?
+          set -e
+          standalone_ok=0; if [ "$standalone_rc" -eq 0 ]; then standalone_ok=1; fi
+          echo "PHYSICAL_UI_MANUAL_STANDALONE_LANE_OK=$standalone_ok"
+          reset_pilot forced
           # Independent fresh lanes; preserve all diagnostics, require ALL.
           set +e
           (set -euo pipefail; alarm_lane forced 1) 2>&1 | tee alarm-lane-results.txt
@@ -461,7 +476,7 @@ jobs:
           expiry_ok=0; if [ "$expiry_rc" -eq 0 ]; then expiry_ok=1; fi
           echo "PHYSICAL_UI_EXPIRY_LANE_OK=$expiry_ok"
           restore_power
-          test "$alarm_ok" -eq 1 && test "$screenoff_ok" -eq 1 && test "$cancel_ok" -eq 1 && test "$expiry_ok" -eq 1 && test "$manual_ok" -eq 1 && test "$retest_ok" -eq 1
+          test "$standalone_ok" -eq 1 && test "$alarm_ok" -eq 1 && test "$screenoff_ok" -eq 1 && test "$cancel_ok" -eq 1 && test "$expiry_ok" -eq 1 && test "$manual_ok" -eq 1 && test "$retest_ok" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -473,7 +488,7 @@ jobs:
             tests/pilot/bel-v3-physical-output/tts-ui-*.xml
           if-no-files-found: warn
           retention-days: 7
-      - name: Stage API36-tested APK and its SHA only after all six lanes pass
+      - name: Stage API36-tested APK and its SHA only after all seven lanes pass
         if: success() && matrix.api == 36
         run: |
           mkdir -p apk-candidate

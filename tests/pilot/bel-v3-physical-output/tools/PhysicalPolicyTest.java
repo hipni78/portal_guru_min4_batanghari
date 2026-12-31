@@ -58,6 +58,19 @@ public final class PhysicalPolicyTest {
     check(!PhysicalTestPolicy.withinDeliveryWindow(10000,20001,100000,110000),"Monotonic late delivery rejected");
     check(!PhysicalTestPolicy.withinDeliveryWindow(10000,10000,100000,110001),"Wall clock late delivery rejected");
     check(!PhysicalTestPolicy.withinDeliveryWindow(10000,9999,100000,100000),"Early delivery rejected");
+    java.util.UUID u=java.util.UUID.fromString("12345678-1234-4321-8123-abcdefabcdef");
+    String one=PhysicalTestPolicy.newSession(u),legacy="physical-"+u,old="physical-v03-"+u;
+    String two=PhysicalTestPolicy.newSession(java.util.UUID.fromString("12345678-1234-4321-8123-abcdefabcdee"));
+    check(one.equals("physical-v04-"+u)&&PhysicalTestPolicy.validSession(one),"Current generated v04 session accepted");
+    check(PhysicalTestPolicy.backgroundDatabaseName(one).equals("physical_gate_"+one+".db"),"Current v04 isolated database");
+    check(PhysicalTestPolicy.backgroundDatabaseName(old).equals("physical_gate_"+old+".db"),"v03 remains in same archived database");
+    check(PhysicalTestPolicy.backgroundDatabaseName(legacy).equals("min4_bell_background_test_only.db"),"v01/v02 original database preserved");
+    check(!PhysicalTestPolicy.backgroundDatabaseName(one).equals(PhysicalTestPolicy.backgroundDatabaseName(two)),"New distinct sessions cannot share database");
+    check(!PhysicalTestPolicy.backgroundDatabaseName(one).equals(PhysicalTestPolicy.backgroundDatabaseName(old)),"v03 and v04 DB distinct");
+    check(!PhysicalTestPolicy.validSession("physical-v05-"+u)&&!PhysicalTestPolicy.validSession("physical-v04-../../"+u),"Unknown version and path traversal blocked");
+    check(!PhysicalTestPolicy.validSession(null)&&!PhysicalTestPolicy.validSession("physical-v04-"+"-".repeat(36)),"Null and malformed UUID rejected");
+    boolean rejected=false;try{PhysicalTestPolicy.backgroundDatabaseName("physical-v04-invalid");}catch(IllegalArgumentException ex){rejected=true;}
+    check(rejected,"Invalid session cannot open any database");
     System.out.println("TOTAL "+count+" physical policy checks PASS");
   }
 }

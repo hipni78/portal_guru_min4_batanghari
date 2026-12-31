@@ -93,22 +93,27 @@ public final class PhysicalTestActivity extends Activity {
     }catch(RuntimeException e){status.setText("Bukti lokal tidak dapat dibaca; uji tidak diizinkan.");arm.setEnabled(false);retest.setEnabled(false);manualButton.setEnabled(false);}}
     private void confirmArm(){new AlertDialog.Builder(this).setTitle("Konfirmasi uji lokal").setMessage("Satu nada bel lokal dan narasi uji akan dijadwalkan sebagai alarm Android yang terlihat di sistem. Tidak ada pengumuman atau pengiriman ke orang lain. Kunci layar setelah waktu target ditampilkan. Lanjutkan?").setNegativeButton("Tidak",null).setPositiveButton("Ya, jadwalkan",(d,w)->armNow()).show();}
     private static String b64(byte[] x){return Base64.getUrlEncoder().withoutPadding().encodeToString(x);}
-    private void armNow(){String session="physical-v04-"+UUID.randomUUID();boolean began=false;
+    private void armNow(){String session=PhysicalTestPolicy.newSession(UUID.randomUUID());boolean began=false;String stage="PRECHECK";
         try(PhysicalEvidence e=new PhysicalEvidence(this)){
             if(manualActive()||!exact()||!notified()||!allowed()||!PhysicalConditions.offline(this)||!voiceReady){toast("Prasyarat berubah; pengujian tidak dijadwalkan");return;}
             UnifiedGate.Time t=UnifiedScheduler.now(this);long at=PhysicalTestPolicy.due(t.wall),end=Math.min(t.wall+PhysicalTestPolicy.LEASE,Instant.ofEpochMilli(t.wall).atOffset(ZoneOffset.ofHours(7)).toLocalDate().plusDays(1).atStartOfDay().toInstant(ZoneOffset.ofHours(7)).toEpochMilli());
             if(t.boot<0||!PhysicalTestPolicy.fits(t.wall,at,end)){toast("Waktu/boot tidak memenuhi batas uji; coba lagi nanti");return;}
             if(!(began=e.begin(session,at,Math.addExact(t.elapsed,at-t.wall),t.boot))){toast("Arsipkan hasil terminal dahulu; tidak ada pengulangan otomatis");return;}
+            stage="LEASE_SIGN";
             KeyPairGenerator gen=KeyPairGenerator.getInstance("EC");gen.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));KeyPair key=gen.generateKeyPair();
             String body=String.join("\n","MIN4-OFFLINE-TEST-V1",PhysicalAlarmReceiver.DEVICE,PhysicalAlarmReceiver.ACCOUNT,session,"1",""+t.wall,""+end,Lease.date(t.wall),"physical-one-shot","1","1",at+"|"+(at+PhysicalTestPolicy.DEADLINE)+"|PERGANTIAN_JAM");byte[] raw=body.getBytes(StandardCharsets.UTF_8);Signature signer=Signature.getInstance("SHA256withECDSA");signer.initSign(key.getPrivate());signer.update(raw);
+            stage="SESSION_DB_OPEN";
             try(SqliteStore db=SqliteStore.background(this,session)){
+                stage="LEASE_INSTALL";
                 UnifiedGate g=new UnifiedGate(db);if(g.view().claims!=0||g.view().specialClaims!=0)throw new IllegalStateException("test database not fresh");g.bind(PhysicalAlarmReceiver.DEVICE,PhysicalAlarmReceiver.ACCOUNT,session,b64(key.getPublic().getEncoded()));g.enabled(true);
                 if(!"INSTALLED".equals(g.install(b64(raw),b64(signer.sign()),t)))throw new IllegalStateException("lease rejected");
+                stage="ALARM_ACTIVATE";
                 if(!"COMMITTED".equals(new AlarmController(g,PhysicalAlarmReceiver.platform(this)).activate(UnifiedGate.Engine.V3)))throw new IllegalStateException("alarm rejected");
+                stage="ARM_COMMIT";
                 String marker="PHYSICAL_ARMED pid="+android.os.Process.myPid()+" due_wall="+at+" lead_ms="+(at-System.currentTimeMillis())+" durable_claims="+g.view().claims;
                 if(!e.transition(session,PhysicalEvidence.ARMED,marker,PhysicalEvidence.PREPARING))throw new IllegalStateException("arm evidence rejected");android.util.Log.i("MIN4PhysicalPilot",marker);
             }
-        }catch(Exception ex){if(began){revoke(session);PhysicalEvidence.move(this,session,PhysicalEvidence.FAILED,"PHYSICAL_ARM_FAILED "+ex.getClass().getSimpleName(),PhysicalEvidence.PREPARING,PhysicalEvidence.ARMED);}toast("Gagal menyiapkan uji, tidak ada pengulangan otomatis");}refresh();
+        }catch(Exception ex){if(began){boolean revoked=revoke(session);PhysicalEvidence.move(this,session,PhysicalEvidence.FAILED,"PHYSICAL_ARM_FAILED "+ex.getClass().getSimpleName()+" stage="+stage+" gate_revoked="+(revoked?1:0),PhysicalEvidence.PREPARING,PhysicalEvidence.ARMED);}toast("Gagal menyiapkan uji, tidak ada pengulangan otomatis");}refresh();
     }
     private boolean revoke(String session){try(SqliteStore db=SqliteStore.background(this,session)){
         UnifiedGate gate=new UnifiedGate(db);UnifiedScheduler.AndroidPlatform platform=PhysicalAlarmReceiver.platform(this);

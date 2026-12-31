@@ -2,6 +2,15 @@ package id.min4.bellphysicalpilot;
 
 /** A physical test is separate from emulator assertions. Real observed flags never get substituted. */
 final class PhysicalTestPolicy {
+    private static final String SESSION_UUID="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    static final String CURRENT_SESSION_PREFIX="physical-v04-";
+    static String newSession(java.util.UUID id){return CURRENT_SESSION_PREFIX+java.util.Objects.requireNonNull(id);}
+    static boolean validSession(String session){return session!=null&&session.matches("physical-(?:v03-|v04-)?"+SESSION_UUID);}
+    static String backgroundDatabaseName(String session){
+        if(!validSession(session))throw new IllegalArgumentException("physical session");
+        // Legacy v0.1/v0.2 keep their original DB; both newer versions retain distinct per-session gates.
+        return session.startsWith("physical-v03-")||session.startsWith("physical-v04-")?"physical_gate_"+session+".db":"min4_bell_background_test_only.db";
+    }
     static final long LEAD=40000L, LEASE=240000L, DEADLINE=10000L, OBSERVE_GRACE=35000L;
     static long due(long now){return Math.floorDiv(Math.addExact(now,LEAD+59999),60000)*60000;}
     static boolean fits(long now,long due,long expires){
