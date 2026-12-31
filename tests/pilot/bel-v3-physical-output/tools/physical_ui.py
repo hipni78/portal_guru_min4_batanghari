@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exact pilot UI taps and a fresh, correlated Android TTS catalog proof."""
-import os, re, subprocess, sys, time, xml.etree.ElementTree as ET
+import os, re, subprocess, sys, time, uuid, xml.etree.ElementTree as ET
+from pathlib import Path
 PKG='id.min4.bellphysicalpilot'
 SERIAL=os.environ.get('ANDROID_SERIAL','')
 PROBE=r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
@@ -23,6 +24,53 @@ def snapshot():
             if attempt==2:raise
             time.sleep(1)
 def app_nodes(root):return [n for n in root.iter('node') if n.get('package')==PKG]
+def result_proof(root,status,due_wall,due_elapsed):
+    """Only real app nodes: same terminal run, no synthetic or stale witness."""
+    if status not in ('TECHNICAL_PASS','FAILED'):return False
+    if not re.fullmatch(r'[1-9][0-9]*',str(due_wall)) or not re.fullmatch(r'[1-9][0-9]*',str(due_elapsed)):return False
+    nodes=[n.get('text','').splitlines() for n in app_nodes(root)]
+    headers=[lines for lines in nodes if any(x.startswith('Status uji: ') for x in lines)]
+    reports=[lines for lines in nodes if lines and lines[0]=='MIN4 PHYSICAL TEST ONLY']
+    if len(headers)!=1 or len(reports)!=1:return False
+    h,r=headers[0],reports[0]
+    expected_audibility='AUDIBILITY_NOT_OBSERVED' if status=='TECHNICAL_PASS' else 'TECHNICAL_NOT_PASS'
+    fields={'status':status,'due_wall':str(due_wall),'due_elapsed':str(due_elapsed),'observation':'NOT_RECORDED','audibility':expected_audibility}
+    return ([v for v in h if v.startswith('Status uji: ')]==['Status uji: '+status]
+        and [v for v in h if v.startswith('Saksi pengguna: ')]==['Saksi pengguna: belum dicatat (observation=NOT_RECORDED)']
+        and all([v for v in r if v.startswith(key+'=')]==[key+'='+value] for key,value in fields.items()))
+def capture_result(status,due_wall,due_elapsed,destination):
+    """Bounded fresh dump retry, without rearming or replaying a bell.
+
+    Unique remote path on every attempt prevents a failed UiAutomation process
+    from returning a previous valid XML. Save only an independently parsed,
+    same-run actual UI dump. No status or witness synthesis.
+    """
+    guard()
+    output=Path(destination)
+    if output.name!=str(output) or not re.fullmatch(r'ui-result-[a-z0-9-]+\.xml',output.name):raise ValueError('invalid result path')
+    output.unlink(missing_ok=True)
+    tmp=output.with_suffix('.xml.tmp')
+    tmp.unlink(missing_ok=True)
+    for attempt in range(5):
+        remote='/sdcard/min4physical-result-'+uuid.uuid4().hex+'.xml'
+        try:
+            adb('shell','uiautomator','dump',remote)
+            raw=adb('shell','cat',remote)
+            root=ET.fromstring(raw)
+            if not result_proof(root,status,due_wall,due_elapsed):raise ValueError('same-run terminal UI evidence mismatch')
+            tmp.write_text(raw,encoding='utf-8')
+            os.replace(tmp,output)
+            print(f'PHYSICAL_UI_RESULT_SAVED status={status} due_wall={due_wall} due_elapsed={due_elapsed} witness=NOT_RECORDED file={output}',flush=True)
+            return
+        except (subprocess.SubprocessError,ET.ParseError,ValueError) as ex:
+            tmp.unlink(missing_ok=True)
+            print('PHYSICAL_UI_RESULT_RETRY',attempt+1,type(ex).__name__,flush=True)
+            if attempt==4:raise RuntimeError('fresh correlated terminal UI evidence unavailable') from ex
+            time.sleep(2)
+        finally:
+            try:adb('shell','rm','-f',remote)
+            except subprocess.SubprocessError:pass
+
 def ready_ui(root):
     matches=[]
     for n in app_nodes(root):
@@ -93,4 +141,5 @@ if __name__=='__main__':
         mode=int(sys.argv[3])
         if mode not in (0,1):raise RuntimeError('invalid expected network state')
         catalog(sys.argv[2],mode)
+    elif sys.argv[1]=='result':capture_result(*sys.argv[2:6])
     else:run(sys.argv[1],sys.argv[2])
