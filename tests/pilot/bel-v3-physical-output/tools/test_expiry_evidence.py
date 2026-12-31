@@ -1,6 +1,6 @@
 """Synthetic parser/negative-case tests; not Android execution evidence."""
 import unittest
-from expiry_evidence import PKG, validate_state, validate_log
+from expiry_evidence import PKG, pilot_alarms, validate_state, validate_log
 
 DUE = 563567
 WALL = 1798662180000
@@ -61,6 +61,44 @@ class ExpiryEvidence(unittest.TestCase):
     def test_ambiguous_alarm_row(self):
         with self.assertRaises(ValueError):
             self.state("stopped", alarm=ALARM_HEADER+f"  Alarm{{bad {PKG}}}")
+
+    def test_actual_run_52912990001_idle_reference(self):
+        # Reduced real rows from the forced-idle lane, one each per API.
+        for alarm_id, wall, elapsed in (("bc7a18f", 1798698480000, 1305896),
+                                        ("1045dbc", 1798697400000, 239331)):
+            body = f"Alarm{{{alarm_id} type 0 origWhen {wall} whenElapsed {elapsed} {PKG}}}"
+            with self.subTest(alarm_id=alarm_id):
+                dump = ALARM_HEADER + f"    RTC_WAKEUP #6: {body}\n  Next wake from idle: {body}\n"
+                self.assertEqual(pilot_alarms(dump), [(wall, elapsed)])
+                self.assertIn("pending_alarms=1", self.state("armed", alarm=dump, due=elapsed, wall=wall))
+
+    def test_orphan_idle_reference_is_not_absence(self):
+        ref = ALARM.replace("    RTC_WAKEUP #3:", "  Next wake from idle:")
+        with self.assertRaises(ValueError):
+            self.state("stopped", alarm=ALARM_HEADER+ref)
+
+    def test_conflicting_idle_reference_rejected(self):
+        ref = ALARM.replace("    RTC_WAKEUP #3:", "  Next wake from idle:")
+        for wrong in (ref.replace("baec77a", "a1234"), ref.replace(str(WALL), str(WALL+1)),
+                      ref.replace(str(DUE), str(DUE+1))):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                self.state("armed", alarm=ALARM_HEADER+ALARM+wrong)
+
+    def test_duplicate_idle_reference_rejected(self):
+        ref = ALARM.replace("    RTC_WAKEUP #3:", "  Next wake from idle:")
+        with self.assertRaises(ValueError):
+            self.state("armed", alarm=ALARM_HEADER+ALARM+ref+ref)
+
+    def test_two_numbered_alarms_not_deduplicated(self):
+        ref = ALARM.replace("    RTC_WAKEUP #3:", "  Next wake from idle:")
+        for second in (ALARM.replace("#3", "#4"), ALARM.replace("#3", "#4").replace("baec77a", "a1234")):
+            with self.subTest(second=second), self.assertRaises(ValueError):
+                self.state("armed", alarm=ALARM_HEADER+ALARM+second+ref)
+
+    def test_unrecognized_reference_rejected(self):
+        ref = ALARM.replace("    RTC_WAKEUP #3:", "  Unknown summary:")
+        with self.assertRaises(ValueError):
+            self.state("armed", alarm=ALARM_HEADER+ALARM+ref)
 
     def test_stop_state(self):
         with self.assertRaises(ValueError):

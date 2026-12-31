@@ -54,19 +54,31 @@ def package_stopped(dump):
 def pilot_alarms(dump):
     require(re.search(r"(?m)^Current Alarm Manager state:\s*$", dump),
             "alarm_manager_dump_missing")
-    # The current numbered Alarm rows are directly evidenced by the previous
-    # API34/API36 OS dumps. Refuse any unfamiliar Alarm{...pilot...} format,
-    # rather than accepting a false absence. Historical stats alone do not count.
-    rows = []
+    # API34/36 run 52912990001: setAlarmClock prints the numbered
+    # pending RTC_WAKEUP row AND a "Next wake from idle" reference to
+    # the exact same Alarm object. Count only numbered rows, but verify
+    # the reference by object id AND both deadlines; never ignore an
+    # orphan, conflicting, duplicate or unfamiliar pilot Alarm row.
+    body = (r"Alarm\{([0-9a-f]+) type 0 origWhen (\d+) whenElapsed (\d+) "
+            + PKG_RE + r"\}")
+    numbered = []
+    references = []
     for line in dump.splitlines():
         if not re.search(r"Alarm\{[^}]*\b" + PKG_RE + r"(?:\s|\})", line):
             continue
-        match = re.fullmatch(
-            r"\s*RTC_WAKEUP #\d+: Alarm\{[0-9a-f]+ type 0 origWhen (\d+) whenElapsed (\d+) "
-            + PKG_RE + r"\}\s*", line)
+        match = re.fullmatch(r"\s*RTC_WAKEUP #\d+: " + body + r"\s*", line)
+        if match:
+            numbered.append((match[1], int(match[2]), int(match[3])))
+            continue
+        match = re.fullmatch(r"  Next wake from idle: " + body + r"\s*", line)
         require(match is not None, "unexpected_pilot_alarm_row")
-        rows.append((int(match[1]), int(match[2])))
-    return rows
+        references.append((match[1], int(match[2]), int(match[3])))
+    require(len(references) <= 1, "duplicate_pilot_idle_reference")
+    require(len({row[0] for row in numbered}) == len(numbered),
+            "duplicate_pilot_alarm_object")
+    for reference in references:
+        require(numbered.count(reference) == 1, "unmatched_pilot_idle_reference")
+    return [(wall, elapsed) for _, wall, elapsed in numbered]
 
 
 def pilot_processes(dump):

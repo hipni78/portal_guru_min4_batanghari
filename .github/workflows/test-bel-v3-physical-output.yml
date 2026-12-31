@@ -39,7 +39,7 @@ jobs:
           python3 tools/test_physical_ui.py 2>&1 | tee fresh-catalog-policy-results.txt
           grep -q "Ran 27 tests" fresh-catalog-policy-results.txt
           python3 tools/test_expiry_evidence.py 2>&1 | tee expiry-evidence-policy-results.txt
-          grep -q "Ran 33 tests" expiry-evidence-policy-results.txt
+          grep -q "Ran 39 tests" expiry-evidence-policy-results.txt
           python3 tools/test_v03_evidence.py 2>&1 | tee v03-evidence-policy-results.txt
           grep -q "Ran 12 tests" v03-evidence-policy-results.txt
           python3 tools/test_v04_bell.py 2>&1 | tee v04-bell-policy-results.txt
