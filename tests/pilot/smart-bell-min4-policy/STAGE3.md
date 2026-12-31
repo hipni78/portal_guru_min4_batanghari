@@ -1,0 +1,11 @@
+# Stage 3 — source snapshot adapter and schema audit (read-only candidate)
+
+Source audit: repository backend/Code.gs at pilot commit 5cc8a7d50df70be9b48d97497a39f3cf1e417078 uses DB_PORTAL_STATE chunks and fallback TB_GURU/TB_TENDIK/TB_JADWAL. Fallback does not supply full calendar settings/revision, so it is not accepted as authoritative without additional verification. TB_AKUN includes sensitive auth material: future audit must read only PTK ID, role and active state, never username, salt, hash or passwords. This module receives minimal account metadata from a trusted adapter, not the auth table itself. Portal session check writes last-seen; do not invoke it as a purported read-only production audit.
+
+Snapshot candidate: join timetable, roster, active account metadata and calendar allowlist; validate canonical jamStr against actual index.html functions and reject missing identities, role mismatches, overlapping teacher/class schedules, unknown calendar coverage or source code version. Calendar date coverage must be explicitly reviewed; existing calendar behavior suppresses regular bell on holiday/assessment/post-assessment. The content digest includes schedule, calendar, roster and coverage; capture time independent. Stable double-read detects mismatched projections but is not a proof of transactional atomicity. Future authoritative adapter must prove freshness/consistent revision at read and delivery. Actual cloud data, 315 blocks / 632 JTM / 17 rombel, account counts and calendar dates have not been verified in this stage. No private data is written. Test fixtures are synthetic, source functions are exact code excerpts from index.html.
+
+If actual teaching assignments include tendik with rangkapMengajar, do not silently drop or broadcast; this candidate intentionally blocks until Wakakur clarifies whether those assignments receive targeted lesson transitions. The current accepted role mapping treats kepala and wakakur as guru. UI and persistence remain pending until schema and access are verified; no new simulation UI.
+
+Run locally from repo root: node --test tests/pilot/smart-bell-min4-policy/*.test.cjs
+Expected 43 local tests (14 stage 1, 19 stage 2, 10 stage 3).
+No cloud connection, endpoint request, deploy, APK, branch main/DEV changes or production write. Previous v0.4 physical pilot remains frozen.
