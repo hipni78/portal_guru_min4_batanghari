@@ -62,7 +62,7 @@ def pilot_alarms(dump):
         if not re.search(r"Alarm\{[^}]*\b" + PKG_RE + r"(?:\s|\})", line):
             continue
         match = re.fullmatch(
-            r"\s*ELAPSED_WAKEUP #\d+: Alarm\{[0-9a-f]+ type 2 origWhen (\d+) whenElapsed (\d+) "
+            r"\s*RTC_WAKEUP #\d+: Alarm\{[0-9a-f]+ type 0 origWhen (\d+) whenElapsed (\d+) "
             + PKG_RE + r"\}\s*", line)
         require(match is not None, "unexpected_pilot_alarm_row")
         rows.append((int(match[1]), int(match[2])))
@@ -76,7 +76,7 @@ def pilot_processes(dump):
     return [line for line in lines[1:] if line == PKG or line.startswith(PKG + ":")]
 
 
-def validate_state(phase, package, alarms, processes, due_elapsed):
+def validate_state(phase, package, alarms, processes, due_elapsed, due_wall):
     stopped, expected_alarm_count, main_running = PHASES[phase]
     actual_stopped = package_stopped(package)
     rows = pilot_alarms(alarms)
@@ -84,7 +84,7 @@ def validate_state(phase, package, alarms, processes, due_elapsed):
     require(actual_stopped == stopped, "unexpected_stopped_state")
     require(len(rows) == expected_alarm_count, "unexpected_pending_alarm_count")
     if expected_alarm_count:
-        require(rows == [(due_elapsed, due_elapsed)], "alarm_deadline_mismatch")
+        require(rows[0][0] == due_wall and abs(rows[0][1]-due_elapsed) <= 2000, "alarm_deadline_mismatch")
     require(names == ([PKG] if main_running else []), "unexpected_pilot_processes")
     return (f"PHYSICAL_EXPIRY_OS_STATE phase={phase} stopped={int(stopped)} "
             f"pending_alarms={len(rows)} main_running={int(main_running)} bg_running=0")
@@ -110,10 +110,12 @@ def validate_log(phase, log, api, due_wall, due_elapsed):
                          + r" lead_ms=[1-9]\d* durable_claims=0", arms[0][1]),
             "armed_evidence_mismatch")
     require(re.fullmatch(r"PHYSICAL_ALARM_REGISTERED api=" + str(api)
-                         + r" method=ELAPSED_REALTIME_WAKEUP exact_allowed=1 pending_intent_present=1 due_elapsed="
+                         + r" method=ALARM_CLOCK_RTC_WAKEUP exact_allowed=1 pending_intent_present=1 due_elapsed="
                          + str(due_elapsed) + r" now_elapsed=\d+ lead_ms=[1-9]\d*", regs[0][1]),
             "registration_evidence_mismatch")
-    require(regs[0][0] < arms[0][0], "registration_order_invalid")
+    clock = [(i,line) for i,line in enumerate(lines) if line.startswith("PHYSICAL_ALARM_CLOCK_INFO ")]
+    require(len(clock)==1 and re.fullmatch(r"PHYSICAL_ALARM_CLOCK_INFO due_wall="+str(due_wall)+r" next_clock_matches=[01]", clock[0][1]),"alarm_clock_info_mismatch")
+    require(regs[0][0] < clock[0][0] < arms[0][0], "registration_order_invalid")
     expired = [(i, line) for i, line in enumerate(lines)
                if line.startswith("PHYSICAL_UNDELIVERED_EXPIRED")]
     revoked = [(i, line) for i, line in enumerate(lines)
@@ -141,6 +143,7 @@ def main():
     state = sub.add_parser("state")
     state.add_argument("phase", choices=PHASES)
     state.add_argument("due_elapsed", type=int)
+    state.add_argument("due_wall", type=int)
     state.add_argument("package")
     state.add_argument("alarms")
     state.add_argument("processes")
@@ -154,7 +157,7 @@ def main():
     try:
         if args.kind == "state":
             print(validate_state(args.phase, read(args.package), read(args.alarms),
-                                 read(args.processes), args.due_elapsed))
+                                 read(args.processes), args.due_elapsed, args.due_wall))
         else:
             print(validate_log(args.phase, read(args.file), args.api, args.due_wall, args.due_elapsed))
     except (ValueError, OSError) as exc:

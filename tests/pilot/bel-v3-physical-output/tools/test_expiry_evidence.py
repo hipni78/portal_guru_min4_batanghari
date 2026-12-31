@@ -6,24 +6,25 @@ DUE = 563567
 WALL = 1798662180000
 PACKAGE = f"Packages:\n  Package [{PKG}] (abc):\n    User 0: installed=true hidden=false stopped={{}} enabled=0\n"
 ALARM_HEADER = "Current Alarm Manager state:\n  Settings:\n"
-ALARM = f"    ELAPSED_WAKEUP #3: Alarm{{baec77a type 2 origWhen {DUE} whenElapsed {DUE} {PKG}}}\n"
+ALARM = f"    RTC_WAKEUP #3: Alarm{{baec77a type 0 origWhen {WALL} whenElapsed {DUE} {PKG}}}\n"
 OTHER = "    ELAPSED_WAKEUP #4: Alarm{123abc type 2 origWhen 100 whenElapsed 100 android}\n"
 PS = "NAME\ninit\nsystem_server\n"
-REGISTERED = f"PHYSICAL_ALARM_REGISTERED api=36 method=ELAPSED_REALTIME_WAKEUP exact_allowed=1 pending_intent_present=1 due_elapsed={DUE} now_elapsed=475756 lead_ms=87811"
+REGISTERED = f"PHYSICAL_ALARM_REGISTERED api=36 method=ALARM_CLOCK_RTC_WAKEUP exact_allowed=1 pending_intent_present=1 due_elapsed={DUE} now_elapsed=475756 lead_ms=87811"
 ARM = f"PHYSICAL_ARMED pid=6638 due_wall={WALL} lead_ms=87802 durable_claims=0"
-BASE = "\n".join((REGISTERED, ARM))
+CLOCK = f"PHYSICAL_ALARM_CLOCK_INFO due_wall={WALL} next_clock_matches=1"
+BASE = "\n".join((REGISTERED, CLOCK, ARM))
 EXPIRY = f"PHYSICAL_UNDELIVERED_EXPIRED reason=DELIVERY_NOT_COMMITTED now_elapsed={DUE+35000} due_elapsed={DUE}"
 REVOKE = "PHYSICAL_EXPIRY_GATE_REVOKED=1"
 TERMINAL = "\n".join((BASE, EXPIRY, REVOKE))
 
 
 class ExpiryEvidence(unittest.TestCase):
-    def state(self, phase, package=None, alarm=None, ps=None, due=DUE):
+    def state(self, phase, package=None, alarm=None, ps=None, due=DUE, wall=WALL):
         stopped = phase in ("stopped", "past_due_stopped")
         return validate_state(
             phase, PACKAGE.format("true" if stopped else "false") if package is None else package,
             ALARM_HEADER + OTHER + (ALARM if phase == "armed" else "") if alarm is None else alarm,
-            PS + ("" if stopped else PKG + "\n") if ps is None else ps, due)
+            PS + ("" if stopped else PKG + "\n") if ps is None else ps, due, wall)
 
     def test_all_phases(self):
         for phase in ("armed", "stopped", "past_due_stopped", "reopened", "final"):
@@ -31,7 +32,19 @@ class ExpiryEvidence(unittest.TestCase):
 
     def test_expected_alarm_due(self):
         with self.assertRaises(ValueError):
-            self.state("armed", due=DUE+1)
+            self.state("armed", due=DUE+2001)
+
+    def test_wrong_wall_clock(self):
+        with self.assertRaises(ValueError):
+            self.state("armed", wall=WALL+1)
+
+    def test_elapsed_alarm_not_accepted_as_clock(self):
+        with self.assertRaises(ValueError):
+            self.state("armed", alarm=ALARM_HEADER+ALARM.replace("RTC_WAKEUP","ELAPSED_WAKEUP").replace("type 0","type 2"))
+
+    def test_missing_clock_info(self):
+        with self.assertRaises(ValueError):
+            self.log("final", TERMINAL.replace(CLOCK+"\n",""))
 
     def test_no_alarm_after_stop(self):
         with self.assertRaises(ValueError):

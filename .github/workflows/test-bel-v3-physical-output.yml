@@ -33,15 +33,17 @@ jobs:
         run: |
           set -euo pipefail
           bash test-jvm.sh | tee jvm-results.txt
-          grep -q '^TOTAL 43 physical policy checks PASS' jvm-results.txt
+          grep -q '^TOTAL 52 physical policy checks PASS' jvm-results.txt
           python3 tools/test_provision_voice.py 2>&1 | tee ui-policy-results.txt
           grep -q "Ran 20 tests" ui-policy-results.txt
           python3 tools/test_physical_ui.py 2>&1 | tee fresh-catalog-policy-results.txt
           grep -q "Ran 27 tests" fresh-catalog-policy-results.txt
           python3 tools/test_expiry_evidence.py 2>&1 | tee expiry-evidence-policy-results.txt
-          grep -q "Ran 30 tests" expiry-evidence-policy-results.txt
+          grep -q "Ran 33 tests" expiry-evidence-policy-results.txt
           python3 tools/test_v03_evidence.py 2>&1 | tee v03-evidence-policy-results.txt
           grep -q "Ran 12 tests" v03-evidence-policy-results.txt
+          python3 tools/test_v04_bell.py 2>&1 | tee v04-bell-policy-results.txt
+          grep -q "Ran 6 tests" v04-bell-policy-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -56,7 +58,7 @@ jobs:
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
           "$aapt" dump badging "$apk" | tee manifest-results.txt
           "$aapt" dump permissions "$apk" | tee -a manifest-results.txt
-          grep -q "^package: name='id.min4.bellphysicalpilot' versionCode='3' versionName='0.3-physical-latency-diagnostic'" manifest-results.txt
+          grep -q "^package: name='id.min4.bellphysicalpilot' versionCode='4' versionName='0.4-physical-bell-clock-diagnostic'" manifest-results.txt
           if grep -q 'android.permission.INTERNET' manifest-results.txt; then echo 'PHYSICAL_BUILD_BLOCKER=INTERNET_PERMISSION'; exit 1; fi
           grep -q 'android.permission.ACCESS_NETWORK_STATE' manifest-results.txt
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' manifest-results.txt
@@ -176,7 +178,22 @@ jobs:
             echo "PHYSICAL_OS_ALARM_DUMP lane=$lane"
             grep -F "$pkg" "os-alarms-$lane-results.txt" | head -20 || true
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee "registered-$lane-results.txt"
-            grep -Eq "^PHYSICAL_ALARM_REGISTERED api=$TEST_API method=ELAPSED_REALTIME_WAKEUP exact_allowed=1 pending_intent_present=1 due_elapsed=[0-9]+ now_elapsed=[0-9]+ lead_ms=[1-9][0-9]*$" "registered-$lane-results.txt"
+            grep -Eq "^PHYSICAL_ALARM_REGISTERED api=$TEST_API method=ALARM_CLOCK_RTC_WAKEUP exact_allowed=1 pending_intent_present=1 due_elapsed=[0-9]+ now_elapsed=[0-9]+ lead_ms=[1-9][0-9]*$" "registered-$lane-results.txt"
+            local clock_due clock_elapsed
+            clock_due="$(sed -n 's/^PHYSICAL_ARMED .*due_wall=\([0-9]*\) .*/\1/p' "registered-$lane-results.txt" | tail -1)"
+            clock_elapsed="$(sed -n 's/^PHYSICAL_ALARM_REGISTERED .* due_elapsed=\([0-9]*\) .*/\1/p' "registered-$lane-results.txt" | tail -1)"
+            [[ "$clock_due" =~ ^[0-9]+$ && "$clock_elapsed" =~ ^[0-9]+$ ]]
+            grep -Eq "^PHYSICAL_ALARM_CLOCK_INFO due_wall=$clock_due next_clock_matches=[01]$" "registered-$lane-results.txt"
+            python3 - "$clock_due" "$clock_elapsed" "os-alarms-$lane-results.txt" <<'PYTHON'
+          import sys
+          sys.path.insert(0,"tools")
+          from expiry_evidence import pilot_alarms
+          from pathlib import Path
+          due,elapsed=map(int,sys.argv[1:3])
+          rows=pilot_alarms(Path(sys.argv[3]).read_text())
+          assert len(rows)==1 and rows[0][0]==due and abs(rows[0][1]-elapsed)<=2000,rows
+          print(f"PHYSICAL_OS_CLOCK_ALARM_VERIFIED due_wall={due} due_elapsed={elapsed} pending_alarms=1")
+          PYTHON
           }
           restore_power() {
             adb shell dumpsys deviceidle unforce || true
@@ -200,7 +217,9 @@ jobs:
             if [ "$force" -eq 1 ]; then
               adb shell dumpsys battery unplug
               adb shell cmd power set-mode 1
-              state_pattern="interactive=0 idle=1 power_save=1 offline=1"
+              # setAlarmClock may exit device idle shortly before dispatch; verify the
+              # actual state instead of substituting idle=1.
+              state_pattern="interactive=0 idle=[01] power_save=[01] offline=1"
             else
               restore_power
               # No force-idle or simulated battery saver in this screen-off lane.
@@ -209,7 +228,11 @@ jobs:
             fi
             adb shell input keyevent KEYCODE_SLEEP
             sleep 2
-            if [ "$force" -eq 1 ]; then adb shell dumpsys deviceidle force-idle | tee "idle-$lane-results.txt"; fi
+            if [ "$force" -eq 1 ]; then
+              adb shell dumpsys deviceidle force-idle | tee "idle-$lane-results.txt"
+              grep -q 'Now forced in to deep idle mode' "idle-$lane-results.txt"
+              echo 'PHYSICAL_FORCED_IDLE_REQUESTED=1 (actual states recorded at delivery)'
+            fi
             for n in $(seq 1 75); do
               adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > "alarm-$lane-results.txt"
               if grep -Eq '^PASS_PHYSICAL_TECHNICAL|^PHYSICAL_TECHNICAL_NOT_PASS|^PHYSICAL_BLOCKED|^PHYSICAL_FGS_BLOCKED' "alarm-$lane-results.txt"; then break; fi
@@ -227,7 +250,9 @@ jobs:
             grep -Eq "^PHYSICAL_FGS_STARTED .*$state_pattern" "alarm-$lane-results.txt"
             grep -q '^PHYSICAL_WAKE_ACQUIRED held=1' "alarm-$lane-results.txt"
             grep -q '^PHYSICAL_DURABLE_CLAIM .*action=START' "alarm-$lane-results.txt"
-            grep -q '^PHYSICAL_NATIVE_CALLBACKS focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1' "alarm-$lane-results.txt"
+            grep -Eq '^PHYSICAL_NATIVE [0-9]+ ANDROID_TONE_SOURCE source=LOCAL_PCM_WAV duration_ms=1[6-9][0-9][0-9] alarm_volume=[1-9][0-9]* alarm_max=[1-9][0-9]*$' "alarm-$lane-results.txt"
+            test "$(grep -Ec '^PHYSICAL_NATIVE [0-9]+ ANDROID_TONE_MEDIA_COMPLETED$' "alarm-$lane-results.txt")" -eq 1
+            grep -q '^PHYSICAL_NATIVE_CALLBACKS focus_granted=1 tone_accepted=1 tone_media_completed=1 tts_on_start=1 tts_on_done=1 released=1' "alarm-$lane-results.txt"
             grep -q '^PHYSICAL_SQLITE routine_claims=1 special_claims=0 owner_before_revoke=V3' "alarm-$lane-results.txt"
             grep -Eq "^PHYSICAL_TERMINAL reason=TTS_COMPLETE callbacks=1 wake_released=1 cleanup=1 $state_pattern" "alarm-$lane-results.txt"
             grep -q '^PHYSICAL_SERVICE_DESTROYED' "alarm-$lane-results.txt"
@@ -277,9 +302,10 @@ jobs:
             cat manual-results.txt
             test "$(grep -c '^PHYSICAL_MANUAL_CONFIRMED$' manual-results.txt)" -eq 1
             grep -qx 'PHYSICAL_MANUAL_STARTED interactive=1 offline=1' manual-results.txt
-            for marker in FOCUS_GRANTED ANDROID_TONE_ACCEPTED ANDROID_TONE_TIMER_DONE ANDROID_TTS_ON_START ANDROID_TTS_ON_DONE ANDROID_RELEASED; do
+            for marker in FOCUS_GRANTED ANDROID_TONE_ACCEPTED ANDROID_TONE_MEDIA_COMPLETED ANDROID_TTS_ON_START ANDROID_TTS_ON_DONE ANDROID_RELEASED; do
               test "$(grep -c "^PHYSICAL_MANUAL_NATIVE 1 $marker$" manual-results.txt)" -eq 1
             done
+            grep -Eq '^PHYSICAL_MANUAL_NATIVE 1 ANDROID_TONE_SOURCE source=LOCAL_PCM_WAV duration_ms=1[6-9][0-9][0-9] alarm_volume=[1-9][0-9]* alarm_max=[1-9][0-9]*$' manual-results.txt
             grep -Eq '^PHYSICAL_MANUAL_NATIVE 1 ANDROID_TTS_SELECTED locale=id.*network_required=0 not_installed=0$' manual-results.txt
             grep -qx 'PHYSICAL_MANUAL_TERMINAL reason=TTS_COMPLETE callbacks=1 released=1 witness=NOT_RECORDED' manual-results.txt
             grep -qx 'PASS_PHYSICAL_MANUAL_OUTPUT' manual-results.txt
@@ -306,11 +332,11 @@ jobs:
             if grep -Eq '^PHYSICAL_NATIVE .*ANDROID_TONE_ACCEPTED|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_ALARM_RECEIVED|^PHYSICAL_RECEIVER_ENTRY' cancel-results.txt; then echo 'PHYSICAL_CANCEL_BLOCKER=UNEXPECTED_DELIVERY_OR_OUTPUT'; return 1; fi
           }
           expiry_state() {
-            local phase="$1" due_elapsed="$2"
+            local phase="$1" due_elapsed="$2" due_wall="$3"
             adb shell dumpsys package "$pkg" > "expiry-package-$phase-results.txt"
             adb shell dumpsys alarm > "expiry-alarms-$phase-results.txt"
             adb shell ps -A -o NAME > "expiry-processes-$phase-results.txt"
-            python3 tools/expiry_evidence.py state "$phase" "$due_elapsed" \
+            python3 tools/expiry_evidence.py state "$phase" "$due_elapsed" "$due_wall" \
               "expiry-package-$phase-results.txt" "expiry-alarms-$phase-results.txt" "expiry-processes-$phase-results.txt" \
               | tee "expiry-state-$phase-results.txt"
           }
@@ -325,7 +351,7 @@ jobs:
             due="$(sed -n 's/^PHYSICAL_ARMED .*due_wall=\([0-9]*\) .*/\1/p' registered-expiry-results.txt | tail -1)"
             due_elapsed="$(sed -n 's/^PHYSICAL_ALARM_REGISTERED .* due_elapsed=\([0-9]*\) .*/\1/p' registered-expiry-results.txt | tail -1)"
             [[ "$due" =~ ^[0-9]+$ && "$due_elapsed" =~ ^[0-9]+$ ]]
-            expiry_state armed "$due_elapsed"
+            expiry_state armed "$due_elapsed" "$due"
             # Android rejected shell changing a private receiver component on
             # both APIs in run 52830882598. Do not elevate privileges or change
             # component state. Force-stop only our disposable test package:
@@ -334,7 +360,7 @@ jobs:
             before_stop="$(adb shell date +%s | tr -d '\r')"
             test "$before_stop" -lt "$((due/1000))"
             adb shell am force-stop --user 0 "$pkg"
-            expiry_state stopped "$due_elapsed"
+            expiry_state stopped "$due_elapsed" "$due"
             after_stop="$(adb shell date +%s | tr -d '\r')"
             test "$after_stop" -lt "$((due/1000))"
             echo "PHYSICAL_EXPIRY_CONTROLLED_FORCE_STOP=1 before_due=1 observed_epoch_s=$after_stop"
@@ -345,7 +371,7 @@ jobs:
             observed_now="$(adb shell date +%s | tr -d '\r')"
             test "$observed_now" -ge "$((due/1000+35))"
             echo "PHYSICAL_EXPIRY_WINDOW due_wall=$due observed_epoch_s=$observed_now"
-            expiry_state past_due_stopped "$due_elapsed"
+            expiry_state past_due_stopped "$due_elapsed" "$due"
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee expiry-before-reopen-results.txt
             python3 tools/expiry_evidence.py log before_reopen "$TEST_API" "$due" "$due_elapsed" expiry-before-reopen-results.txt
             restore_power
@@ -357,12 +383,12 @@ jobs:
             grep -q 'Status uji: FAILED' ui-result-expiry.xml
             grep -q 'observation=NOT_RECORDED' ui-result-expiry.xml
             grep -q 'audibility=TECHNICAL_NOT_PASS' ui-result-expiry.xml
-            expiry_state reopened "$due_elapsed"
+            expiry_state reopened "$due_elapsed" "$due"
             echo 'PHYSICAL_EXPIRY_REOPENED=1'
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee expiry-results.txt
             python3 tools/expiry_evidence.py log after_reopen "$TEST_API" "$due" "$due_elapsed" expiry-results.txt
             sleep 15
-            expiry_state final "$due_elapsed"
+            expiry_state final "$due_elapsed" "$due"
             adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee expiry-final-results.txt
             python3 tools/expiry_evidence.py log final "$TEST_API" "$due" "$due_elapsed" expiry-final-results.txt
           }

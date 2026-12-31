@@ -67,8 +67,8 @@ public final class PhysicalPlaybackService extends Service {
             main.postDelayed(watchdog,30000);main.postDelayed(guard,250);
             PlaybackLifecycle lifecycle=new PlaybackLifecycle(driver,(g,next,reason)->main.post(()->{
                 if(finished)return;
-                boolean evidence="TTS_COMPLETE".equals(reason)&&next&&contains(g,"FOCUS_GRANTED")&&contains(g,"ANDROID_TONE_ACCEPTED")&&contains(g,"ANDROID_TONE_TIMER_DONE")&&contains(g,"ANDROID_TTS_ON_START")&&contains(g,"ANDROID_TTS_ON_DONE")&&contains(g,"ANDROID_RELEASED")&&trace.stream().anyMatch(s->s.startsWith(g+" ANDROID_TTS_SELECTED locale=id")&&s.endsWith("network_required=0 not_installed=0"));
-                if(evidence)log("PHYSICAL_NATIVE_CALLBACKS focus_granted=1 tone_accepted=1 tts_on_start=1 tts_on_done=1 released=1");
+                boolean evidence="TTS_COMPLETE".equals(reason)&&next&&contains(g,"FOCUS_GRANTED")&&contains(g,"ANDROID_TONE_ACCEPTED")&&contains(g,"ANDROID_TONE_MEDIA_COMPLETED")&&contains(g,"ANDROID_TTS_ON_START")&&contains(g,"ANDROID_TTS_ON_DONE")&&contains(g,"ANDROID_RELEASED")&&trace.stream().anyMatch(s->s.startsWith(g+" ANDROID_TTS_SELECTED locale=id")&&s.endsWith("network_required=0 not_installed=0"));
+                if(evidence)log("PHYSICAL_NATIVE_CALLBACKS focus_granted=1 tone_accepted=1 tone_media_completed=1 tts_on_start=1 tts_on_done=1 released=1");
                 finish(reason,evidence);
             }));
             hub=new AudioHub(lifecycle);

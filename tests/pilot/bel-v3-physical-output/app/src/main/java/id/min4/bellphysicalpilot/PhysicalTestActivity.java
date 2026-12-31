@@ -20,7 +20,7 @@ import java.util.*;
 /** User-controlled, one-shot physical test UI. No production account or connection. */
 public final class PhysicalTestActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
-    private TextView status,report,voice,manualStatus;private Button arm,stop,heard,notHeard,retest,manualButton;private TextToSpeech catalog;
+    private TextView status,report,voice,manualStatus;private Button arm,stop,witness,retest,manualButton,manualWitness;private TextToSpeech catalog;
     private boolean resumed;private PhysicalManualOutput manual;
     private boolean voiceReady,probing;private int probeVersion;
     private final Runnable polling=new Runnable(){@Override public void run(){refresh();main.postDelayed(this,1000);}};
@@ -31,7 +31,7 @@ public final class PhysicalTestActivity extends Activity {
     @Override public void onCreate(Bundle saved){super.onCreate(saved);
         ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(16),dp(12),dp(16),dp(20));scroll.addView(root);setContentView(scroll);
         TextView title=label(root,"MIN4 · Uji bel lokal",25);title.setTextColor(GREEN);title.setTypeface(null,1);
-        label(root,"Aplikasi diagnostik mandiri. Tidak masuk akun, tidak terhubung ke portal. Satu bel per konfirmasi. Versi 0.3.",14);
+        label(root,"Aplikasi diagnostik mandiri. Tidak masuk akun, tidak terhubung ke portal. Satu bel per konfirmasi. Versi 0.4.",14);
         status=label(root,"Memeriksa kondisi...",15);voice=label(root,"Suara Indonesia offline: belum diperiksa",14);
         button(root,"Periksa suara offline",this::probeVoice);
         button(root,"Buka pengaturan suara Indonesia",this::openInstaller);
@@ -41,12 +41,12 @@ public final class PhysicalTestActivity extends Activity {
         arm=button(root,"Siapkan satu bel uji",this::confirmArm);
         label(root,"Setelah waktu tampil, kunci layar. Uji normal: tunggu sampai 35 detik setelah target. Bel yang terlambat di luar batas 10 detik tidak boleh diputar. Jangan menguji saat menunggu panggilan penting.",14);
         stop=button(root,"Batalkan uji / hentikan",this::cancel);
-        heard=button(root,"Saya mendengar nada dan narasi",()->observe("HEARD_BOTH"));
-        notHeard=button(root,"Tidak mendengar keduanya",()->observe("NOT_HEARD"));
+        witness=button(root,"Catat suara bel terjadwal yang terdengar",()->chooseWitness(false));
         button(root,"Salin hasil diagnostik",this::copyReport);
         retest=button(root,"Arsipkan hasil dan siapkan uji baru",this::confirmRetest);
         manualButton=button(root,"Uji nada dan narasi langsung",this::confirmManual);
         manualStatus=label(root,"Uji suara langsung: belum dijalankan",14);
+        manualWitness=button(root,"Catat suara uji langsung yang terdengar",()->chooseWitness(true));
         report=label(root,"",12);report.setTextIsSelectable(true);report.setTypeface(android.graphics.Typeface.MONOSPACE);
         refresh();
     }
@@ -88,12 +88,12 @@ public final class PhysicalTestActivity extends Activity {
         boolean terminal=r!=null&&PhysicalTestPolicy.terminal(r.status),manualActive=manualActive();
         text+="\nArsip uji: "+e.archiveCount();
         status.setText(text);arm.setEnabled(r==null&&ready&&!manualActive);stop.setEnabled(manualActive||(r!=null&&!terminal));
-        heard.setEnabled(terminal);notHeard.setEnabled(terminal);retest.setEnabled(terminal&&!manualActive&&e.archiveCount()<20);
+        witness.setEnabled(terminal);manualWitness.setEnabled(manual!=null&&manual.canObserve()&&!manualActive);retest.setEnabled(terminal&&!manualActive&&e.archiveCount()<20);
         manualButton.setEnabled(r==null&&ready&&!manualActive&&resumed&&PhysicalConditions.screenOn(this));report.setText(e.report());
     }catch(RuntimeException e){status.setText("Bukti lokal tidak dapat dibaca; uji tidak diizinkan.");arm.setEnabled(false);retest.setEnabled(false);manualButton.setEnabled(false);}}
-    private void confirmArm(){new AlertDialog.Builder(this).setTitle("Konfirmasi uji lokal").setMessage("Satu nada pendek dan narasi uji akan dijadwalkan. Tidak ada pengumuman atau pengiriman ke orang lain. Kunci layar setelah waktu target ditampilkan. Lanjutkan?").setNegativeButton("Tidak",null).setPositiveButton("Ya, jadwalkan",(d,w)->armNow()).show();}
+    private void confirmArm(){new AlertDialog.Builder(this).setTitle("Konfirmasi uji lokal").setMessage("Satu nada bel lokal dan narasi uji akan dijadwalkan sebagai alarm Android yang terlihat di sistem. Tidak ada pengumuman atau pengiriman ke orang lain. Kunci layar setelah waktu target ditampilkan. Lanjutkan?").setNegativeButton("Tidak",null).setPositiveButton("Ya, jadwalkan",(d,w)->armNow()).show();}
     private static String b64(byte[] x){return Base64.getUrlEncoder().withoutPadding().encodeToString(x);}
-    private void armNow(){String session="physical-v03-"+UUID.randomUUID();boolean began=false;
+    private void armNow(){String session="physical-v04-"+UUID.randomUUID();boolean began=false;
         try(PhysicalEvidence e=new PhysicalEvidence(this)){
             if(manualActive()||!exact()||!notified()||!allowed()||!PhysicalConditions.offline(this)||!voiceReady){toast("Prasyarat berubah; pengujian tidak dijadwalkan");return;}
             UnifiedGate.Time t=UnifiedScheduler.now(this);long at=PhysicalTestPolicy.due(t.wall),end=Math.min(t.wall+PhysicalTestPolicy.LEASE,Instant.ofEpochMilli(t.wall).atOffset(ZoneOffset.ofHours(7)).toLocalDate().plusDays(1).atStartOfDay().toInstant(ZoneOffset.ofHours(7)).toEpochMilli());
@@ -126,7 +126,7 @@ public final class PhysicalTestActivity extends Activity {
             }catch(RuntimeException ex){toast("Arsip belum terverifikasi; jangan jadwalkan ulang.");}refresh();
         }).show();}
     private void confirmManual(){new AlertDialog.Builder(this).setTitle("Konfirmasi uji suara langsung")
-        .setMessage("Satu nada pendek dan narasi uji akan diputar sekarang, bukan alarm atau pengumuman. Tetap di layar ini, mode pesawat dan Wi-Fi mati.").setNegativeButton("Tidak",null)
+        .setMessage("Nada bel lokal akan diputar lebih dahulu, lalu narasi uji, bukan alarm atau pengumuman. Tetap di layar ini, mode pesawat dan Wi-Fi mati.").setNegativeButton("Tidak",null)
         .setPositiveButton("Ya, uji suara",(d,w)->{
             if(manualActive()||!resumed||!voiceReady)return;
             manualStatus.setText("Uji suara langsung: BERJALAN");
@@ -139,6 +139,13 @@ public final class PhysicalTestActivity extends Activity {
         if(!stopped&&Arrays.asList(PhysicalEvidence.PREPARING,PhysicalEvidence.ARMED).contains(r.status))PhysicalEvidence.move(this,r.session,revoked?PhysicalEvidence.CANCELLED:PhysicalEvidence.FAILED,"PHYSICAL_CANCEL_GATE_REVOKED="+(revoked?1:0),PhysicalEvidence.CANCEL_REQUESTED);
         if(!revoked)toast("Pembersihan alarm belum terverifikasi; jangan jadwalkan lagi. Hapus aplikasi uji bila perlu.");
     }catch(RuntimeException e){toast("Pembatalan belum terverifikasi. Hapus aplikasi uji bila perlu.");}refresh();}
+    private void chooseWitness(boolean direct){
+        String[] labels={"Nada bel DAN narasi","Hanya nada bel","Hanya narasi","Tidak terdengar keduanya"};
+        String[] values={"HEARD_BOTH","TONE_ONLY","SPEECH_ONLY","NOT_HEARD"};
+        new AlertDialog.Builder(this).setTitle(direct?"Apa yang Bapak/Ibu dengar pada uji langsung?":"Apa yang terdengar dari bel terjadwal?")
+            .setItems(labels,(d,which)->{if(direct){if(manual!=null&&manual.observe(values[which]))toast("Saksi uji langsung: "+labels[which]);}else observe(values[which]);refresh();})
+            .setNegativeButton("Batal",null).show();
+    }
     private void observe(String observation){try(PhysicalEvidence e=new PhysicalEvidence(this)){PhysicalEvidence.Run r=e.read();if(r!=null)e.observe(r.session,observation);}refresh();}
     private void copyReport(){refresh();try(PhysicalEvidence e=new PhysicalEvidence(this)){android.content.ClipboardManager c=getSystemService(android.content.ClipboardManager.class);if(c!=null){c.setPrimaryClip(ClipData.newPlainText("MIN4 uji lokal",e.fullReport()));toast("Hasil disalin; kirim setelah internet aktif kembali");}}}
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}

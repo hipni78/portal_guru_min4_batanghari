@@ -19,7 +19,7 @@ final class PhysicalManualOutput {
     private final Set<String> trace=new HashSet<>();
     private final String session="manual-"+UUID.randomUUID();
     private final NativeAudioDriver driver;
-    private boolean active,evidenceOk=true;
+    private boolean active,evidenceOk=true,completed;
     private final long generation=1;
     private final Runnable guard=new Runnable(){public void run(){
         if(!active)return;
@@ -31,6 +31,10 @@ final class PhysicalManualOutput {
         driver=new NativeAudioDriver(c,this::nativeLog);
     }
     boolean active(){return active;}
+    boolean canObserve(){return completed&&!active&&evidenceOk;}
+    boolean observe(String observation){if(!canObserve()||!PhysicalTestPolicy.validObservation(observation))return false;
+        log("PHYSICAL_MANUAL_USER_OBSERVATION "+observation);return evidenceOk;}
+
     private boolean safe(){try(PhysicalEvidence e=new PhysicalEvidence(c)){
         return PhysicalTestPolicy.manualAllowed(true,e.read()==null,visible.getAsBoolean(),
             PhysicalConditions.screenOn(c),PhysicalConditions.offline(c),driver.allowed());
@@ -70,11 +74,12 @@ final class PhysicalManualOutput {
         boolean safeEnd=safe(),released=true;
         try{driver.release(generation);}catch(RuntimeException ex){released=false;}
         boolean pass=evidenceOk&&safeEnd&&released&&callback&&"TTS_COMPLETE".equals(why)&&has("FOCUS_GRANTED")
-            &&has("ANDROID_TONE_ACCEPTED")&&has("ANDROID_TONE_TIMER_DONE")&&has("ANDROID_TTS_ON_START")&&has("ANDROID_TTS_ON_DONE")&&has("ANDROID_RELEASED")
+            &&has("ANDROID_TONE_ACCEPTED")&&has("ANDROID_TONE_MEDIA_COMPLETED")&&has("ANDROID_TTS_ON_START")&&has("ANDROID_TTS_ON_DONE")&&has("ANDROID_RELEASED")
             &&trace.stream().anyMatch(x->x.startsWith(generation+" ANDROID_TTS_SELECTED locale=id")&&x.endsWith("network_required=0 not_installed=0"));
         log("PHYSICAL_MANUAL_TERMINAL reason="+why+" callbacks="+(pass?1:0)+" released="+(has("ANDROID_RELEASED")?1:0)+" witness=NOT_RECORDED");
         if(pass&&evidenceOk){log("PASS_PHYSICAL_MANUAL_OUTPUT");}
         if(!pass||!evidenceOk){log("PHYSICAL_MANUAL_NOT_PASS");}
+        completed=true;
         result.accept(pass&&evidenceOk?"TEKNIS LULUS (suara fisik belum dicatat)":"GAGAL / DIHENTIKAN");
     }
 }

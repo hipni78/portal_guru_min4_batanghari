@@ -17,6 +17,9 @@ public final class PhysicalAlarmReceiver extends BroadcastReceiver {
         try{
             if(!PhysicalEvidence.move(c,t.session,PhysicalEvidence.DELIVERED,observed,PhysicalEvidence.ARMED)){PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_REJECTED reason=NOT_ARMED_OR_STALE");return;}
         }catch(RuntimeException ex){PhysicalEvidence.receiverTrace(c,"PHYSICAL_RECEIVER_REJECTED reason=STORAGE_TRANSITION_ERROR");return;}
+        if(!PhysicalTestPolicy.withinDeliveryWindow(t.elapsedAt,SystemClock.elapsedRealtime(),t.at,System.currentTimeMillis())){
+            PhysicalEvidence.move(c,t.session,PhysicalEvidence.FAILED,"PHYSICAL_BLOCKED delivery_outside_window",PhysicalEvidence.DELIVERED);return;
+        }
         if(!PhysicalConditions.screenOff(c)||!PhysicalConditions.offline(c)){
             PhysicalEvidence.move(c,t.session,PhysicalEvidence.FAILED,"PHYSICAL_BLOCKED screen_or_network "+PhysicalConditions.states(c),PhysicalEvidence.DELIVERED);return;
         }

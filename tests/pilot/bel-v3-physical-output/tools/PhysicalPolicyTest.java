@@ -49,6 +49,15 @@ public final class PhysicalPolicyTest {
     check(!PhysicalTestPolicy.mayArchive("FAILED",true,true,true),"Manual overlap blocks archive");
     check(PhysicalTestPolicy.elapsedDelay(100,163)==63&&PhysicalTestPolicy.elapsedDelay(-1,50)==-1&&PhysicalTestPolicy.elapsedDelay(50,49)==-1,"Monotonic timing does not invent delay");
     check(PhysicalTestPolicy.DEADLINE==10000&&Lease.MAX_LATE==10000,"Original late cutoff retained");
+    check(PhysicalTestPolicy.validObservation("SPEECH_ONLY")&&"USER_HEARD_SPEECH_ONLY".equals(PhysicalTestPolicy.audibleStatus(true,"SPEECH_ONLY")),"Speech-only witness");
+    check(PhysicalTestPolicy.validObservation("TONE_ONLY")&&"USER_HEARD_TONE_ONLY".equals(PhysicalTestPolicy.audibleStatus(true,"TONE_ONLY")),"Tone-only witness");
+    check(!PhysicalTestPolicy.validObservation("UNKNOWN"),"Unknown witness rejected");
+    check("TECHNICAL_NOT_PASS".equals(PhysicalTestPolicy.audibleStatus(false,"SPEECH_ONLY")),"Physical witness does not fabricate technical pass");
+    check(PhysicalTestPolicy.withinDeliveryWindow(10000,10000,100000,100000),"Exact delivery allowed");
+    check(PhysicalTestPolicy.withinDeliveryWindow(10000,20000,100000,110000),"Ten-second boundary allowed");
+    check(!PhysicalTestPolicy.withinDeliveryWindow(10000,20001,100000,110000),"Monotonic late delivery rejected");
+    check(!PhysicalTestPolicy.withinDeliveryWindow(10000,10000,100000,110001),"Wall clock late delivery rejected");
+    check(!PhysicalTestPolicy.withinDeliveryWindow(10000,9999,100000,100000),"Early delivery rejected");
     System.out.println("TOTAL "+count+" physical policy checks PASS");
   }
 }

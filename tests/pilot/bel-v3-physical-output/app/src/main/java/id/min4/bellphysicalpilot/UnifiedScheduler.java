@@ -62,13 +62,21 @@ public final class UnifiedScheduler {
         @Override public void arm(UnifiedGate.Ticket x){
             AlarmManager m=manager();if(m==null||!exactAllowed())throw new IllegalStateException("Exact alarm unavailable");
             PendingIntent pi=PendingIntent.getBroadcast(c,0,intent(c,x,receiver),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
-            m.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.elapsedAt,pi);
             if(receiver==PhysicalAlarmReceiver.class){
+                // Explicit, user-visible, one-shot alarm clock. No duplicate/fallback alarm.
+                PendingIntent view=PendingIntent.getActivity(c,0,new Intent(c,PhysicalTestActivity.class)
+                    .setAction("id.min4.bellphysicalpilot.VIEW_TEST_ALARM"),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+                m.setAlarmClock(new AlarmManager.AlarmClockInfo(x.at,view),pi);
                 long elapsed=SystemClock.elapsedRealtime();
                 boolean present=PendingIntent.getBroadcast(c,0,base(c,receiver,x.engine,x.epoch,x.digest,x.at),PendingIntent.FLAG_NO_CREATE|PendingIntent.FLAG_IMMUTABLE)!=null;
-                PhysicalEvidence.log(c,x.session,"PHYSICAL_ALARM_REGISTERED api="+Build.VERSION.SDK_INT+" method=ELAPSED_REALTIME_WAKEUP exact_allowed="+(exactAllowed()?1:0)+" pending_intent_present="+(present?1:0)+" due_elapsed="+x.elapsedAt+" now_elapsed="+elapsed+" lead_ms="+(x.elapsedAt-elapsed));
+                AlarmManager.AlarmClockInfo next=m.getNextAlarmClock();
+                // The next system alarm can legitimately be somebody else's earlier alarm.
+                boolean nextMatches=next!=null&&next.getTriggerTime()==x.at;
+                PhysicalEvidence.log(c,x.session,"PHYSICAL_ALARM_REGISTERED api="+Build.VERSION.SDK_INT+" method=ALARM_CLOCK_RTC_WAKEUP exact_allowed="+(exactAllowed()?1:0)+" pending_intent_present="+(present?1:0)+" due_elapsed="+x.elapsedAt+" now_elapsed="+elapsed+" lead_ms="+(x.elapsedAt-elapsed));
+                PhysicalEvidence.log(c,x.session,"PHYSICAL_ALARM_CLOCK_INFO due_wall="+x.at+" next_clock_matches="+(nextMatches?1:0));
                 if(!present)throw new IllegalStateException("PendingIntent missing after scheduling");
-            }
+            }else m.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP,x.elapsedAt,pi);
+
         }
         void cancelRecord(String k){
             String[] p=k.split("\\|",-1);if(p.length!=4)throw new IllegalStateException("Bad alarm ledger");

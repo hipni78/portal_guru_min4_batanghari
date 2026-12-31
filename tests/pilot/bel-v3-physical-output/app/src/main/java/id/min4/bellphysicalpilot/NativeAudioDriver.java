@@ -14,8 +14,8 @@ final class NativeAudioDriver implements PlaybackLifecycle.Driver {
     private final Context c;private final Handler h=new Handler(Looper.getMainLooper());
     private final AudioManager am;private final NotificationManager nm;private final Consumer<String> evidence;
     private boolean personalMuted;
-    private Long active;private AudioFocusRequest request;private ToneGenerator tone;private TextToSpeech tts;
-    private boolean focusGranted=false;
+    private Long active;private AudioFocusRequest request;private MediaPlayer tone;private TextToSpeech tts;
+    private boolean focusGranted=false;private Consumer<String> focusLost;
     NativeAudioDriver(Context c,Consumer<String> evidence){this.c=c.getApplicationContext();am=c.getSystemService(AudioManager.class);nm=c.getSystemService(NotificationManager.class);this.evidence=evidence;}
     void mute(boolean muted){personalMuted=muted;}
     private void log(long g,String s){evidence.accept(g+" "+s);}
@@ -29,7 +29,7 @@ final class NativeAudioDriver implements PlaybackLifecycle.Driver {
     private AudioAttributes attrs(int content){return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(content).build();}
     @Override public boolean focus(long g,Consumer<String> lost){
         if(active!=null||!allowed())return false;
-        active=g;
+        active=g;focusLost=lost;
         request=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attrs(AudioAttributes.CONTENT_TYPE_SONIFICATION))
             .setAcceptsDelayedFocusGain(false).setWillPauseWhenDucked(true)
@@ -45,15 +45,29 @@ final class NativeAudioDriver implements PlaybackLifecycle.Driver {
     },250);}
     @Override public boolean tone(long g,Runnable done){
         if(!current(g)||!focusGranted||!allowed())return false;
-        tone=new ToneGenerator(AudioManager.STREAM_ALARM,30);
-        // Basic signaling beep only. Duration completion is a timer, not acoustic measurement.
-        if(!tone.startTone(ToneGenerator.TONE_PROP_BEEP,700)){log(g,"TONE_REJECTED");return false;}
-        log(g,"ANDROID_TONE_ACCEPTED");
-        h.postDelayed(()->{if(!current(g))return;try{releaseTone();log(g,"ANDROID_TONE_TIMER_DONE");done.run();}
-            catch(RuntimeException e){log(g,"TONE_TIMER_ERROR");/* lifecycle watchdog will fail closed */}},850);
-        return true;
+        int audioSession=am.generateAudioSessionId();
+        if(audioSession==AudioManager.ERROR){log(g,"TONE_SESSION_ERROR");return false;}
+        try{
+            final MediaPlayer player=MediaPlayer.create(c,R.raw.min4_test_bell,attrs(AudioAttributes.CONTENT_TYPE_SONIFICATION),audioSession);
+            if(player==null){log(g,"TONE_CREATE_ERROR");return false;}
+            tone=player;
+            log(g,"ANDROID_TONE_SOURCE source=LOCAL_PCM_WAV duration_ms="+player.getDuration()+" alarm_volume="+am.getStreamVolume(AudioManager.STREAM_ALARM)+" alarm_max="+am.getStreamMaxVolume(AudioManager.STREAM_ALARM));
+            if(player.getDuration()<1600||player.getDuration()>2200){log(g,"TONE_DURATION_ERROR");return false;}
+            player.setOnErrorListener((mp,what,extra)->{
+                if(current(g)&&tone==mp){log(g,"TONE_MEDIA_ERROR "+what+" "+extra);Consumer<String> cb=focusLost;if(cb!=null)cb.accept("TONE_MEDIA_ERROR");}
+                return true;
+            });
+            player.setOnCompletionListener(mp->{
+                if(!current(g)||tone!=mp)return;
+                try{releaseTone();log(g,"ANDROID_TONE_MEDIA_COMPLETED");done.run();}
+                catch(RuntimeException ex){log(g,"TONE_RELEASE_ERROR");Consumer<String> cb=focusLost;if(cb!=null)cb.accept("TONE_RELEASE_ERROR");}
+            });
+            player.start();
+            log(g,"ANDROID_TONE_ACCEPTED");
+            return true;
+        }catch(RuntimeException ex){log(g,"TONE_MEDIA_EXCEPTION");return false;}
     }
-    private void releaseTone(){if(tone!=null){ToneGenerator t=tone;tone=null;try{t.stopTone();}finally{t.release();}}}
+    private void releaseTone(){if(tone!=null){MediaPlayer t=tone;tone=null;t.release();}}
     private static boolean notInstalled(Voice v){return v.getFeatures()!=null&&v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED);}
     private static boolean eligible(Voice v){return v!=null&&TtsVoicePolicy.eligible(v.getLocale(),v.isNetworkConnectionRequired(),notInstalled(v));}
     @Override public boolean speech(long g,PlaybackLifecycle.SpeechCompletion completion){
@@ -119,7 +133,7 @@ final class NativeAudioDriver implements PlaybackLifecycle.Driver {
         try{releaseTone();}catch(RuntimeException ex){failure=true;}
         TextToSpeech engine=tts;tts=null;
         if(engine!=null){try{engine.stop();}catch(RuntimeException ex){failure=true;}try{engine.shutdown();}catch(RuntimeException ex){failure=true;}}
-        AudioFocusRequest req=request;request=null;focusGranted=false;
+        AudioFocusRequest req=request;request=null;focusGranted=false;focusLost=null;
         if(req!=null){try{am.abandonAudioFocusRequest(req);}catch(RuntimeException ex){failure=true;}}
         log(g,failure?"ANDROID_RELEASE_FAILED":"ANDROID_RELEASED");
         if(failure)throw new IllegalStateException("Android audio release failed");

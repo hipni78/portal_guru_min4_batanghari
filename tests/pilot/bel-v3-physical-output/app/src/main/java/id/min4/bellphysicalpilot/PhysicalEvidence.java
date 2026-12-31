@@ -78,7 +78,7 @@ final class PhysicalEvidence extends SQLiteOpenHelper {
         try(PhysicalEvidence e=new PhysicalEvidence(c)){e.recordCurrentArmed(marker);}
         catch(RuntimeException ex){android.util.Log.i("MIN4PhysicalPilot","PHYSICAL_RECEIVER_TRACE_STORAGE_ERROR "+ex.getClass().getSimpleName());}
     }
-    boolean observe(String session,String observation){if(!"HEARD_BOTH".equals(observation)&&!"NOT_HEARD".equals(observation))return false;
+    boolean observe(String session,String observation){if(!PhysicalTestPolicy.validObservation(observation))return false;
         SQLiteDatabase d=getWritableDatabase();d.beginTransaction();try{Run r=read(d);if(r==null||!session.equals(r.session)||(!PASS.equals(r.status)&&!FAILED.equals(r.status)&&!CANCELLED.equals(r.status)))return false;
         ContentValues row=new ContentValues();row.put("observation",observation);d.update("run",row,"session=?",new String[]{session});event(d,session,"PHYSICAL_USER_OBSERVATION "+observation);d.setTransactionSuccessful();return true;}finally{d.endTransaction();}}
     String report(){Run r=read();return r==null?"Belum ada uji. Tidak ada alarm aktif.":runReport(r);}
