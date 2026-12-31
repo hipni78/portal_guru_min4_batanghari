@@ -32,7 +32,7 @@ public final class PhysicalPlaybackService extends Service {
         boolean wakeReleased=wake==null||!wake.isHeld();
         if(foreground){try{stopForeground(STOP_FOREGROUND_REMOVE);}catch(RuntimeException e){ok=false;}foreground=false;}
         int routine=-1,special=-1;String owner="UNKNOWN";
-        if(!session.isEmpty())try(SqliteStore db=SqliteStore.background(this)){UnifiedGate g=new UnifiedGate(db);UnifiedGate.View v=g.view();routine=v.claims;special=v.specialClaims;owner=v.owner.name();g.logout();}catch(RuntimeException e){ok=false;}
+        if(!session.isEmpty())try(SqliteStore db=SqliteStore.background(this,session)){UnifiedGate g=new UnifiedGate(db);UnifiedGate.View v=g.view();routine=v.claims;special=v.specialClaims;owner=v.owner.name();g.logout();}catch(RuntimeException e){ok=false;}
         log("PHYSICAL_SQLITE routine_claims="+routine+" special_claims="+special+" owner_before_revoke="+owner);
         boolean running=PhysicalEvidence.state(this,session,PhysicalEvidence.RUNNING);
         boolean screen=PhysicalConditions.screenOff(this),offline=PhysicalConditions.offline(this)&&!networkAppeared;
@@ -44,7 +44,7 @@ public final class PhysicalPlaybackService extends Service {
         stopSelf();
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(started)return START_NOT_STICKY;started=true;
+        if(started)return START_NOT_STICKY;started=true;long serviceEntry=SystemClock.elapsedRealtime();
         UnifiedGate.Ticket ticket=UnifiedScheduler.ticket(intent);if(PhysicalAlarmReceiver.valid(ticket))session=ticket.session;
         try{
             NotificationManager nm=getSystemService(NotificationManager.class);if(nm==null)throw new IllegalStateException("notification service");
@@ -52,8 +52,12 @@ public final class PhysicalPlaybackService extends Service {
             Notification n=new Notification.Builder(this,"min4-local-physical").setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("MIN4 – Uji bel lokal").setContentText("Satu uji lokal, bukan pengumuman").setOngoing(true).build();
             startForeground(3402,n,ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);foreground=true;
             if(session.isEmpty()||!PhysicalEvidence.move(this,session,PhysicalEvidence.RUNNING,"PHYSICAL_FGS_STARTED pid="+android.os.Process.myPid()+" "+PhysicalConditions.states(this),PhysicalEvidence.DELIVERED)){finish("TICKET_NOT_ARMED",false);return START_NOT_STICKY;}
+            long request=intent.getLongExtra("physical_fgs_request_elapsed",-1),startedAt=SystemClock.elapsedRealtime();
+            log("PHYSICAL_TIMING_FGS request_elapsed="+request+" service_entry_elapsed="+serviceEntry+" foreground_elapsed="+startedAt+" request_to_entry_ms="+PhysicalTestPolicy.elapsedDelay(request,serviceEntry)+" request_to_foreground_ms="+PhysicalTestPolicy.elapsedDelay(request,startedAt)+" due_to_foreground_ms="+PhysicalTestPolicy.elapsedDelay(ticket.elapsedAt,startedAt));
             NativeAudioDriver driver=new NativeAudioDriver(this,this::driverLog);
-            if(!PhysicalTestPolicy.admissible(true,false,PhysicalConditions.screenOff(this),PhysicalConditions.offline(this),driver.allowed())){finish("DEVICE_POLICY_OR_SCREEN_OR_NETWORK",false);return START_NOT_STICKY;}
+            boolean screenOff=PhysicalConditions.screenOff(this),offline=PhysicalConditions.offline(this),audioAllowed=driver.allowed();
+            log("PHYSICAL_TIMING_PRECHECK screen_off="+(screenOff?1:0)+" offline="+(offline?1:0)+" audio_allowed="+(audioAllowed?1:0)+" elapsed="+SystemClock.elapsedRealtime());
+            if(!PhysicalTestPolicy.admissible(true,false,screenOff,offline,audioAllowed)){finish("DEVICE_POLICY_OR_SCREEN_OR_NETWORK",false);return START_NOT_STICKY;}
             cm=getSystemService(ConnectivityManager.class);if(cm==null){finish("NETWORK_SERVICE_UNAVAILABLE",false);return START_NOT_STICKY;}
             networkWatch=new ConnectivityManager.NetworkCallback(){@Override public void onAvailable(Network n){main.post(()->{networkAppeared=true;if(!finished)finish("NETWORK_REAPPEARED",false);});}};
             cm.registerNetworkCallback(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(),networkWatch);
@@ -68,7 +72,7 @@ public final class PhysicalPlaybackService extends Service {
                 finish(reason,evidence);
             }));
             hub=new AudioHub(lifecycle);
-            try(SqliteStore db=SqliteStore.background(this)){
+            try(SqliteStore db=SqliteStore.background(this,session)){
                 if(!PhysicalEvidence.state(this,session,PhysicalEvidence.RUNNING)){finish("CANCELLED_BEFORE_CLAIM",false);return START_NOT_STICKY;}
                 AudioHub.Result r=hub.routine(new UnifiedGate(db),ticket,UnifiedScheduler.now(this),driver.allowed());
                 log("PHYSICAL_DURABLE_CLAIM reason="+r.claim+" action="+r.action+" generation="+r.generation);

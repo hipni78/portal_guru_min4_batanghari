@@ -20,7 +20,12 @@ public final class PhysicalAlarmReceiver extends BroadcastReceiver {
         if(!PhysicalConditions.screenOff(c)||!PhysicalConditions.offline(c)){
             PhysicalEvidence.move(c,t.session,PhysicalEvidence.FAILED,"PHYSICAL_BLOCKED screen_or_network "+PhysicalConditions.states(c),PhysicalEvidence.DELIVERED);return;
         }
-        try{if(PhysicalEvidence.state(c,t.session,PhysicalEvidence.DELIVERED))c.startForegroundService(new Intent(i).setClass(c,PhysicalPlaybackService.class));}
+        try{if(PhysicalEvidence.state(c,t.session,PhysicalEvidence.DELIVERED)){
+            // Timestamp immediately before invoking the FGS request, not before a DB write.
+            long request=SystemClock.elapsedRealtime();
+            c.startForegroundService(new Intent(i).setClass(c,PhysicalPlaybackService.class).putExtra("physical_fgs_request_elapsed",request));
+            PhysicalEvidence.log(c,t.session,"PHYSICAL_TIMING_RECEIVER due_elapsed="+t.elapsedAt+" request_elapsed="+request+" due_to_request_ms="+PhysicalTestPolicy.elapsedDelay(t.elapsedAt,request));
+        }}
         catch(RuntimeException e){PhysicalEvidence.move(c,t.session,PhysicalEvidence.FAILED,"PHYSICAL_FGS_BLOCKED "+e.getClass().getSimpleName(),PhysicalEvidence.DELIVERED);}
     }
 }

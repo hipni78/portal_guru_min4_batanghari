@@ -33,13 +33,15 @@ jobs:
         run: |
           set -euo pipefail
           bash test-jvm.sh | tee jvm-results.txt
-          grep -q '^TOTAL 27 physical policy checks PASS' jvm-results.txt
+          grep -q '^TOTAL 43 physical policy checks PASS' jvm-results.txt
           python3 tools/test_provision_voice.py 2>&1 | tee ui-policy-results.txt
           grep -q "Ran 20 tests" ui-policy-results.txt
           python3 tools/test_physical_ui.py 2>&1 | tee fresh-catalog-policy-results.txt
           grep -q "Ran 14 tests" fresh-catalog-policy-results.txt
           python3 tools/test_expiry_evidence.py 2>&1 | tee expiry-evidence-policy-results.txt
           grep -q "Ran 30 tests" expiry-evidence-policy-results.txt
+          python3 tools/test_v03_evidence.py 2>&1 | tee v03-evidence-policy-results.txt
+          grep -q "Ran 12 tests" v03-evidence-policy-results.txt
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
@@ -54,13 +56,13 @@ jobs:
           aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
           "$aapt" dump badging "$apk" | tee manifest-results.txt
           "$aapt" dump permissions "$apk" | tee -a manifest-results.txt
-          grep -q "^package: name='id.min4.bellphysicalpilot'" manifest-results.txt
+          grep -q "^package: name='id.min4.bellphysicalpilot' versionCode='3' versionName='0.3-physical-latency-diagnostic'" manifest-results.txt
           if grep -q 'android.permission.INTERNET' manifest-results.txt; then echo 'PHYSICAL_BUILD_BLOCKER=INTERNET_PERMISSION'; exit 1; fi
           grep -q 'android.permission.ACCESS_NETWORK_STATE' manifest-results.txt
           grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' manifest-results.txt
           grep -q 'android.permission.WAKE_LOCK' manifest-results.txt
           sha256sum "$apk" | tee apk-sha256-results.txt
-      - name: Actual API${{ matrix.api }} UI, delivery, cancellation and missing receiver
+      - name: Actual API${{ matrix.api }} UI, delivery, cancellation, expiry, manual and retest
         env:
           TEST_API: ${{ matrix.api }}
         run: |
@@ -238,7 +240,48 @@ jobs:
             adb shell cat /sdcard/min4-result.xml > "ui-result-$lane.xml"
             grep -q 'observation=NOT_RECORDED' "ui-result-$lane.xml"
             grep -q 'Status uji: TECHNICAL_PASS' "ui-result-$lane.xml"
-            echo 'PHYSICAL_UI_WITNESS=NOT_RECORDED'
+            python3 tools/check_v03_evidence.py timing "alarm-$lane-results.txt"
+            echo 'PHYSICAL_UI_WITNESS=NOT_RECORDED' 
+          }
+          retest_manual_lane() {
+            # Retain the actual preceding screen-off pass and its claim; do not clear data.
+            adb logcat -c
+            python3 tools/physical_ui.py tap_scroll 'Arsipkan hasil dan siapkan uji baru'
+            python3 tools/physical_ui.py tap 'Ya, arsipkan'
+            adb shell input swipe 540 500 540 2100 400
+            python3 tools/physical_ui.py wait 'Arsip uji: 1'
+            adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' | tee retest-archive-results.txt
+            grep -qx 'PHYSICAL_USER_RETEST_ARCHIVED gate_revoked=1 alarm_ledger_empty=1' retest-archive-results.txt
+            # On the disposable, debuggable emulator only, stop after archival and
+            # inspect read-only DB copy. No data clear, no fake witness/claim writes.
+            adb shell am force-stop "$pkg"
+            adb exec-out run-as "$pkg" cat databases/physical_evidence_test_only.db > archived-evidence.db
+            if adb shell run-as "$pkg" test -f databases/physical_evidence_test_only.db-wal; then
+              adb exec-out run-as "$pkg" cat databases/physical_evidence_test_only.db-wal > archived-evidence.db-wal
+            fi
+            python3 tools/check_v03_evidence.py archive archived-evidence.db | tee archive-sqlite-results.txt
+            rm -f archived-evidence.db archived-evidence.db-wal archived-evidence.db-shm
+            adb logcat -c
+            adb shell am start -W -n "$pkg/.PhysicalTestActivity"
+            python3 tools/physical_ui.py catalog 60 1 | tee manual-catalog-results.txt
+            python3 tools/physical_ui.py tap_scroll 'Uji nada dan narasi langsung'
+            python3 tools/physical_ui.py tap 'Ya, uji suara'
+            # Actual callbacks only; wait for explicit native terminal marker.
+            for n in $(seq 1 35); do
+              adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' '*:S' > manual-results.txt
+              if grep -Eq '^PASS_PHYSICAL_MANUAL_OUTPUT$|^PHYSICAL_MANUAL_NOT_PASS$' manual-results.txt; then break; fi
+              sleep 1
+            done
+            cat manual-results.txt
+            test "$(grep -c '^PHYSICAL_MANUAL_CONFIRMED$' manual-results.txt)" -eq 1
+            grep -qx 'PHYSICAL_MANUAL_STARTED interactive=1 offline=1' manual-results.txt
+            for marker in FOCUS_GRANTED ANDROID_TONE_ACCEPTED ANDROID_TONE_TIMER_DONE ANDROID_TTS_ON_START ANDROID_TTS_ON_DONE ANDROID_RELEASED; do
+              test "$(grep -c "^PHYSICAL_MANUAL_NATIVE 1 $marker$" manual-results.txt)" -eq 1
+            done
+            grep -Eq '^PHYSICAL_MANUAL_NATIVE 1 ANDROID_TTS_SELECTED locale=id.*network_required=0 not_installed=0$' manual-results.txt
+            grep -qx 'PHYSICAL_MANUAL_TERMINAL reason=TTS_COMPLETE callbacks=1 released=1 witness=NOT_RECORDED' manual-results.txt
+            grep -qx 'PASS_PHYSICAL_MANUAL_OUTPUT' manual-results.txt
+            if grep -Eq '^PHYSICAL_MANUAL_NOT_PASS|^PHYSICAL_MANUAL_STORAGE_ERROR|^PHYSICAL_ALARM_REGISTERED|^PHYSICAL_ARMED|^PHYSICAL_RECEIVER_ENTRY|^PHYSICAL_FGS_STARTED|^PHYSICAL_DURABLE_CLAIM|^PHYSICAL_NATIVE ' manual-results.txt; then return 1; fi
           }
           cancel_lane() {
             adb logcat -c
@@ -345,6 +388,35 @@ jobs:
           adb logcat -d -v raw -s 'MIN4PhysicalPilot:I' 'AndroidRuntime:E' '*:S' | tee screenoff-final-logcat-results.txt
           screenoff_ok=0; if [ "$screenoff_rc" -eq 0 ]; then screenoff_ok=1; fi
           echo "PHYSICAL_UI_SCREENOFF_LANE_OK=$screenoff_ok"
+          manual_ok=0; retest_ok=0
+          if [ "$screenoff_ok" -eq 1 ]; then
+            set +e
+            (set -euo pipefail; retest_manual_lane) 2>&1 | tee manual-archive-lane-results.txt
+            manual_rc=$?
+            set -e
+            if [ "$manual_rc" -eq 0 ]; then
+              manual_ok=1
+              # No pm clear: rearm from a clean current run while the old pass,
+              # its distinct session/claim and manual diagnostic are archived.
+              set +e
+              (set -euo pipefail
+                alarm_lane retest 0
+                python3 tools/physical_ui.py wait 'Arsip uji: 1'
+                adb shell am force-stop "$pkg"
+                adb exec-out run-as "$pkg" cat databases/physical_evidence_test_only.db > retest-evidence.db
+                if adb shell run-as "$pkg" test -f databases/physical_evidence_test_only.db-wal; then
+                  adb exec-out run-as "$pkg" cat databases/physical_evidence_test_only.db-wal > retest-evidence.db-wal
+                fi
+                python3 tools/check_v03_evidence.py retest retest-evidence.db | tee retest-sqlite-results.txt
+                rm -f retest-evidence.db retest-evidence.db-wal retest-evidence.db-shm
+              ) 2>&1 | tee retest-lane-results.txt
+              retest_rc=$?
+              set -e
+              if [ "$retest_rc" -eq 0 ]; then retest_ok=1; fi
+            fi
+          fi
+          echo "PHYSICAL_UI_MANUAL_LANE_OK=$manual_ok"
+          echo "PHYSICAL_UI_RETEST_LANE_OK=$retest_ok"
           reset_pilot cancel
           set +e
           (set -euo pipefail; cancel_lane) 2>&1 | tee cancel-lane-results.txt
@@ -362,7 +434,7 @@ jobs:
           expiry_ok=0; if [ "$expiry_rc" -eq 0 ]; then expiry_ok=1; fi
           echo "PHYSICAL_UI_EXPIRY_LANE_OK=$expiry_ok"
           restore_power
-          test "$alarm_ok" -eq 1 && test "$screenoff_ok" -eq 1 && test "$cancel_ok" -eq 1 && test "$expiry_ok" -eq 1
+          test "$alarm_ok" -eq 1 && test "$screenoff_ok" -eq 1 && test "$cancel_ok" -eq 1 && test "$expiry_ok" -eq 1 && test "$manual_ok" -eq 1 && test "$retest_ok" -eq 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -374,7 +446,7 @@ jobs:
             tests/pilot/bel-v3-physical-output/tts-ui-*.xml
           if-no-files-found: warn
           retention-days: 7
-      - name: Stage API36-tested APK and its SHA only after all four lanes pass
+      - name: Stage API36-tested APK and its SHA only after all six lanes pass
         if: success() && matrix.api == 36
         run: |
           mkdir -p apk-candidate

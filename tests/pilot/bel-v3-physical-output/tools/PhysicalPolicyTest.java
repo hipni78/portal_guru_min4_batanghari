@@ -33,6 +33,22 @@ public final class PhysicalPolicyTest {
     check("CLOCK_BOOT_OR_LEGACY_UNKNOWN".equals(PhysicalTestPolicy.undeliveredExpiry(-1,7,200000,7)),"Legacy missing monotonic due fails closed");
     check("CLOCK_BOOT_OR_LEGACY_UNKNOWN".equals(PhysicalTestPolicy.undeliveredExpiry(100000,7,200000,8)),"Reboot fails closed");
     check("CLOCK_BOOT_OR_LEGACY_UNKNOWN".equals(PhysicalTestPolicy.undeliveredExpiry(100000,7,200000,-1)),"Unknown current boot fails closed");
+    check(PhysicalTestPolicy.manualAllowed(true,true,true,true,true,true),"Manual confirmed visible offline");
+    check(!PhysicalTestPolicy.manualAllowed(false,true,true,true,true,true),"Manual confirmation required");
+    check(!PhysicalTestPolicy.manualAllowed(true,false,true,true,true,true),"Manual cannot overlap scheduled run");
+    check(!PhysicalTestPolicy.manualAllowed(true,true,false,true,true,true),"Manual background blocked");
+    check(!PhysicalTestPolicy.manualAllowed(true,true,true,false,true,true),"Manual locked screen blocked");
+    check(!PhysicalTestPolicy.manualAllowed(true,true,true,true,false,true),"Manual network blocked");
+    check(!PhysicalTestPolicy.manualAllowed(true,true,true,true,true,false),"Manual audio policy respected");
+    check(PhysicalTestPolicy.mayArchive("FAILED",true,true,false),"Failed result may be archived after revoke");
+    check(PhysicalTestPolicy.mayArchive("TECHNICAL_PASS",true,true,false),"Pass result may be archived after revoke");
+    check(PhysicalTestPolicy.mayArchive("CANCELLED",true,true,false),"Cancelled result may be archived");
+    check(!PhysicalTestPolicy.mayArchive("ARMED",true,true,false),"Active run cannot be archived");
+    check(!PhysicalTestPolicy.mayArchive("FAILED",false,true,false),"Unverified revoke blocks archive");
+    check(!PhysicalTestPolicy.mayArchive("FAILED",true,false,false),"Pending alarm blocks archive");
+    check(!PhysicalTestPolicy.mayArchive("FAILED",true,true,true),"Manual overlap blocks archive");
+    check(PhysicalTestPolicy.elapsedDelay(100,163)==63&&PhysicalTestPolicy.elapsedDelay(-1,50)==-1&&PhysicalTestPolicy.elapsedDelay(50,49)==-1,"Monotonic timing does not invent delay");
+    check(PhysicalTestPolicy.DEADLINE==10000&&Lease.MAX_LATE==10000,"Original late cutoff retained");
     System.out.println("TOTAL "+count+" physical policy checks PASS");
   }
 }

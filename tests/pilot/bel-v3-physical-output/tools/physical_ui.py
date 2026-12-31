@@ -74,12 +74,16 @@ def run(action,value):
         if action=='wait':
             found=[n for n in nodes if value in n.get('text','')]
             if found:print('PHYSICAL_UI_OBSERVED',value,flush=True);return
-        elif action=='tap':
+        elif action in ('tap','tap_scroll'):
             found=[n for n in nodes if n.get('text','').casefold()==value.casefold() and n.get('enabled')=='true' and n.get('clickable')=='true']
             if len(found)==1:
                 x,y,X,Y=map(int,re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]',found[0].get('bounds','')).groups())
                 adb('shell','input','tap',str((x+X)//2),str((y+Y)//2));print('PHYSICAL_UI_TAPPED',value,flush=True);return
             if len(found)>1:raise RuntimeError('ambiguous target')
+            if action=='tap_scroll':
+                # Exact text is still required; scroll only inside the disposable pilot UI.
+                if not nodes:raise RuntimeError('pilot not visible')
+                adb('shell','input','swipe','540','2030','540','520','450')
         else:raise RuntimeError('unknown UI action')
         time.sleep(2)
     print('PHYSICAL_UI_BLOCKED',action,value,flush=True)

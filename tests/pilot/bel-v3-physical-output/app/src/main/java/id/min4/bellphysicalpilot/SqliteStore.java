@@ -13,7 +13,13 @@ public final class SqliteStore extends SQLiteOpenHelper implements UnifiedGate.S
     static final String BG_NAME="min4_bell_background_test_only.db";
     public SqliteStore(Context c){this(c,NAME);}
     private SqliteStore(Context c,String name){super(c.getApplicationContext(),name,null,1);}
-    static SqliteStore background(Context c){return new SqliteStore(c,BG_NAME);}
+    // Keep v0.1/v0.2 evidence/gate intact. New explicitly confirmed runs have isolated ledgers,
+    // so a delayed old service can never revoke, claim, or mutate a newer test session.
+    static SqliteStore background(Context c,String session){
+        if(session==null||!session.matches("physical-(v03-)?[0-9a-f-]{36}"))throw new IllegalArgumentException("physical session");
+        String name=session.startsWith("physical-v03-")?"physical_gate_"+session+".db":BG_NAME;
+        return new SqliteStore(c,name);
+    }
     @Override public void onCreate(SQLiteDatabase db){db.execSQL("CREATE TABLE offline_test_state(singleton INTEGER PRIMARY KEY CHECK(singleton=1), state BLOB NOT NULL)");}
     @Override public void onUpgrade(SQLiteDatabase db,int old,int next){throw new IllegalStateException("Test DB version refused");}
     @Override public <T>T tx(Function<UnifiedGate.State,T> work){

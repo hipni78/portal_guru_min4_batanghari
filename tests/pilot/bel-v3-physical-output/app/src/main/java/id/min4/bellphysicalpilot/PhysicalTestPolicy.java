@@ -15,6 +15,16 @@ final class PhysicalTestPolicy {
     static boolean admissible(boolean userArmed,boolean cancelled,boolean screenOff,boolean offline,boolean audioAllowed){
         return userArmed&&!cancelled&&screenOff&&offline&&audioAllowed;
     }
+    static boolean terminal(String status){
+        return "TECHNICAL_PASS".equals(status)||"FAILED".equals(status)||"CANCELLED".equals(status);
+    }
+    static boolean mayArchive(String status,boolean revoked,boolean ledgerEmpty,boolean manualActive){
+        return terminal(status)&&revoked&&ledgerEmpty&&!manualActive;
+    }
+    static boolean manualAllowed(boolean confirmed,boolean noScheduledRun,boolean visible,boolean interactive,boolean offline,boolean allowed){
+        return confirmed&&noScheduledRun&&visible&&interactive&&offline&&allowed;
+    }
+    static long elapsedDelay(long start,long end){return start>=0&&end>=start?end-start:-1;}
     static boolean technicalPass(boolean complete,boolean callbacks,boolean screenOff,boolean offline,boolean released,int routineClaims,int specialClaims){
         return complete&&callbacks&&screenOff&&offline&&released&&routineClaims==1&&specialClaims==0;
     }

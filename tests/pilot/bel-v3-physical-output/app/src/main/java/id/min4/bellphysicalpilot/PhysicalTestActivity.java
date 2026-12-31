@@ -20,7 +20,8 @@ import java.util.*;
 /** User-controlled, one-shot physical test UI. No production account or connection. */
 public final class PhysicalTestActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
-    private TextView status,report,voice;private Button arm,stop,heard,notHeard;private TextToSpeech catalog;
+    private TextView status,report,voice,manualStatus;private Button arm,stop,heard,notHeard,retest,manualButton;private TextToSpeech catalog;
+    private boolean resumed;private PhysicalManualOutput manual;
     private boolean voiceReady,probing;private int probeVersion;
     private final Runnable polling=new Runnable(){@Override public void run(){refresh();main.postDelayed(this,1000);}};
     private static final int GREEN=0xff16654e,DARK=0xff172d29;
@@ -30,7 +31,7 @@ public final class PhysicalTestActivity extends Activity {
     @Override public void onCreate(Bundle saved){super.onCreate(saved);
         ScrollView scroll=new ScrollView(this);LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(16),dp(12),dp(16),dp(20));scroll.addView(root);setContentView(scroll);
         TextView title=label(root,"MIN4 · Uji bel lokal",25);title.setTextColor(GREEN);title.setTypeface(null,1);
-        label(root,"Aplikasi diagnostik mandiri. Tidak masuk akun, tidak terhubung ke portal. Satu bel uji saja.",14);
+        label(root,"Aplikasi diagnostik mandiri. Tidak masuk akun, tidak terhubung ke portal. Satu bel per konfirmasi. Versi 0.3.",14);
         status=label(root,"Memeriksa kondisi...",15);voice=label(root,"Suara Indonesia offline: belum diperiksa",14);
         button(root,"Periksa suara offline",this::probeVoice);
         button(root,"Buka pengaturan suara Indonesia",this::openInstaller);
@@ -38,16 +39,19 @@ public final class PhysicalTestActivity extends Activity {
         button(root,"Izinkan notifikasi uji",this::requestNotifications);
         label(root,"Aktifkan mode pesawat, matikan Wi-Fi jika masih menyala, dan gunakan mode suara normal. Opsional: aktifkan hemat baterai. Aplikasi tidak mengubah setelan HP.",14);
         arm=button(root,"Siapkan satu bel uji",this::confirmArm);
-        label(root,"Setelah waktu tampil, kunci layar. Tunggu sampai 35 detik setelah waktu target sebelum membuka layar. Jangan menguji ketika perlu menerima panggilan penting.",14);
+        label(root,"Setelah waktu tampil, kunci layar. Uji normal: tunggu sampai 35 detik setelah target. Bel yang terlambat di luar batas 10 detik tidak boleh diputar. Jangan menguji saat menunggu panggilan penting.",14);
         stop=button(root,"Batalkan uji / hentikan",this::cancel);
         heard=button(root,"Saya mendengar nada dan narasi",()->observe("HEARD_BOTH"));
         notHeard=button(root,"Tidak mendengar keduanya",()->observe("NOT_HEARD"));
         button(root,"Salin hasil diagnostik",this::copyReport);
+        retest=button(root,"Arsipkan hasil dan siapkan uji baru",this::confirmRetest);
+        manualButton=button(root,"Uji nada dan narasi langsung",this::confirmManual);
+        manualStatus=label(root,"Uji suara langsung: belum dijalankan",14);
         report=label(root,"",12);report.setTextIsSelectable(true);report.setTypeface(android.graphics.Typeface.MONOSPACE);
         refresh();
     }
-    @Override protected void onResume(){super.onResume();main.removeCallbacks(polling);refresh();main.postDelayed(polling,1000);}
-    @Override protected void onPause(){main.removeCallbacks(polling);super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;main.removeCallbacks(polling);refresh();main.postDelayed(polling,1000);}
+    @Override protected void onPause(){resumed=false;if(manual!=null)manual.stop();main.removeCallbacks(polling);super.onPause();}
     @Override protected void onDestroy(){main.removeCallbacks(polling);probeVersion++;if(catalog!=null){catalog.shutdown();catalog=null;}super.onDestroy();}
     private boolean notified(){return Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED;}
     private boolean exact(){return PhysicalAlarmReceiver.platform(this).exactAllowed();}
@@ -72,7 +76,7 @@ public final class PhysicalTestActivity extends Activity {
             UnifiedGate.Time now=UnifiedScheduler.now(this);
             String reason=PhysicalTestPolicy.undeliveredExpiry(r.dueElapsed,r.armedBoot,now.elapsed,now.boot);
             if(reason!=null&&PhysicalEvidence.move(this,r.session,PhysicalEvidence.FAILED,"PHYSICAL_UNDELIVERED_EXPIRED reason="+reason+" now_elapsed="+now.elapsed+" due_elapsed="+r.dueElapsed,PhysicalEvidence.ARMED)){
-                boolean revoked=revoke();
+                boolean revoked=revoke(r.session);
                 PhysicalEvidence.log(this,r.session,"PHYSICAL_EXPIRY_GATE_REVOKED="+(revoked?1:0));
                 if(!revoked)toast("Pembersihan belum terverifikasi; jangan jadwalkan ulang.");
             }
@@ -81,36 +85,61 @@ public final class PhysicalTestActivity extends Activity {
         boolean ready=exact()&&notified()&&allowed()&&PhysicalConditions.offline(this)&&voiceReady;
         String text="Alarm tepat: "+(exact()?"diizinkan":"belum diizinkan")+"  |  Notifikasi: "+(notified()?"diizinkan":"belum")+"\nOffline: "+(PhysicalConditions.offline(this)?"YA":"BELUM")+"  |  Kebijakan suara: "+(allowed()?"SIAP":"DIBLOKIR");
         if(r!=null)text+="\nStatus uji: "+r.status+"\nTarget: "+Instant.ofEpochMilli(r.due).atOffset(ZoneOffset.ofHours(7)).format(DateTimeFormatter.ofPattern("HH:mm:ss 'WIB'"))+"\nSaksi pengguna: "+(r.observation.isEmpty()?"belum dicatat":r.observation)+" (observation="+(r.observation.isEmpty()?"NOT_RECORDED":r.observation)+")";
-        status.setText(text);arm.setEnabled(r==null&&ready);stop.setEnabled(r!=null&&!Arrays.asList(PhysicalEvidence.PASS,PhysicalEvidence.FAILED,PhysicalEvidence.CANCELLED).contains(r.status));
-        boolean terminal=r!=null&&Arrays.asList(PhysicalEvidence.PASS,PhysicalEvidence.FAILED,PhysicalEvidence.CANCELLED).contains(r.status);heard.setEnabled(terminal);notHeard.setEnabled(terminal);report.setText(e.report());
-    }catch(RuntimeException e){status.setText("Bukti lokal tidak dapat dibaca; uji tidak diizinkan.");arm.setEnabled(false);}}
+        boolean terminal=r!=null&&PhysicalTestPolicy.terminal(r.status),manualActive=manualActive();
+        text+="\nArsip uji: "+e.archiveCount();
+        status.setText(text);arm.setEnabled(r==null&&ready&&!manualActive);stop.setEnabled(manualActive||(r!=null&&!terminal));
+        heard.setEnabled(terminal);notHeard.setEnabled(terminal);retest.setEnabled(terminal&&!manualActive&&e.archiveCount()<20);
+        manualButton.setEnabled(r==null&&ready&&!manualActive&&resumed&&PhysicalConditions.screenOn(this));report.setText(e.report());
+    }catch(RuntimeException e){status.setText("Bukti lokal tidak dapat dibaca; uji tidak diizinkan.");arm.setEnabled(false);retest.setEnabled(false);manualButton.setEnabled(false);}}
     private void confirmArm(){new AlertDialog.Builder(this).setTitle("Konfirmasi uji lokal").setMessage("Satu nada pendek dan narasi uji akan dijadwalkan. Tidak ada pengumuman atau pengiriman ke orang lain. Kunci layar setelah waktu target ditampilkan. Lanjutkan?").setNegativeButton("Tidak",null).setPositiveButton("Ya, jadwalkan",(d,w)->armNow()).show();}
     private static String b64(byte[] x){return Base64.getUrlEncoder().withoutPadding().encodeToString(x);}
-    private void armNow(){String session="physical-"+UUID.randomUUID();boolean began=false;
+    private void armNow(){String session="physical-v03-"+UUID.randomUUID();boolean began=false;
         try(PhysicalEvidence e=new PhysicalEvidence(this)){
-            if(!exact()||!notified()||!allowed()||!PhysicalConditions.offline(this)||!voiceReady){toast("Prasyarat berubah; pengujian tidak dijadwalkan");return;}
+            if(manualActive()||!exact()||!notified()||!allowed()||!PhysicalConditions.offline(this)||!voiceReady){toast("Prasyarat berubah; pengujian tidak dijadwalkan");return;}
             UnifiedGate.Time t=UnifiedScheduler.now(this);long at=PhysicalTestPolicy.due(t.wall),end=Math.min(t.wall+PhysicalTestPolicy.LEASE,Instant.ofEpochMilli(t.wall).atOffset(ZoneOffset.ofHours(7)).toLocalDate().plusDays(1).atStartOfDay().toInstant(ZoneOffset.ofHours(7)).toEpochMilli());
             if(t.boot<0||!PhysicalTestPolicy.fits(t.wall,at,end)){toast("Waktu/boot tidak memenuhi batas uji; coba lagi nanti");return;}
-            if(!(began=e.begin(session,at,Math.addExact(t.elapsed,at-t.wall),t.boot))){toast("Satu uji per instalasi; hasil sebelumnya tetap disimpan");return;}
+            if(!(began=e.begin(session,at,Math.addExact(t.elapsed,at-t.wall),t.boot))){toast("Arsipkan hasil terminal dahulu; tidak ada pengulangan otomatis");return;}
             KeyPairGenerator gen=KeyPairGenerator.getInstance("EC");gen.initialize(new java.security.spec.ECGenParameterSpec("secp256r1"));KeyPair key=gen.generateKeyPair();
             String body=String.join("\n","MIN4-OFFLINE-TEST-V1",PhysicalAlarmReceiver.DEVICE,PhysicalAlarmReceiver.ACCOUNT,session,"1",""+t.wall,""+end,Lease.date(t.wall),"physical-one-shot","1","1",at+"|"+(at+PhysicalTestPolicy.DEADLINE)+"|PERGANTIAN_JAM");byte[] raw=body.getBytes(StandardCharsets.UTF_8);Signature signer=Signature.getInstance("SHA256withECDSA");signer.initSign(key.getPrivate());signer.update(raw);
-            try(SqliteStore db=SqliteStore.background(this)){
+            try(SqliteStore db=SqliteStore.background(this,session)){
                 UnifiedGate g=new UnifiedGate(db);if(g.view().claims!=0||g.view().specialClaims!=0)throw new IllegalStateException("test database not fresh");g.bind(PhysicalAlarmReceiver.DEVICE,PhysicalAlarmReceiver.ACCOUNT,session,b64(key.getPublic().getEncoded()));g.enabled(true);
                 if(!"INSTALLED".equals(g.install(b64(raw),b64(signer.sign()),t)))throw new IllegalStateException("lease rejected");
                 if(!"COMMITTED".equals(new AlarmController(g,PhysicalAlarmReceiver.platform(this)).activate(UnifiedGate.Engine.V3)))throw new IllegalStateException("alarm rejected");
                 String marker="PHYSICAL_ARMED pid="+android.os.Process.myPid()+" due_wall="+at+" lead_ms="+(at-System.currentTimeMillis())+" durable_claims="+g.view().claims;
                 if(!e.transition(session,PhysicalEvidence.ARMED,marker,PhysicalEvidence.PREPARING))throw new IllegalStateException("arm evidence rejected");android.util.Log.i("MIN4PhysicalPilot",marker);
             }
-        }catch(Exception ex){if(began){revoke();PhysicalEvidence.move(this,session,PhysicalEvidence.FAILED,"PHYSICAL_ARM_FAILED "+ex.getClass().getSimpleName(),PhysicalEvidence.PREPARING,PhysicalEvidence.ARMED);}toast("Gagal menyiapkan uji, tidak ada pengulangan otomatis");}refresh();
+        }catch(Exception ex){if(began){revoke(session);PhysicalEvidence.move(this,session,PhysicalEvidence.FAILED,"PHYSICAL_ARM_FAILED "+ex.getClass().getSimpleName(),PhysicalEvidence.PREPARING,PhysicalEvidence.ARMED);}toast("Gagal menyiapkan uji, tidak ada pengulangan otomatis");}refresh();
     }
-    private boolean revoke(){try(SqliteStore db=SqliteStore.background(this)){return "LOGOUT".equals(new AlarmController(new UnifiedGate(db),PhysicalAlarmReceiver.platform(this)).logout());}catch(RuntimeException e){return false;}}
-    private void cancel(){try(PhysicalEvidence e=new PhysicalEvidence(this)){PhysicalEvidence.Run r=e.read();if(r==null)return;
+    private boolean revoke(String session){try(SqliteStore db=SqliteStore.background(this,session)){
+        UnifiedGate gate=new UnifiedGate(db);UnifiedScheduler.AndroidPlatform platform=PhysicalAlarmReceiver.platform(this);
+        return "LOGOUT".equals(new AlarmController(gate,platform).logout())&&platform.records().isEmpty()&&gate.scope(UnifiedScheduler.now(this))==null&&gate.view().owner==UnifiedGate.Engine.LEGACY;
+    }catch(RuntimeException e){return false;}}
+    private boolean manualActive(){return manual!=null&&manual.active();}
+    private void confirmRetest(){new AlertDialog.Builder(this).setTitle("Arsipkan hasil sebelumnya?")
+        .setMessage("Alarm lama akan dicabut dan hasil lengkap disimpan. Tidak ada alarm baru sampai Bapak/Ibu mengonfirmasi jadwal baru.").setNegativeButton("Tidak",null)
+        .setPositiveButton("Ya, arsipkan",(d,w)->{
+            try(PhysicalEvidence e=new PhysicalEvidence(this)){PhysicalEvidence.Run r=e.read();
+                if(r==null||!PhysicalTestPolicy.terminal(r.status)||manualActive())return;
+                boolean revoked=revoke(r.session),empty=PhysicalAlarmReceiver.platform(this).records().isEmpty();
+                if(e.archiveTerminal(r.session,revoked,empty,manualActive())){android.util.Log.i("MIN4PhysicalPilot","PHYSICAL_USER_RETEST_ARCHIVED gate_revoked=1 alarm_ledger_empty=1");toast("Hasil diarsipkan. Tidak ada alarm aktif.");}
+                else toast("Arsip/pembersihan belum terverifikasi; uji baru tidak diizinkan.");
+            }catch(RuntimeException ex){toast("Arsip belum terverifikasi; jangan jadwalkan ulang.");}refresh();
+        }).show();}
+    private void confirmManual(){new AlertDialog.Builder(this).setTitle("Konfirmasi uji suara langsung")
+        .setMessage("Satu nada pendek dan narasi uji akan diputar sekarang, bukan alarm atau pengumuman. Tetap di layar ini, mode pesawat dan Wi-Fi mati.").setNegativeButton("Tidak",null)
+        .setPositiveButton("Ya, uji suara",(d,w)->{
+            if(manualActive()||!resumed||!voiceReady)return;
+            manualStatus.setText("Uji suara langsung: BERJALAN");
+            manual=new PhysicalManualOutput(this,()->resumed,result->{manualStatus.setText("Uji suara langsung: "+result);refresh();});
+            manual.start();refresh();
+        }).show();}
+    private void cancel(){if(manualActive()){manual.stop();refresh();return;}try(PhysicalEvidence e=new PhysicalEvidence(this)){PhysicalEvidence.Run r=e.read();if(r==null)return;
         PhysicalEvidence.move(this,r.session,PhysicalEvidence.CANCEL_REQUESTED,"PHYSICAL_USER_CANCEL",PhysicalEvidence.PREPARING,PhysicalEvidence.ARMED,PhysicalEvidence.DELIVERED,PhysicalEvidence.RUNNING,PhysicalEvidence.PASS_PENDING,PhysicalEvidence.FAIL_PENDING);
-        boolean revoked=revoke();boolean stopped=stopService(new Intent(this,PhysicalPlaybackService.class));
+        boolean revoked=revoke(r.session);boolean stopped=stopService(new Intent(this,PhysicalPlaybackService.class));
         if(!stopped&&Arrays.asList(PhysicalEvidence.PREPARING,PhysicalEvidence.ARMED).contains(r.status))PhysicalEvidence.move(this,r.session,revoked?PhysicalEvidence.CANCELLED:PhysicalEvidence.FAILED,"PHYSICAL_CANCEL_GATE_REVOKED="+(revoked?1:0),PhysicalEvidence.CANCEL_REQUESTED);
         if(!revoked)toast("Pembersihan alarm belum terverifikasi; jangan jadwalkan lagi. Hapus aplikasi uji bila perlu.");
     }catch(RuntimeException e){toast("Pembatalan belum terverifikasi. Hapus aplikasi uji bila perlu.");}refresh();}
     private void observe(String observation){try(PhysicalEvidence e=new PhysicalEvidence(this)){PhysicalEvidence.Run r=e.read();if(r!=null)e.observe(r.session,observation);}refresh();}
-    private void copyReport(){refresh();try(PhysicalEvidence e=new PhysicalEvidence(this)){android.content.ClipboardManager c=getSystemService(android.content.ClipboardManager.class);if(c!=null){c.setPrimaryClip(ClipData.newPlainText("MIN4 uji lokal",e.report()));toast("Hasil disalin; kirim setelah internet aktif kembali");}}}
+    private void copyReport(){refresh();try(PhysicalEvidence e=new PhysicalEvidence(this)){android.content.ClipboardManager c=getSystemService(android.content.ClipboardManager.class);if(c!=null){c.setPrimaryClip(ClipData.newPlainText("MIN4 uji lokal",e.fullReport()));toast("Hasil disalin; kirim setelah internet aktif kembali");}}}
     private void toast(String text){Toast.makeText(this,text,Toast.LENGTH_LONG).show();}
 }
