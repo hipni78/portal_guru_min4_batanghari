@@ -23987,133 +23987,31 @@ function openF4Preview(reportType) {
         function smartClearLink_(){
           clearTimeout(smartLinkTimer);smartLinkTimer=null;var l=smartEl_("smartWebOpen");if(l){l.style.display="none";l.removeAttribute("href");}
         }
-        var scanCandidate=(function makeScanController({win, doc, getAccount, getToken, allowedContext, notify, config}) {
-  const {portalOrigin, scanOrigin, signerOrigin, signerUrl} = config;
-  const enabled = config.enabled === true;
-  const uuid = x => typeof x === 'string' && /^[a-f0-9-]{36}$/.test(x);
-  const signed = x => typeof x === 'string' && /^[A-Za-z0-9_-]{1,4096}\.[A-Za-z0-9_-]{342}$/.test(x);
-  let frame=null, peer=null, nonce='', child=null, channel='', grantWait=null, ackWait=null, readyWait=null, timer=null, generation=0, busy=false, active=false, stopping=false, everOpened=false, lastRenew=0, warned=false, renewCount=0;
-  const permitted = () => enabled && allowedContext() && win.location.origin===portalOrigin && getAccount()?.ptkId==='GR-08' && getAccount()?.role==='wakakur' && !!getToken();
-  const say = (s) => notify(s);
-  const send = (w,m,origin) => w.postMessage(m,origin);
-  function inFrame(source) {
-    if(!frame||!source)return false;
-    try { for(let i=0,s=source;i<8&&s&&s!==win;i++){if(s===frame.contentWindow)return true;if(s.parent===s)break;s=s.parent;} } catch {}
-    return false;
+        var scanCandidate=(function makeScanController({win,doc,getAccount,getToken,allowedContext,notify,config}){
+ const {portalOrigin,scanOrigin,signerOrigin}=config;
+ let child=null,channel='',peer=null,nonce='',active=false,everOpened=false,stopping=false,wait=null;
+ const permitted=()=>config.enabled===true&&allowedContext()&&win.location.origin===portalOrigin&&getAccount()?.ptkId==='GR-08'&&getAccount()?.role==='wakakur'&&!!getToken();
+ const uuid=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s);
+ function inChild(source){try{for(let s=source,i=0;s&&i<8;i++){if(s===child)return true;if(s.parent===s)break;s=s.parent;}}catch{}return false;}
+ function settle(ok){if(!wait)return;const w=wait;wait=null;win.clearTimeout(w.timer);w.resolve(ok);}
+ function reset(){settle(false);try{if(child&&!child.closed)child.close();}catch{}child=peer=null;channel=nonce='';active=everOpened=stopping=false;}
+ function onMessage(e){const m=e.data;if(!m||typeof m!=='object'||!child||!permitted())return;
+  if(e.origin===scanOrigin&&e.source===child){
+   if(m.type==='SCAN_HANDOFF_READY'&&uuid(m.channel)&&!channel){channel=m.channel;return;}
+   if(m.channel!==channel)return;
+   if(m.type==='SCAN_FG_OPENED'&&!stopping){active=everOpened=true;notify('SMART SCAN terbuka dengan sesi GR-08 (pembaruan di tab aktif).');settle(true);}
+   if(m.type==='SCAN_FG_RENEWED'&&active&&!stopping)notify('Izin SMART SCAN diperbarui dari tab aktif.');
+   if(m.type==='SCAN_HANDOFF_ACK'&&stopping&&wait&&m.id===wait.id)settle(m.ok===true);
+   return;
   }
-  function waitFor(kind, ms) {
-    return new Promise((resolve,reject)=>{
-      const p={resolve,reject,id:win.crypto.randomUUID(),timer:null};
-      p.timer=win.setTimeout(()=>{if(kind==='grant'&&grantWait===p)grantWait=null;if(kind==='ack'&&ackWait===p)ackWait=null;if(kind==='ready'&&readyWait===p)readyWait=null;reject(Error('VERIFY_UNAVAILABLE'));},ms);
-      if(kind==='grant')grantWait=p;else if(kind==='ack')ackWait=p;else readyWait=p;
-    });
-  }
-  function settle(p,ok,value) {win.clearTimeout(p.timer);if(ok)p.resolve(value);else p.reject(Error(value||'VERIFY_UNAVAILABLE'));}
-  function rejectPending() {
-    for(const p of [grantWait,ackWait,readyWait])if(p)settle(p,false,'SESSION_ENDED');
-    grantWait=ackWait=readyWait=null;
-  }
-  function hideChild() {
-    // Close script-created child even if its channel never finished connecting.
-    // Closing is NOT proof of gateway revocation.
-    try{if(child&&!child.closed)child.close();}catch{}
-  }
-  function reset() {
-    generation++;win.clearTimeout(timer);timer=null;active=busy=stopping=everOpened=warned=false;lastRenew=0;renewCount=0;rejectPending();hideChild();
-    if(frame)frame.remove();frame=peer=child=null;nonce=channel='';
-  }
-  function onMessage(e) {
-    const m=e.data;if(!m||typeof m!=='object'||!permitted())return;
-    if(e.origin===signerOrigin&&inFrame(e.source)){
-      if(m.type==='SCAN_SIGNER_READY'&&(!peer||peer===e.source)){peer=e.source;send(peer,{type:'SCAN_CONNECT',nonce},signerOrigin);return;}
-      if(e.source!==peer||m.nonce!==nonce)return;
-      if(m.type==='SCAN_CONNECTED'&&readyWait){const p=readyWait;readyWait=null;settle(p,true);return;}
-      if(m.type==='SCAN_GRANT_RESPONSE'&&grantWait&&m.id===grantWait.id){
-        const p=grantWait;grantWait=null;settle(p,m.result?.ok===true&&signed(m.result?.grant),m.result?.ok===true?m.result.grant:(m.result?.code==='SESSION_DENIED'?'SESSION_DENIED':'VERIFY_UNAVAILABLE'));return;
-      }
-    }
-    if(e.origin!==scanOrigin||!child||e.source!==child)return;
-    if(m.type==='SCAN_HANDOFF_READY'&&uuid(m.channel)&&!channel){channel=m.channel;return;}
-    if(m.type==='SCAN_HANDOFF_PULSE'&&m.channel===channel&&active&&!busy&&!stopping&&Date.now()-lastRenew>=20000){schedule(generation,0);return;}
-    if(m.type==='SCAN_HANDOFF_ACK'&&m.channel===channel&&ackWait&&m.id===ackWait.id){const p=ackWait;ackWait=null;settle(p,m.ok===true,m.ok===true?true:(m.code==='SESSION_DENIED'?'SESSION_DENIED':'VERIFY_UNAVAILABLE'));}
-  }
-  win.addEventListener('message',onMessage);
-  async function connect() {
-    if(peer&&!readyWait)return;
-    nonce=win.crypto.randomUUID();
-    const waiting=waitFor('ready',15000);
-    frame=doc.createElement('iframe');frame.hidden=true;frame.title='Jembatan SMART SCAN GR-08';frame.src=signerUrl;doc.body.appendChild(frame);
-    await waiting;
-  }
-  async function grant(action) {
-    if(!permitted()||!peer||grantWait)throw Error('SESSION_DENIED');
-    const wait=waitFor('grant',20000);
-    send(peer,{type:'SCAN_GRANT_REQUEST',nonce,id:grantWait.id,action,token:getToken()},signerOrigin);
-    return wait;
-  }
-  async function relay(action,g) {
-    if(!child||child.closed||!channel||ackWait||!signed(g))throw Error('VERIFY_UNAVAILABLE');
-    const wait=waitFor('ack',10000);
-    send(child,{type:'SCAN_HANDOFF_GRANT',channel,id:ackWait.id,action,grant:g},scanOrigin);
-    return wait;
-  }
-  async function awaitChild(epoch) {
-    for(let i=0;i<100&&!channel;i++){if(generation!==epoch||!child||child.closed)throw Error('SESSION_ENDED');await new Promise(r=>win.setTimeout(r,250));}
-    if(!channel)throw Error('VERIFY_UNAVAILABLE');
-  }
-  function schedule(epoch, delay=30000) {
-    win.clearTimeout(timer);
-    if(active&&!stopping)timer=win.setTimeout(async()=>{
-      if(generation!==epoch||!active||stopping)return;
-      if(!permitted()){reset();return;}
-      if(!child||child.closed){active=false;say('Tab SMART SCAN ditutup; izin tidak diperbarui.');return;}
-      if(busy){schedule(epoch,8000);return;}
-      busy=true;
-      let phase='penanda izin';
-      try{
-        const g=await grant('renew');if(generation!==epoch||stopping||!permitted())return;
-        phase='tab SMART SCAN';await relay('renew',g);
-        if(generation===epoch&&!stopping){lastRenew=Date.now();renewCount++;if(warned)say('Izin SMART SCAN berhasil diperbarui kembali.');else if(renewCount===1||renewCount%3===0)say('Izin SMART SCAN berhasil diperbarui ('+renewCount+' kali).');warned=false;schedule(epoch);}
-      }catch(e){
-        if(generation!==epoch||stopping)return;
-        if(e.message==='SESSION_DENIED'){active=false;say('Sesi SMART SCAN ditolak atau kedaluwarsa. Akses dihentikan; keluar lalu masuk kembali.');return;}
-        if(!warned)say('Pembaruan izin tertunda pada '+phase+'. Mencoba kembali; batas waktu keamanan tetap berlaku.');
-        warned=true;schedule(epoch,8000);
-      }finally{if(generation===epoch)busy=false;}
-    },delay);
-  }
-  async function open() {
-    if(!permitted()||busy||stopping)return false;
-    if(active&&child&&!child.closed){child.focus();return true;}
-    if(everOpened){say('Sesi SMART SCAN sebelumnya telah berhenti. Keluar lalu masuk kembali agar izin baru sah.');return false;}
-    reset();const epoch=generation;busy=true;
-    child=win.open(scanOrigin+'/portal-handoff','_blank');
-    if(!child){busy=false;say('Izinkan tab baru untuk SMART SCAN.');return false;}
-    say('Memeriksa izin GR-08...');
-    try{await connect();await awaitChild(epoch);if(generation!==epoch||stopping||!permitted())throw Error('SESSION_ENDED');const g=await grant('launch');
-      if(generation!==epoch||stopping||!permitted())throw Error('SESSION_ENDED');await relay('launch',g);
-      if(generation!==epoch||stopping||!permitted())throw Error('SESSION_ENDED');active=true;everOpened=true;lastRenew=Date.now();say('SMART SCAN terbuka dengan sesi GR-08.');schedule(epoch);return true;
-    }catch{if(generation===epoch&&!stopping){say('SMART SCAN belum memperoleh izin. Portal Guru tetap berjalan.');reset();}return false;}
-    finally{if(generation===epoch)busy=false;}
-  }
-  async function logout() {
-    if(!child&&!frame&&!everOpened)return {attempted:false,confirmed:false};
-    stopping=true;win.clearTimeout(timer);
-    const epoch=generation, attempted=everOpened||!!child;
-    let confirmed=false;
-    // Cancel an outstanding renew wait; the gateway tombstone wins over renew.
-    rejectPending();
-    try{
-      if(generation===epoch&&child&&!child.closed&&channel){
-        const wait=waitFor('ack',12000);
-        send(child,{type:'SCAN_HANDOFF_SELF_LOCK',channel,id:ackWait.id},scanOrigin);
-        await wait;confirmed=true;
-      }
-    }catch{} finally{if(generation===epoch)reset();}
-    if(attempted&&!confirmed)say('SMART SCAN ditutup; pencabutan server belum terkonfirmasi. Izin tidak diperbarui.');
-    return {attempted,confirmed};
-  }
-  return {permitted,open,reset,logout,dispose(){reset();win.removeEventListener('message',onMessage);}};
+  if(e.origin!==signerOrigin||!inChild(e.source)||m.type!=='SCAN_FG_TOKEN_REQUEST'||!uuid(m.nonce)||!uuid(m.channel)||m.channel!==channel||peer||stopping||active)return;
+  peer=e.source;nonce=m.nonce;peer.postMessage({type:'SCAN_FG_TOKEN',channel,nonce,token:getToken()},signerOrigin);
+ }
+ win.addEventListener('message',onMessage);
+ function pending(ms,id=''){return new Promise(resolve=>{const w={resolve,id,timer:win.setTimeout(()=>{if(wait===w)settle(false);},ms)};wait=w;});}
+ async function open(){if(!permitted()||stopping||wait)return false;if(active&&child&&!child.closed){child.focus();return true;}if(everOpened){notify('Keluar lalu masuk kembali untuk sesi baru.');return false;}reset();child=win.open(scanOrigin+'/portal-handoff-web','_blank');if(!child){notify('Izinkan tab baru.');return false;}notify('Memeriksa izin GR-08 di tab aktif…');const ok=await pending(50000);if(!ok&&!stopping){notify('Izin pembukaan belum terkonfirmasi.');reset();}return ok;}
+ async function logout(){const attempted=!!child||everOpened;if(!attempted)return {attempted:false,confirmed:false};stopping=true;settle(false);let confirmed=false;if(child&&!child.closed&&channel){const id=win.crypto.randomUUID(),w=pending(12000,id);child.postMessage({type:'SCAN_HANDOFF_SELF_LOCK',channel,id},scanOrigin);confirmed=await w;}reset();return {attempted,confirmed};}
+ return {permitted,open,reset,logout,dispose(){reset();win.removeEventListener('message',onMessage);}};
 })({win:window,doc:document,getAccount:function(){return window.__portalAuthAccount;},getToken:function(){return token;},allowedContext:smartWebContext_,notify:function(s){var el=smartEl_("smartWebStatus");if(el)el.textContent=s;},config:{"enabled":true,"portalOrigin":"https://hipni78.github.io","scanOrigin":"https://smart-scan-pilot-gr08.hipni78.chatgpt.site","signerOrigin":"https://n-uhcvar62dhf4efvnjozxmw6buru6vugo3gitkii-0lu-script.googleusercontent.com","signerUrl":"https://script.google.com/macros/s/AKfycbxBqWbPeRvZr9GPl4x8O3N7Z_ftzzyfUs5CpQzB6W3gO-gs-d3_9NbOvMjX9MrhS4md/exec?mode=bridge"}});
         var scanCandidateBtn=smartEl_("smartWebScan");var scanMenuLabel=smartEl_("smartWebMenuLabel");var scanMenuPanel=smartEl_("smartWebPanel");function scanSetMenu_(show){if(scanCandidateBtn)scanCandidateBtn.hidden=!show;if(scanMenuLabel)scanMenuLabel.textContent=show?"SMART PDF, TTE & SCAN":"SMART PDF & TTE";if(scanMenuPanel)scanMenuPanel.setAttribute("aria-label",show?"SMART PDF, TTE dan SCAN":"SMART PDF dan TTE");}if(scanCandidateBtn)scanCandidateBtn.onclick=function(){scanCandidate.open();};
         function smartReset_(){
