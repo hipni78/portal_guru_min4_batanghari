@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "648134226147",
+    "project_id": "portal-guru-min4-dev",
+    "storage_bucket": "portal-guru-min4-dev.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:648134226147:android:7527cac4ac9b0a4a3c55d6",
+        "android_client_info": {
+          "package_name": "com.min4batanghari.portal.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOKNx7ftAzp89ctwiSQVevepzy4tFNyzU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

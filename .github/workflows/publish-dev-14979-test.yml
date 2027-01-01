@@ -1,0 +1,73 @@
+name: Publish approved DEV 14979 test
+on:
+  push:
+    branches:
+      - portal-laptop-responsive-dev-20261219
+    paths:
+      - .github/workflows/publish-dev-14979-test.yml
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-min4-dev-14979
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/portal-laptop-responsive-dev-20261219'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: "51198464678"
+      SOURCE_SHA: "d5da6243ba5868a452665f3ab075fa07f0dda8a9"
+      TAG: "portal-min4-dev-14979"
+    steps:
+      - name: Verify successful DEV source build
+        shell: bash
+        run: |
+          gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" > run.json
+          jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .head_branch == "portal-laptop-responsive-dev-20261219" and .conclusion == "success"' run.json
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Tag already exists; refusing to overwrite."
+            exit 1
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: Portal-Guru-MIN4-DEV-update
+          run-id: 51198464678
+          github-token: ${{ github.token }}
+          path: update
+      - name: Verify optional update metadata and exact APK bytes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, zipfile, io
+          p=pathlib.Path("update")
+          apk=(p/"Portal-Guru-MIN4-Batang-Hari.apk").read_bytes()
+          m=json.loads((p/"portal-min4-dev-update.json").read_text())
+          assert m["channel"]=="dev"
+          assert m["packageName"]=="com.min4batanghari.portal.dev"
+          assert m["versionCode"]==14979 and m["versionName"]=="14.9.79-DEV"
+          assert m["mandatory"] is False
+          assert m["sizeBytes"]==len(apk)
+          assert m["sha256"]==hashlib.sha256(apk).hexdigest()
+          assert m["apkUrl"]=="https://github.com/hipni78/portal_guru_min4_batanghari/releases/download/portal-min4-dev-14979/Portal-Guru-MIN4-Batang-Hari.apk"
+          with zipfile.ZipFile(io.BytesIO(apk)) as z:
+              assert z.testzip() is None
+              html=z.read("assets/index.html").decode("utf-8")
+              assert "14.9.79-DEV" in html and "YASINAN_BERSAMA" in html and "MULAI_KBM_JUMAT" in html and "12:40" in html
+              assert "classes.dex" in z.namelist()
+          print("Verified exact signed build, optional DEV update.", m["sizeBytes"], m["sha256"])
+          PY
+      - name: Publish approved optional prerelease
+        shell: bash
+        run: |
+          gh release create "$TAG" update/Portal-Guru-MIN4-Batang-Hari.apk update/portal-min4-dev-update.json --target "$SOURCE_SHA" --title "Portal Guru MIN4 14.9.79-DEV (Bel Senin-Jumat dan Yasinan Bersama)" --notes "Pembaruan DEV opsional: Jumat 07.00 WIB masuk langsung Yasinan bersama, 07.50 WIB mulai KBM; Senin tetap Upacara 07.00 dan KBM 07.50. Bel akhir ISOMA Senin-Kamis 12.40; dua JP terakhir masing-masing 30 menit, selesai 13.40. Jumat istirahat 09.00–09.15 dan pulang 11.00. Alarm otomatis sesuai kalender pendidikan, tombol tes, salam pembuka dan penutup. Tidak perlu deploy ulang Apps Script. Bukan rilis stabil." --prerelease --latest=false
+      - name: Verify publicly discoverable release
+        shell: bash
+        run: |
+          gh release view "$TAG" --json isDraft,isPrerelease,tagName,assets,url | jq -e '.isDraft == false and .isPrerelease == true and .tagName == "portal-min4-dev-14979" and ([.assets[].name] | index("Portal-Guru-MIN4-Batang-Hari.apk") != null) and ([.assets[].name] | index("portal-min4-dev-update.json") != null)'

@@ -73,5 +73,26 @@ public class NativeBellBridge {
         }
     }
 
+    @JavascriptInterface public String scheduleSimulation(int minutes) {
+        return BellSimulation.schedule(appContext, minutes);
+    }
+    @JavascriptInterface public String cancelSimulation() {
+        return BellSimulation.cancel(appContext);
+    }
+    @JavascriptInterface public String simulationStatus() {
+        return BellSimulation.status(appContext);
+    }
+    @JavascriptInterface public void openSimulationAlarmPermission() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            try {
+                Intent intent = new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                intent.setData(android.net.Uri.parse("package:" + appContext.getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                appContext.startActivity(intent);
+            } catch (RuntimeException ex) {
+                android.util.Log.w("MIN4BellSimulation", "Pengaturan izin alarm tidak tersedia", ex);
+            }
+        }
+    }
     @JavascriptInterface public String platform() { return "android-native-alarm"; }
 }
