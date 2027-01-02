@@ -48,6 +48,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Pilot-only launcher; never merge or publish this manifest to teachers. -->
+        <activity android:name="id.kemenag.min4batanghari.portal.PilotScanActivity"
+            android:exported="true" android:label="SMART SCAN MIN4 PILOT">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <service android:name="id.kemenag.min4batanghari.portal.SpecialBellMessagingService" android:exported="false">
             <intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" /></intent-filter>
         </service>

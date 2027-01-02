@@ -1,9 +1,10 @@
-name: Pilot SMART Auto Update 15001 (artifact only)
+name: Pilot SMART Auto Update 15002 (artifact and Android upgrade test)
 on:
   push:
     branches: ["pilot-smart-auto-update-15001-20270102"]
 permissions:
   contents: read
+  actions: read
 jobs:
   pilot-build:
     if: github.ref == 'refs/heads/pilot-smart-auto-update-15001-20270102'
@@ -28,7 +29,7 @@ jobs:
       - name: Verify isolated candidate (never copy the production web index)
         run: |
           echo "3c63749b4db922b1ecb74e2078c695d728fde8bbdcecfaf827ea596b1e47082b  app/src/main/assets/index.html" | sha256sum -c -
-          grep -Eq '^[[:space:]]*versionCode 15001[[:space:]]*$' app/build.gradle
+          grep -Eq '^[[:space:]]*versionCode 15002[[:space:]]*$' app/build.gradle
           grep -F 'applicationId "com.min4batanghari.portal.dev"' app/build.gradle
           python3 tools/stamp_dev_version.py stamp app/build.gradle app/src/main/assets/index.html
           python3 -m unittest discover -s tools -v
@@ -59,7 +60,106 @@ jobs:
           python3 tools/stamp_dev_version.py verify pilot-output/Portal-Guru-MIN4-Batang-Hari.apk pilot-output/portal-min4-dev-update.json
       - uses: actions/upload-artifact@v4
         with:
-          name: MIN4-15001-PILOT-NOT-FOR-RELEASE
+          name: MIN4-15002-PILOT-NOT-FOR-RELEASE
           path: android-webview-app/pilot-output/
           if-no-files-found: error
           retention-days: 7
+
+  android-upgrade-test:
+    needs: pilot-build
+    if: github.ref == 'refs/heads/pilot-smart-auto-update-15001-20270102'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MIN4-15001-PILOT-NOT-FOR-RELEASE
+          run-id: 53279962660
+          github-token: ${{ github.token }}
+          path: old
+      - uses: actions/download-artifact@v4
+        with:
+          name: MIN4-15002-PILOT-NOT-FOR-RELEASE
+          path: new
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools emulator build-tools;34.0.0 system-images;android-34;google_apis;x86_64'
+      - name: Verify package, signing certificate and versions
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          old=old/Portal-Guru-MIN4-Batang-Hari.apk
+          new=new/Portal-Guru-MIN4-Batang-Hari.apk
+          for apk in "$old" "$new"; do
+            "$SDK/build-tools/34.0.0/apksigner" verify --print-certs "$apk" | grep 'Signer #1 certificate SHA-256 digest:' > "$apk.cert"
+            "$SDK/build-tools/34.0.0/aapt" dump badging "$apk" | grep "^package: name='com.min4batanghari.portal.dev'"
+          done
+          cmp "$old.cert" "$new.cert"
+          "$SDK/build-tools/34.0.0/aapt" dump badging "$old" | grep "versionCode='15001'"
+          "$SDK/build-tools/34.0.0/aapt" dump badging "$new" | grep "versionCode='15002'"
+      - name: Boot isolated Android 34 emulator
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          printf 'no\n' | avdmanager create avd --force --name min4-pilot --package 'system-images;android-34;google_apis;x86_64'
+          nohup emulator -avd min4-pilot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/min4-emulator.log 2>&1 &
+          timeout 240 adb wait-for-device
+          for i in $(seq 1 120); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+      - name: Install-over with actual Android package manager (no uninstall)
+        run: |
+          set -euo pipefail
+          pkg=com.min4batanghari.portal.dev
+          adb install old/Portal-Guru-MIN4-Batang-Hari.apk
+          adb shell pm grant "$pkg" android.permission.CAMERA
+          adb shell dumpsys package "$pkg" > before.txt
+          grep -F 'versionCode=15001' before.txt
+          grep -F 'android.permission.CAMERA: granted=true' before.txt
+          adb install -r new/Portal-Guru-MIN4-Batang-Hari.apk
+          adb shell dumpsys package "$pkg" > after.txt
+          grep -F 'versionCode=15002' after.txt
+          grep -F 'android.permission.CAMERA: granted=true' after.txt
+          grep 'firstInstallTime=' before.txt | head -1 > before-install
+          grep 'firstInstallTime=' after.txt | head -1 > after-install
+          test -s before-install
+          cmp before-install after-install
+          echo 'PASS: version increased, original installation and camera permission retained.'
+      - name: Verify actual native pilot Activity and browser handoff (offline)
+        run: |
+          set -euo pipefail
+          adb shell am start -W -n com.min4batanghari.portal.dev/id.kemenag.min4batanghari.portal.PilotScanActivity
+          adb shell uiautomator dump /sdcard/min4-ui.xml
+          adb pull /sdcard/min4-ui.xml min4-ui.xml
+          python3 - <<'PY' > pilot-tap.txt
+          import xml.etree.ElementTree as ET
+          import re
+          root=ET.parse('min4-ui.xml')
+          assert any('SMART SCAN MIN4 PILOT' == n.get('text') for n in root.iter('node'))
+          button=next(n for n in root.iter('node') if (n.get('text') or '').casefold()=='buka smart scan uji')
+          assert button.get('enabled')=='true' and button.get('clickable')=='true'
+          x1,y1,x2,y2=map(int,re.findall(r'\d+',button.get('bounds')))
+          print((x1+x2)//2,(y1+y2)//2)
+          PY
+          adb logcat -c
+          adb shell input tap $(cat pilot-tap.txt)
+          for i in $(seq 1 10); do
+            if adb logcat -d -s Min4ScanPilot:I | grep -F STAGING_BROWSER_INTENT_SENT; then exit 0; fi
+            sleep 1
+          done
+          echo 'FAIL: external browser did not accept staging intent'
+          exit 1
+      - name: Stop emulator
+        if: always()
+        run: adb emu kill || true
