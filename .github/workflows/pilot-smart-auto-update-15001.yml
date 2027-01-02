@@ -83,10 +83,23 @@ jobs:
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
           adb shell svc data disable
-          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-          test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
-          test "$(adb shell settings get global mobile_data | tr -d '\r')" = 0
-          echo 'PASS_AIRPLANE_WIFI_DATA_OFF'
+          # Settings update asynchronously; do not install until actually disconnected.
+          isolated=0
+          for i in $(seq 1 15); do
+            airplane="$(adb shell settings get global airplane_mode_on | tr -d '\r')"
+            wifi="$(adb shell settings get global wifi_on | tr -d '\r')"
+            mobile="$(adb shell settings get global mobile_data | tr -d '\r')"
+            adb shell dumpsys connectivity > connectivity.txt
+            echo "Isolation attempt $i: airplane=$airplane wifi=$wifi mobile=$mobile"
+            grep -i 'Active default network:' connectivity.txt || true
+            if [ "$airplane" = 1 ] && [ "$wifi" = 0 ] && grep -qi 'Active default network: none' connectivity.txt; then
+              isolated=1
+              break
+            fi
+            sleep 2
+          done
+          test "$isolated" = 1 || { echo 'BLOCKED: no verified network isolation'; exit 1; }
+          echo 'PASS_AIRPLANE_WIFI_OFF_NO_ACTIVE_DEFAULT_NETWORK'
           pkg=com.min4batanghari.portal.dev
           adb install old/Portal-Guru-MIN4-Batang-Hari.apk
           adb shell pm grant "$pkg" android.permission.CAMERA
@@ -129,6 +142,7 @@ jobs:
           name: MIN4-15002-EMULATOR-RETRY-EVIDENCE
           path: |
             emulator.log
+            connectivity.txt
             before.txt
             after.txt
             before-install
