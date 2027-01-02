@@ -1,4 +1,4 @@
-name: Pilot SMART Auto Update 15002 (artifact and Android upgrade test)
+name: Pilot SMART Auto Update 15002 (existing signed APK emulator retry)
 on:
   push:
     branches: ["pilot-smart-auto-update-15001-20270102"]
@@ -6,67 +6,7 @@ permissions:
   contents: read
   actions: read
 jobs:
-  pilot-build:
-    if: github.ref == 'refs/heads/pilot-smart-auto-update-15001-20270102'
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: android-webview-app
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.13'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'platforms;android-34 build-tools;34.0.0'
-      - name: Verify isolated candidate (never copy the production web index)
-        run: |
-          echo "3c63749b4db922b1ecb74e2078c695d728fde8bbdcecfaf827ea596b1e47082b  app/src/main/assets/index.html" | sha256sum -c -
-          grep -Eq '^[[:space:]]*versionCode 15002[[:space:]]*$' app/build.gradle
-          grep -F 'applicationId "com.min4batanghari.portal.dev"' app/build.gradle
-          python3 tools/stamp_dev_version.py stamp app/build.gradle app/src/main/assets/index.html
-          python3 -m unittest discover -s tools -v
-      - name: Build DEV candidate using existing permanent DEV signer
-        env:
-          MIN4_DEV_KEYSTORE_BASE64: ${{ secrets.MIN4_DEV_KEYSTORE_BASE64 }}
-          MIN4_DEV_STORE_PASSWORD: ${{ secrets.MIN4_DEV_STORE_PASSWORD }}
-          MIN4_DEV_KEY_ALIAS: ${{ secrets.MIN4_DEV_KEY_ALIAS }}
-          MIN4_DEV_KEY_PASSWORD: ${{ secrets.MIN4_DEV_KEY_PASSWORD }}
-        run: |
-          set -e
-          test -n "$MIN4_DEV_KEYSTORE_BASE64"
-          test -n "$MIN4_DEV_STORE_PASSWORD"
-          test -n "$MIN4_DEV_KEY_PASSWORD"
-          umask 077
-          trap 'rm -f app/min4-dev-release.jks' EXIT
-          printf '%s' "$MIN4_DEV_KEYSTORE_BASE64" | base64 --decode > app/min4-dev-release.jks
-          gradle assembleRelease --stacktrace
-      - name: Verify signed APK and build metadata (not for publication)
-        run: |
-          set -e
-          TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0"
-          APK_DIR=app/build/outputs/apk/release
-          mkdir -p pilot-output
-          cp "$APK_DIR/app-release.apk" pilot-output/Portal-Guru-MIN4-Batang-Hari.apk
-          "$TOOLS/apksigner" verify --verbose pilot-output/Portal-Guru-MIN4-Batang-Hari.apk
-          python3 tools/dev_update_metadata.py pilot-output/Portal-Guru-MIN4-Batang-Hari.apk pilot-output/portal-min4-dev-update.json --aapt "$TOOLS/aapt" --apksigner "$TOOLS/apksigner" --mandatory false --notes "PILOT only; not authorized for teacher distribution."
-          python3 tools/stamp_dev_version.py verify pilot-output/Portal-Guru-MIN4-Batang-Hari.apk pilot-output/portal-min4-dev-update.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MIN4-15002-PILOT-NOT-FOR-RELEASE
-          path: android-webview-app/pilot-output/
-          if-no-files-found: error
-          retention-days: 7
-
   android-upgrade-test:
-    needs: pilot-build
     if: github.ref == 'refs/heads/pilot-smart-auto-update-15001-20270102'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -83,6 +23,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: MIN4-15002-PILOT-NOT-FOR-RELEASE
+          run-id: 53285768895
+          github-token: ${{ github.token }}
           path: new
       - uses: android-actions/setup-android@v3
         with:
@@ -100,27 +42,51 @@ jobs:
           cmp "$old.cert" "$new.cert"
           "$SDK/build-tools/34.0.0/aapt" dump badging "$old" | grep "versionCode='15001'"
           "$SDK/build-tools/34.0.0/aapt" dump badging "$new" | grep "versionCode='15002'"
-      - name: Boot isolated Android 34 emulator
+      - name: Boot isolated Android 34 and verify real install-over and native handoff
         run: |
           set -euo pipefail
-          test -e /dev/kvm
-          sudo chmod 666 /dev/kvm
-          printf 'no\n' | avdmanager create avd --force --name min4-pilot --package 'system-images;android-34;google_apis;x86_64'
-          nohup emulator -avd min4-pilot -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > /tmp/min4-emulator.log 2>&1 &
-          timeout 240 adb wait-for-device
-          for i in $(seq 1 120); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+          test -e /dev/kvm || { echo 'BLOCKED: no KVM'; exit 1; }
+          if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then sudo chown "$(id -u):$(id -g)" /dev/kvm; fi
+          managers="$(find "$ANDROID_HOME" -type f -name sdkmanager -print | sort -V | tail -n 1)"
+          test -x "$managers"
+          export PATH="$(dirname "$managers"):$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/min4-auto-update-android-home"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          unset ANDROID_SDK_HOME
+          mkdir -p "$ANDROID_AVD_HOME"
+          avd_path="$ANDROID_AVD_HOME/min4-pilot.avd"
+          printf 'no\n' | avdmanager create avd --force -n min4-pilot --path "$avd_path" -k 'system-images;android-34;google_apis;x86_64'
+          test -s "$avd_path/config.ini"
+          if [ ! -s "$ANDROID_AVD_HOME/min4-pilot.ini" ]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/min4-pilot.avd\ntarget=android-34\n' "$avd_path" > "$ANDROID_AVD_HOME/min4-pilot.ini"
+          fi
+          emulator -list-avds | grep -qx 'min4-pilot'
+          emulator -avd min4-pilot -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -accel on > emulator.log 2>&1 &
+          ep=$!
+          trap 'adb emu kill || true; kill "$ep" 2>/dev/null || true; tail -100 emulator.log || true' EXIT
+          for i in $(seq 1 90); do
+            kill -0 "$ep" || { echo 'BLOCKED: emulator exited'; exit 1; }
+            if adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'; then break; fi
             sleep 2
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
-          adb shell input keyevent 82
+          adb devices | grep -qE '^emulator-[0-9]+[[:space:]]+device$'
+          export ANDROID_SERIAL="$(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/{print $1}')"
+          [[ "$ANDROID_SERIAL" =~ ^emulator-[0-9]+$ ]]
+          test "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1
+          timeout 180 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 34
+          echo 'PASS_ANDROID_34_BOOT'
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put global stay_on_while_plugged_in 3
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
           adb shell svc data disable
           test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
-      - name: Install-over with actual Android package manager (no uninstall)
-        run: |
-          set -euo pipefail
+          test "$(adb shell settings get global wifi_on | tr -d '\r')" = 0
+          test "$(adb shell settings get global mobile_data | tr -d '\r')" = 0
+          echo 'PASS_AIRPLANE_WIFI_DATA_OFF'
           pkg=com.min4batanghari.portal.dev
           adb install old/Portal-Guru-MIN4-Batang-Hari.apk
           adb shell pm grant "$pkg" android.permission.CAMERA
@@ -131,16 +97,13 @@ jobs:
           adb shell dumpsys package "$pkg" > after.txt
           grep -F 'versionCode=15002' after.txt
           grep -F 'android.permission.CAMERA: granted=true' after.txt
-          grep 'firstInstallTime=' before.txt | head -1 > before-install
-          grep 'firstInstallTime=' after.txt | head -1 > after-install
+          awk '/firstInstallTime=/{print;exit}' before.txt > before-install
+          awk '/firstInstallTime=/{print;exit}' after.txt > after-install
           test -s before-install
           cmp before-install after-install
-          echo 'PASS: version increased, original installation and camera permission retained.'
-      - name: Verify actual native pilot Activity and browser handoff (offline)
-        run: |
-          set -euo pipefail
+          echo 'PASS_ANDROID_INSTALL_OVER_VERSION_PERMISSION_FIRST_INSTALL'
           adb shell am start -W -n com.min4batanghari.portal.dev/id.kemenag.min4batanghari.portal.PilotScanActivity
-          adb shell uiautomator dump /sdcard/min4-ui.xml
+          timeout 30 adb shell uiautomator dump /sdcard/min4-ui.xml
           adb pull /sdcard/min4-ui.xml min4-ui.xml
           python3 - <<'PY' > pilot-tap.txt
           import xml.etree.ElementTree as ET
@@ -155,11 +118,21 @@ jobs:
           adb logcat -c
           adb shell input tap $(cat pilot-tap.txt)
           for i in $(seq 1 10); do
-            if adb logcat -d -s Min4ScanPilot:I | grep -F STAGING_BROWSER_INTENT_SENT; then exit 0; fi
+            if adb logcat -d -s Min4ScanPilot:I | grep -F STAGING_BROWSER_INTENT_SENT; then echo 'PASS_NATIVE_BROWSER_HANDOFF'; exit 0; fi
             sleep 1
           done
           echo 'FAIL: external browser did not accept staging intent'
           exit 1
-      - name: Stop emulator
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: adb emu kill || true
+        with:
+          name: MIN4-15002-EMULATOR-RETRY-EVIDENCE
+          path: |
+            emulator.log
+            before.txt
+            after.txt
+            before-install
+            after-install
+            min4-ui.xml
+          if-no-files-found: warn
+          retention-days: 7
