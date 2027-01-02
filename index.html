@@ -24039,12 +24039,38 @@ function openF4Preview(reportType) {
  async function logout(){const attempted=!!child||everOpened;if(!attempted)return {attempted:false,confirmed:false};stopping=true;settle(false);let confirmed=false;if(child&&!child.closed&&channel){const id=win.crypto.randomUUID(),w=pending(12000,id);child.postMessage({type:'SCAN_HANDOFF_SELF_LOCK',channel,id},scanOrigin);confirmed=await w;}reset();return {attempted,confirmed};}
  return {permitted,open,reset,logout,dispose(){reset();win.removeEventListener('message',onMessage);}};
 })({win:window,doc:document,getAccount:function(){return window.__portalAuthAccount;},getToken:function(){return token;},allowedContext:smartWebContext_,notify:function(s){var el=smartEl_("smartWebStatus");if(el)el.textContent=s;},config:{"enabled":true,"portalOrigin":"https://hipni78.github.io","scanOrigin":"https://smart-scan-pilot-gr28.hipni78.chatgpt.site","signerOrigin":"https://n-rvg5333fvlkpgon23v73l7lapcymuxoayydkpra-0lu-script.googleusercontent.com","signerUrl":"https://script.google.com/macros/s/AKfycbwll1HBSmfSArn9y_OBTXXjhjAY7P__vFSc4XL_NVs7SatBbqvtnOVTzLZssIaXTb-BHA/exec?mode=foreground-web"}});
-        // Isolated web pilot for GR-28; GR-08 controller and other SMART services remain unchanged.
+        // Dedicated GTK SCAN controller; existing GR-08/GR-28 pilots and PDF/TTE remain unchanged.
+        var scanCandidateGTK=(function makeScanController({win,doc,getAccount,getToken,allowedContext,notify,config}){
+ const {portalOrigin,scanOrigin,signerOrigin}=config;
+ let ownerSubject='',child=null,channel='',peer=null,nonce='',active=false,everOpened=false,stopping=false,wait=null;
+ const permitted=()=>config.enabled===true&&allowedContext()&&win.location.origin===portalOrigin&&((/^GR-[0-9]{2,}$/.test(getAccount()?.ptkId||'')&&!['GR-08','GR-28'].includes(getAccount()?.ptkId)&&getAccount()?.role==='guru')||(/^TK-[0-9]{2,}$/.test(getAccount()?.ptkId||'')&&getAccount()?.role==='tendik'))&&getAccount()?.mustChangePassword!==true&&/^[a-fA-F0-9]{96}$/.test(getToken());
+ const uuid=s=>typeof s==='string'&&/^[a-f0-9-]{36}$/.test(s);
+ function inChild(source){try{for(let s=source,i=0;s&&i<8;i++){if(s===child)return true;if(s.parent===s)break;s=s.parent;}}catch{}return false;}
+ function settle(ok){if(!wait)return;const w=wait;wait=null;win.clearTimeout(w.timer);w.resolve(ok);}
+ function reset(){settle(false);try{if(child&&!child.closed)child.close();}catch{}child=peer=null;ownerSubject='';channel=nonce='';active=everOpened=stopping=false;}
+ function onMessage(e){const m=e.data;if(!m||typeof m!=='object'||!child||!permitted()||getAccount()?.ptkId!==ownerSubject)return;
+  if(e.origin===scanOrigin&&e.source===child){
+   if(m.type==='SCAN_HANDOFF_READY'&&uuid(m.channel)&&!channel){channel=m.channel;return;}
+   if(m.channel!==channel)return;
+   if(m.type==='SCAN_FG_OPENED'&&!stopping){active=everOpened=true;notify('SMART SCAN terbuka dengan sesi GTK terverifikasi.');settle(true);}
+   if(m.type==='SCAN_FG_RENEWED'&&active&&!stopping)notify('Izin SMART SCAN diperbarui dari tab aktif.');
+   if(m.type==='SCAN_HANDOFF_ACK'&&stopping&&wait&&m.id===wait.id)settle(m.ok===true);
+   return;
+  }
+  if(e.origin!==signerOrigin||!inChild(e.source)||m.type!=='SCAN_FG_TOKEN_REQUEST'||!uuid(m.nonce)||!uuid(m.channel)||m.channel!==channel||peer||stopping||active)return;
+  peer=e.source;nonce=m.nonce;peer.postMessage({type:'SCAN_FG_TOKEN',channel,nonce,token:getToken(),subject:getAccount()?.ptkId},signerOrigin);
+ }
+ win.addEventListener('message',onMessage);
+ function pending(ms,id=''){return new Promise(resolve=>{const w={resolve,id,timer:win.setTimeout(()=>{if(wait===w)settle(false);},ms)};wait=w;});}
+ async function open(){if(!permitted()||stopping)return false;if(child&&child.closed)reset();if(wait)return false;if(active&&child&&!child.closed){child.focus();return true;}if(child&&!child.closed){child.focus();return false;}reset();ownerSubject=getAccount()?.ptkId;child=win.open(scanOrigin+'/portal-handoff-web','_blank');if(!child){notify('Izinkan tab baru.');return false;}notify('Memeriksa izin GTK di tab aktif…');const ok=await pending(50000);if(!ok&&!stopping){notify('Izin pembukaan belum terkonfirmasi.');reset();}return ok;}
+ async function logout(){const attempted=!!child||everOpened;if(!attempted)return {attempted:false,confirmed:false};stopping=true;settle(false);let confirmed=false;if(child&&!child.closed&&channel){const id=win.crypto.randomUUID(),w=pending(12000,id);child.postMessage({type:'SCAN_HANDOFF_SELF_LOCK',channel,id},scanOrigin);confirmed=await w;}reset();return {attempted,confirmed};}
+ return {permitted,open,reset,logout,dispose(){reset();win.removeEventListener('message',onMessage);}};
+})({win:window,doc:document,getAccount:function(){return window.__portalAuthAccount;},getToken:function(){return token;},allowedContext:smartWebContext_,notify:function(s){var el=smartEl_("smartWebStatus");if(el)el.textContent=s;},config:{"enabled":true,"portalOrigin":"https://hipni78.github.io","scanOrigin":"https://smart-scan-min4-gtk.hipni78.chatgpt.site","signerOrigin":"https://n-aqdwrndrdhojiejitnjblj2zkcymuxoayydkpra-0lu-script.googleusercontent.com"}});
         var scanCandidate={
-          permitted:function(){return scanCandidateGR08.permitted()||scanCandidateGR28.permitted();},
-          open:function(){if(scanCandidateGR08.permitted())return scanCandidateGR08.open();if(scanCandidateGR28.permitted())return scanCandidateGR28.open();return Promise.resolve(false);},
-          reset:function(){scanCandidateGR08.reset();scanCandidateGR28.reset();},
-          logout:function(){if(scanCandidateGR08.permitted())return scanCandidateGR08.logout();if(scanCandidateGR28.permitted())return scanCandidateGR28.logout();return Promise.resolve({attempted:false,confirmed:false});}
+          permitted:function(){return scanCandidateGR08.permitted()||scanCandidateGR28.permitted()||scanCandidateGTK.permitted();},
+          open:function(){if(scanCandidateGR08.permitted())return scanCandidateGR08.open();if(scanCandidateGR28.permitted())return scanCandidateGR28.open();if(scanCandidateGTK.permitted())return scanCandidateGTK.open();return Promise.resolve(false);},
+          reset:function(){scanCandidateGR08.reset();scanCandidateGR28.reset();scanCandidateGTK.reset();},
+          logout:function(){if(scanCandidateGR08.permitted())return scanCandidateGR08.logout();if(scanCandidateGR28.permitted())return scanCandidateGR28.logout();if(scanCandidateGTK.permitted())return scanCandidateGTK.logout();return Promise.resolve({attempted:false,confirmed:false});}
         };
         var scanCandidateBtn=smartEl_("smartWebScan");var scanMenuLabel=smartEl_("smartWebMenuLabel");var scanMenuPanel=smartEl_("smartWebPanel");function scanSetMenu_(show){if(scanCandidateBtn)scanCandidateBtn.hidden=!show;if(scanMenuLabel)scanMenuLabel.textContent=show?"SMART PDF, TTE & SCAN":"SMART PDF & TTE";if(scanMenuPanel)scanMenuPanel.setAttribute("aria-label",show?"SMART PDF, TTE dan SCAN":"SMART PDF dan TTE");}if(scanCandidateBtn)scanCandidateBtn.onclick=function(){scanCandidate.open();};
         function smartReset_(){
