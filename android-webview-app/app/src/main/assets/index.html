@@ -588,12 +588,13 @@
         <!-- SMART APK: only after verified portal login. -->
         <button type="button" id="smartApkMenuBtn" style="display:none" class="glossy-menu-card rounded-2xl flex-col items-center text-center">
           <div class="icon-3d-badge bg-gradient-to-br from-emerald-600 to-amber-500 text-white flex items-center justify-center"><span class="text-2xl" aria-hidden="true">📄</span></div>
-          <span class="font-extrabold text-slate-800">SMART PDF &amp; TTE</span>
+          <span id="smartApkMenuLabel" class="font-extrabold text-slate-800">SMART PDF &amp; TTE</span>
         </button>
         <div id="smartApkPanel" style="display:none" class="col-span-full rounded-2xl border border-emerald-200 bg-white p-4" role="region" aria-label="SMART PDF dan TTE">
           <div class="flex flex-wrap gap-2">
             <button type="button" id="smartApkPdf" class="rounded-xl bg-emerald-700 text-white px-4 py-3 font-bold">SMART PDF</button>
             <button type="button" id="smartApkTte" class="rounded-xl bg-emerald-700 text-white px-4 py-3 font-bold">SMART TTE</button>
+            <button type="button" id="smartApkScan" style="display:none" class="rounded-xl bg-emerald-700 text-white px-4 py-3 font-bold">SMART SCAN</button>
             <button type="button" id="smartApkClose" class="rounded-xl border border-slate-200 px-4 py-3 font-bold">Tutup</button>
           </div>
           <p id="smartApkStatus" class="text-sm text-slate-600 mt-2" role="status"></p>
@@ -23834,13 +23835,20 @@ function openF4Preview(reportType) {
           try{var res=JSON.parse(ev.data), cb=nativePending[res.id];if(cb){delete nativePending[res.id];cb(res);}}catch(ignore){}
         };
         // Native SMART access: only the bundled APK, verified account, and isolated signer.
-        var smartApkBridge=window.Min4SmartNative,smartApkEnabled=false,smartApkEpoch=0,smartApkPending=Object.create(null),smartApkHandle="",smartApkTimer=null,smartApkSeq=0;
+        var smartApkBridge=window.Min4SmartNative,smartApkEnabled=false,smartApkScanEnabled=false,smartApkEpoch=0,smartApkPending=Object.create(null),smartApkHandle="",smartApkTimer=null,smartApkSeq=0;
         function smartApkEl_(id){return document.getElementById(id);}
         function smartApkContext_(){return !!(smartApkBridge&&typeof smartApkBridge.postMessage==="function"&&location.href==="file:///android_asset/index.html");}
         function smartApkId_(){var bytes=new Uint8Array(24);crypto.getRandomValues(bytes);return "smartapk_"+Array.from(bytes,function(v){return v.toString(16).padStart(2,"0");}).join("");}
         function smartApkClearLink_(){clearTimeout(smartApkTimer);smartApkTimer=null;smartApkHandle="";var b=smartApkEl_("smartApkOpen");if(b)b.style.display="none";}
+        function smartApkSetScan_(enabled){
+          smartApkScanEnabled=enabled===true;
+          var b=smartApkEl_("smartApkScan"),label=smartApkEl_("smartApkMenuLabel"),panel=smartApkEl_("smartApkPanel");
+          if(b)b.style.display=smartApkScanEnabled?"inline-flex":"none";
+          if(label)label.textContent=smartApkScanEnabled?"SMART PDF, TTE & SCAN":"SMART PDF & TTE";
+          if(panel)panel.setAttribute("aria-label",smartApkScanEnabled?"SMART PDF, TTE dan SCAN":"SMART PDF dan TTE");
+        }
         function smartApkReset_(){
-          smartApkEpoch++;smartApkSeq++;smartApkEnabled=false;smartApkClearLink_();
+          smartApkEpoch++;smartApkSeq++;smartApkEnabled=false;smartApkSetScan_(false);smartApkClearLink_();
           Object.keys(smartApkPending).forEach(function(k){clearTimeout(smartApkPending[k].timer);delete smartApkPending[k];});
           ["smartApkMenuBtn","smartApkPanel"].forEach(function(id){var b=smartApkEl_(id);if(b)b.style.display="none";});
           if(smartApkContext_())try{smartApkBridge.postMessage(JSON.stringify({id:smartApkId_(),action:"clear"}));}catch(ignore){}
@@ -23864,12 +23872,14 @@ function openF4Preview(reportType) {
           if(b)b.style.display="flex";
           smartApkRequest_("auth_smart_status","","",function(res){
             if(e!==smartApkEpoch)return;smartApkEnabled=res.ok===true&&res.enabled===true;
+            smartApkSetScan_(smartApkEnabled&&res.scanEnabled===true&&account.mustChangePassword!==true);
             if(res.ok===true&&!res.enabled){if(b)b.style.display="none";return;}
             var s=smartApkEl_("smartApkStatus");if(s)s.textContent=smartApkEnabled?"Pilih aplikasi. Aplikasi dibuka di browser, kembali dengan tombol Kembali HP.":"SMART belum terkonfirmasi. Pilih aplikasi untuk mencoba kembali.";
           });
         }
         function smartApkLaunch_(app){
           if(!smartApkEligible_(window.__portalAuthAccount)||!smartApkContext_())return;
+          if(!["pdf","tte","scan"].includes(app)||(app==="scan"&&(!smartApkScanEnabled||window.__portalAuthAccount.mustChangePassword===true)))return;
           var e=smartApkEpoch,seq=++smartApkSeq,s=smartApkEl_("smartApkStatus"),b=smartApkEl_("smartApkOpen");smartApkClearLink_();
           s.textContent="Menyiapkan izin akses SMART...";
           smartApkRequest_("auth_smart_launch",app,"",function(res){
@@ -23881,7 +23891,7 @@ function openF4Preview(reportType) {
         }
         var smartApkMenu=smartApkEl_("smartApkMenuBtn");if(smartApkMenu)smartApkMenu.onclick=function(){if(smartApkContext_()&&smartApkEligible_(window.__portalAuthAccount))smartApkEl_("smartApkPanel").style.display="block";};
         var smartApkClose=smartApkEl_("smartApkClose");if(smartApkClose)smartApkClose.onclick=function(){smartApkSeq++;smartApkClearLink_();smartApkEl_("smartApkPanel").style.display="none";};
-        ["pdf","tte"].forEach(function(app){var b=smartApkEl_(app==="pdf"?"smartApkPdf":"smartApkTte");if(b)b.onclick=function(){smartApkLaunch_(app);};});
+        ["pdf","tte","scan"].forEach(function(app){var b=smartApkEl_(app==="pdf"?"smartApkPdf":app==="tte"?"smartApkTte":"smartApkScan");if(b)b.onclick=function(){smartApkLaunch_(app);};});
         var smartApkOpen=smartApkEl_("smartApkOpen");if(smartApkOpen)smartApkOpen.onclick=function(){
           if(!smartApkHandle)return;var h=smartApkHandle,e=smartApkEpoch;smartApkClearLink_();
           smartApkRequest_("open","",h,function(res){if(e===smartApkEpoch)smartApkEl_("smartApkStatus").textContent=res.ok?"SMART dibuka di browser. Kembali ke APK dengan tombol Kembali HP.":res.error||"Tidak dapat membuka aplikasi.";});

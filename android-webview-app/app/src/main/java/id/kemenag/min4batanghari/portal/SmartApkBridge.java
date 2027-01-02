@@ -32,6 +32,7 @@ final class SmartApkBridge {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private long epoch;
     private String pendingId, pendingGrant, pendingHash;
+    private String scanEnabledFor;
     private long pendingUntil;
     private boolean closed;
 
@@ -50,7 +51,7 @@ final class SmartApkBridge {
                 } catch (Exception e) { return; }
                 String id = req.optString("id"), action = req.optString("action"), app = req.optString("app");
                 if (!id.matches("smartapk_[0-9a-f]{48}")) return;
-                if ("clear".equals(action)) { epoch++; clear(); reply.postMessage(result(id,true,"").toString()); return; }
+                if ("clear".equals(action)) { epoch++; scanEnabledFor=null; clear(); reply.postMessage(result(id,true,"").toString()); return; }
                 String token = req.optString("token");
                 if (!token.matches("[A-Fa-f0-9]{96}")) { reply.postMessage(result(id,false,"Sesi Portal Guru tidak sah.").toString()); return; }
                 if ("open".equals(action)) {
@@ -59,9 +60,10 @@ final class SmartApkBridge {
                     return;
                 }
                 if (!("auth_smart_status".equals(action)||"auth_smart_launch".equals(action)||"auth_smart_logout".equals(action))
-                    || ("auth_smart_launch".equals(action)&&!("pdf".equals(app)||"tte".equals(app)))) {
+                    || ("auth_smart_launch".equals(action)&&!("pdf".equals(app)||"tte".equals(app)||("scan".equals(app)&&scanAllowed(token))))) {
                     reply.postMessage(result(id,false,"Operasi tidak diizinkan.").toString()); return;
                 }
+                if ("auth_smart_status".equals(action)||"auth_smart_logout".equals(action)) scanEnabledFor=null;
                 final long captured = epoch;
                 if (!running.compareAndSet(false,true)) {
                     // Logout must never wait for an earlier launch; the existing portal
@@ -83,7 +85,11 @@ final class SmartApkBridge {
                         try {
                             if (received.optBoolean("ok")) {
                                 if ("auth_smart_status".equals(action)) {
-                                    res = result(id,true,"").put("enabled",received.optBoolean("enabled")&&GATEWAY.equals(received.optString("origin")));
+                                    boolean enabled=received.optBoolean("enabled")&&GATEWAY.equals(received.optString("origin"));
+                                    // New server capability is explicitly opt-in; old gateway keeps PDF/TTE only.
+                                    boolean scan=enabled&&received.optBoolean("scanEnabled")&&"MIN4_SCAN_GATEWAY_V1".equals(received.optString("scanProtocol"));
+                                    scanEnabledFor=scan?hash(token):null;
+                                    res = result(id,true,"").put("enabled",enabled).put("scanEnabled",scan);
                                 } else if ("auth_smart_launch".equals(action)) {
                                     String grant = received.optString("grant");
                                     if (GATEWAY.equals(received.optString("origin")) && app.equals(received.optString("app"))
@@ -103,6 +109,11 @@ final class SmartApkBridge {
                     });
                 });
             });
+    }
+
+    private boolean scanAllowed(String token) {
+        try { return scanEnabledFor!=null&&scanEnabledFor.equals(hash(token)); }
+        catch(Exception e) { return false; }
     }
 
     private boolean open(String handle, String token) {
@@ -125,7 +136,7 @@ final class SmartApkBridge {
         return android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP);
     }
     private void clear() { pendingId=null;pendingGrant=null;pendingHash=null;pendingUntil=0; }
-    void destroy() { closed=true;epoch++;clear();executor.shutdownNow(); }
+    void destroy() { closed=true;epoch++;scanEnabledFor=null;clear();executor.shutdownNow(); }
     private static JSONObject result(String id, boolean ok, String error) {
         JSONObject j=new JSONObject();
         try { j.put("id",id);j.put("ok",ok);if(!ok)j.put("error",error); }

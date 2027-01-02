@@ -1,0 +1,65 @@
+name: Pilot SMART Auto Update 15001 (artifact only)
+on:
+  push:
+    branches: ["pilot-smart-auto-update-15001-20270102"]
+permissions:
+  contents: read
+jobs:
+  pilot-build:
+    if: github.ref == 'refs/heads/pilot-smart-auto-update-15001-20270102'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-webview-app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+      - name: Verify isolated candidate (never copy the production web index)
+        run: |
+          echo "3c63749b4db922b1ecb74e2078c695d728fde8bbdcecfaf827ea596b1e47082b  app/src/main/assets/index.html" | sha256sum -c -
+          grep -Eq '^[[:space:]]*versionCode 15001[[:space:]]*$' app/build.gradle
+          grep -F 'applicationId "com.min4batanghari.portal.dev"' app/build.gradle
+          python3 tools/stamp_dev_version.py stamp app/build.gradle app/src/main/assets/index.html
+          python3 -m unittest discover -s tools -v
+      - name: Build DEV candidate using existing permanent DEV signer
+        env:
+          MIN4_DEV_KEYSTORE_BASE64: ${{ secrets.MIN4_DEV_KEYSTORE_BASE64 }}
+          MIN4_DEV_STORE_PASSWORD: ${{ secrets.MIN4_DEV_STORE_PASSWORD }}
+          MIN4_DEV_KEY_ALIAS: ${{ secrets.MIN4_DEV_KEY_ALIAS }}
+          MIN4_DEV_KEY_PASSWORD: ${{ secrets.MIN4_DEV_KEY_PASSWORD }}
+        run: |
+          set -e
+          test -n "$MIN4_DEV_KEYSTORE_BASE64"
+          test -n "$MIN4_DEV_STORE_PASSWORD"
+          test -n "$MIN4_DEV_KEY_PASSWORD"
+          umask 077
+          trap 'rm -f app/min4-dev-release.jks' EXIT
+          printf '%s' "$MIN4_DEV_KEYSTORE_BASE64" | base64 --decode > app/min4-dev-release.jks
+          gradle assembleRelease --stacktrace
+      - name: Verify signed APK and build metadata (not for publication)
+        run: |
+          set -e
+          TOOLS="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools/34.0.0"
+          APK_DIR=app/build/outputs/apk/release
+          mkdir -p pilot-output
+          cp "$APK_DIR/app-release.apk" pilot-output/Portal-Guru-MIN4-Batang-Hari.apk
+          "$TOOLS/apksigner" verify --verbose pilot-output/Portal-Guru-MIN4-Batang-Hari.apk
+          python3 tools/dev_update_metadata.py pilot-output/Portal-Guru-MIN4-Batang-Hari.apk pilot-output/portal-min4-dev-update.json --aapt "$TOOLS/aapt" --apksigner "$TOOLS/apksigner" --mandatory false --notes "PILOT only; not authorized for teacher distribution."
+          python3 tools/stamp_dev_version.py verify pilot-output/Portal-Guru-MIN4-Batang-Hari.apk pilot-output/portal-min4-dev-update.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MIN4-15001-PILOT-NOT-FOR-RELEASE
+          path: android-webview-app/pilot-output/
+          if-no-files-found: error
+          retention-days: 7
